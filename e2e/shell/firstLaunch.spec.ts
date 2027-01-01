@@ -3,7 +3,8 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { strings } from '../../src/app/first-launch/strings.ts';
 import { strings as profileStrings } from '../../src/app/profiles/strings.ts';
-import { appDocument, profilesDocument } from '../../src/core/storage/schemas.ts';
+import { documentNames } from '../../src/core/platform/names.ts';
+import { appDocument, profilesDocument, settingsDocument } from '../../src/core/storage/schemas.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
@@ -56,8 +57,16 @@ for (const size of WINDOW_SIZES) {
     await page.getByRole('button', { name: strings.next.text }).click();
 
     await expect(heading(strings.bandHeading.text)).toBeVisible();
+    await expect(page.getByRole('radio')).toHaveCount(4);
     await page.getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }).click({ force: true });
+    await expect(page.getByRole('switch', { name: strings.firstShelfShowEverything.text })).toBeVisible();
     await check('band');
+    await page.getByRole('button', { name: strings.next.text }).click();
+
+    await expect(heading(strings.sessionHeading.text)).toBeVisible();
+    await expect(page.getByRole('radio', { name: strings['session-off'].text })).toBeChecked();
+    await page.getByRole('radio', { name: strings['session-30'].text }).click({ force: true });
+    await check('session');
     await page.getByRole('button', { name: strings.next.text }).click();
 
     await expect(heading(strings.soundHeading.text)).toBeVisible();
@@ -77,6 +86,17 @@ for (const size of WINDOW_SIZES) {
     expect(profiles).toEqual([
       { id: expect.any(String), avatarId: 'hedgehog', colorId: 'poppy', band: 'band-3-5', name: 'Juniper' },
     ]);
+    const createdId = profiles[0]?.id ?? '';
+    await expect
+      .poll(async () => {
+        try {
+          const parsed = settingsDocument.schema.parse(await readSaved(`${documentNames.settings(createdId)}.json`));
+          return { firstShelf: parsed.firstShelf, sessionLengthMinutes: parsed.sessionLengthMinutes };
+        } catch {
+          return null;
+        }
+      })
+      .toEqual({ firstShelf: true, sessionLengthMinutes: 30 });
     expect(appDocument.schema.parse(await readSaved('app.json'))).toMatchObject({
       firstLaunchDone: true,
       kioskLock: false,
@@ -88,6 +108,7 @@ for (const size of WINDOW_SIZES) {
       strings.animalHeading,
       strings.colorHeading,
       strings.bandHeading,
+      strings.sessionHeading,
       strings.soundHeading,
       strings.kioskHeading,
     ]) {

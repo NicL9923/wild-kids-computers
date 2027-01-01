@@ -1,11 +1,12 @@
 # Wild Kids - Computers
 
-A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting.
+A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting, and teens prepare for life after school.
 
 ## For parents
 
 - **What it is.** A first computer inside one app: painting, letters and numbers, mouse and keyboard practice, a toy desktop with files and windows, a robot to program, and a field guide to the world. Every instruction is spoken aloud.
-- **Who it is for.** Children aged 3 to 12. You choose an age band for each child, and the activities follow it.
+- **Who it is for.** Children aged 3 to 12, and teens for money, home, and life after school. You choose each child's age band.
+- **Yours to shape.** Hide any place, topic, or game. Body change lessons stay closed until you open them.
 - **Free.** No price, ads, purchases, accounts, or subscriptions.
 - **Offline.** The app makes no network requests and collects nothing. Pictures and progress stay on your device.
 - **Calm.** No stars, points, streaks, or countdowns. You can set how long a session lasts, and a parent gate guards the settings.
@@ -16,22 +17,22 @@ It is a current take on the idea behind GCompris and Tux Paint.
 
 ## Status
 
-The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 100 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. See [credits](CREDITS.md).
+The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 167 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. See [credits](CREDITS.md).
 
-Milestone 1 is complete. Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
+Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
 
 ## Install
 
 Download the file for your system from the [releases page](https://github.com/NicL9923/wild-kids-computers/releases). The installers are not signed, so each system warns before it opens the app the first time; the steps below say what you will see. To check a download, put it beside the release's `SHA256SUMS` file and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
-Replace `0.5.0` below with the version you downloaded. The app never needs the internet after it is installed.
+Replace `0.6.0` below with the version you downloaded.
 
 ### Omarchy and Arch Linux
 
 Install the Arch package:
 
 ```sh
-sudo pacman -U ./wild-kids-computers-0.5.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./wild-kids-computers-0.6.0-1-x86_64.pkg.tar.zst
 ```
 
 Open it from the app launcher (Super + Space on Omarchy) as Wild Kids - Computers, or run `wild-kids-computers`. Remove it with `sudo pacman -R wild-kids-computers`.
@@ -43,7 +44,7 @@ On Omarchy the app runs as a native Wayland window, with no setting needed. Supe
 ### Debian and Ubuntu
 
 ```sh
-sudo apt install ./wild-kids-computers-0.5.0-linux-amd64.deb
+sudo apt install ./wild-kids-computers-0.6.0-linux-amd64.deb
 ```
 
 This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and later, the package also installs the AppArmor permission the app's sandbox needs. Remove it with `sudo apt remove wild-kids-computers`.
@@ -51,7 +52,7 @@ This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and l
 ### Fedora
 
 ```sh
-sudo dnf install ./wild-kids-computers-0.5.0-linux-x86_64.rpm
+sudo dnf install ./wild-kids-computers-0.6.0-linux-x86_64.rpm
 ```
 
 Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove it with `sudo dnf remove wild-kids-computers`. The package names libraries rather than Fedora package names, so it may also install on openSUSE with `zypper`, which has not been tested.
@@ -59,8 +60,8 @@ Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove 
 ### AppImage, for other Linux systems
 
 ```sh
-chmod +x wild-kids-computers-0.5.0-linux-x86_64.AppImage
-./wild-kids-computers-0.5.0-linux-x86_64.AppImage
+chmod +x wild-kids-computers-0.6.0-linux-x86_64.AppImage
+./wild-kids-computers-0.6.0-linux-x86_64.AppImage
 ```
 
 It needs FUSE 3 (`fusermount3`, from the `fuse3` package), which most desktops already have. Without FUSE, add `--appimage-extract-and-run`. Remove it by deleting the file.
@@ -70,8 +71,8 @@ Do not use the AppImage on Ubuntu 24.04 or later. Ubuntu blocks the sandbox the 
 ### Tarball
 
 ```sh
-tar -xzf wild-kids-computers-0.5.0-linux-x64.tar.gz
-./wild-kids-computers-0.5.0-linux-x64/wild-kids-computers
+tar -xzf wild-kids-computers-0.6.0-linux-x64.tar.gz
+./wild-kids-computers-0.6.0-linux-x64/wild-kids-computers
 ```
 
 It needs the same libraries as any desktop browser, which a desktop system already has. Remove it by deleting the folder.
@@ -100,7 +101,7 @@ Removing the app leaves each child's profiles, settings, and pictures. Delete th
 
 ### Access help
 
-Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add one-button play, strong contrast, spacing, larger pointers, and extra-click filtering. Missing: screen-reader testing, slower voice, non-English languages.
+Every drag also works as two clicks. Every instruction can be heard again. The words can show on screen. Text can be larger. Movement can be reduced. Child settings add one-button play, strong contrast, spacing, larger pointers, and extra-click filtering. Missing: screen-reader testing, slower voice, languages beyond English and Spanish.
 
 ### The parent corner and gate
 

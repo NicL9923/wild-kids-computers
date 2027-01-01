@@ -109,3 +109,60 @@
     scale: calc(1 + 0.05 * var(--wk-motion-scale));
   }
 }
+
+.ah-need-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: var(--wk-space-container);
+  padding: 0 var(--wk-space-container) var(--wk-space-container);
+}
+
+.ah-need-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--wk-space-item);
+}
+
+.ah-need-scene {
+  position: relative;
+  width: clamp(160px, min(32vh, 26vw), 260px);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: calc(var(--wk-border-width) * 1.5) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+}
+
+.ah-need-caption {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-item);
+  margin: 0;
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-title);
+  font-weight: var(--wk-font-weight-bold);
+  text-transform: capitalize;
+}
+
+.ah-need-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-text);
+}
+
+.ah-need-option {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-item);
+  text-align: left;
+}
+
+.ah-need-icon {
+  flex: none;
+  width: calc(var(--wk-target-min) * 0.65);
+  height: calc(var(--wk-target-min) * 0.65);
+}

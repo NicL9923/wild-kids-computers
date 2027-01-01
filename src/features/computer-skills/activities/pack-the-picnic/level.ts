@@ -1,4 +1,4 @@
-import type { Band } from '../../../../core/bands.ts';
+import { visualBand, type ContentBand, type LookBand, type VisualBand } from '../../../../core/bands.ts';
 import { createRandom, type Random } from '../../../../core/activityKit/random.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
@@ -86,6 +86,13 @@ export const STEPS: readonly Step[] = [
 
 export const MAX_PICNIC_DIFFICULTY = STEPS.length;
 
+/** Minimum food size per look band so growing past an age ceiling never shrinks below the child's target. */
+const MIN_SIZE_FOR_BAND: Readonly<Record<VisualBand, number>> = {
+  'band-3-5': 100,
+  'band-6-8': 90,
+  'band-9-12': 90,
+};
+
 /** The basket's size and center. */
 const BASKET = { x: 750, y: 330, size: 300 } as const;
 
@@ -120,9 +127,15 @@ export function gridIn(random: Random, area: Area, count: number, nudge: number)
   }));
 }
 
-/** Pure: the same seed and difficulty give the same picnic. The band does not change it. */
-export function generateLevel(seed: number, difficulty: number, _band: Band): PicnicLevel {
+/** Pure: the same seed, difficulty, content band, and look band give the same picnic. */
+export function generateLevel(
+  seed: number,
+  difficulty: number,
+  _contentBand: ContentBand,
+  lookBand: LookBand,
+): PicnicLevel {
   const step = stepFor(difficulty);
+  const size = Math.max(step.size, MIN_SIZE_FOR_BAND[visualBand(lookBand)]);
   const random = createRandom(seed);
   const foods = random.sample(FOODS, step.count);
   const pieces = gridIn(random, GRASS, step.count, 12).map((spot, index) => ({
@@ -131,17 +144,17 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Pi
     ...spot,
   }));
   if (step.mode === 'basket') {
-    return { mode: 'basket', pieces, places: [{ id: 'basket', takes: null, ...BASKET }], size: step.size };
+    return { mode: 'basket', pieces, places: [{ id: 'basket', takes: null, ...BASKET }], size };
   }
   // Places are laid out on the blanket in another order than the food on the grass.
   const order = random.shuffle(pieces.map((piece) => piece.id));
   const places = gridIn(random, BLANKET, step.count, 4).map((spot, index) => ({
     id: `place-${String(index)}`,
     takes: order[index] ?? null,
-    size: step.size + SPOT_ROOM,
+    size: size + SPOT_ROOM,
     ...spot,
   }));
-  return { mode: 'spots', pieces, places, size: step.size };
+  return { mode: 'spots', pieces, places, size };
 }
 
 /** Whether a piece belongs in a place. */

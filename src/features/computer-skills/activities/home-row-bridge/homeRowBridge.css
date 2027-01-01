@@ -1,0 +1,274 @@
+/*
+ * Home-row bridge layout: word or F/J rest badges on top, finger hands in the middle, and tinted
+ * home-row keyboard at the bottom. Shares the finger palette with typing-course so the bridge
+ * leads naturally into the full course.
+ */
+
+.hrb-stage {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  --hrb-little: color-mix(in srgb, var(--wk-profile-marigold) 38%, var(--wk-color-surface));
+  --hrb-ring: color-mix(in srgb, var(--wk-profile-clover) 38%, var(--wk-color-surface));
+  --hrb-middle: color-mix(in srgb, var(--wk-profile-sky) 38%, var(--wk-color-surface));
+  --hrb-pointer: color-mix(in srgb, var(--wk-profile-fern) 30%, var(--wk-color-surface));
+  --hrb-thumb: var(--wk-color-surface-sunken);
+}
+
+.hrb-layout {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: var(--wk-space-item);
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
+}
+
+.hrb-top {
+  display: grid;
+  justify-items: center;
+  gap: var(--wk-space-item);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hrb-word {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+  padding: var(--wk-space-item) var(--wk-space-container);
+  box-sizing: border-box;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  font-size: clamp(var(--wk-text-title), min(4cqw, 8.5cqh), 64px);
+  line-height: 1.4;
+}
+
+.hrb-word[data-waiting='true'] .hrb-char[data-state='next'] {
+  outline: calc(var(--wk-border-width) * 1.5) dashed var(--wk-color-text-muted);
+  outline-offset: 0.06em;
+}
+
+.hrb-char {
+  display: inline-grid;
+  place-items: center;
+  min-width: 0.65em;
+  padding: 0 0.05em;
+  border-bottom: 0.1em solid transparent;
+  border-radius: 0.12em;
+  color: var(--wk-color-text-muted);
+  white-space: pre;
+}
+
+.hrb-char[data-space='true']::before {
+  content: '·';
+  grid-area: 1 / 1;
+  color: var(--wk-color-text-muted);
+}
+
+.hrb-char[data-state='typed'] {
+  color: var(--wk-color-text);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.hrb-char[data-state='next'] {
+  border-bottom-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-text);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.hrb-rest-badges {
+  display: flex;
+  gap: var(--wk-space-section);
+  align-items: center;
+}
+
+.hrb-rest-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.8em;
+  padding: 0.1em 0.45em;
+  border: calc(var(--wk-border-width) * 2) solid var(--wk-color-text);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-text);
+  font-weight: var(--wk-font-weight-bold);
+  box-shadow: inset 0 -0.14em 0 var(--wk-color-text);
+}
+
+.hrb-rest-badge[data-checked='true'] {
+  border-color: var(--wk-color-success);
+  background: color-mix(in srgb, var(--wk-color-success) 24%, var(--wk-color-surface));
+  box-shadow: none;
+}
+
+.hrb-pages {
+  display: flex;
+  gap: var(--wk-space-item);
+}
+
+.hrb-page {
+  width: 12px;
+  height: 12px;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-round);
+}
+
+.hrb-page[data-current='true'] {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-primary);
+}
+
+.hrb-page[data-done='true'] {
+  border-color: var(--wk-color-success);
+  background: var(--wk-color-success);
+}
+
+.hrb-hands-figure {
+  display: grid;
+  justify-items: center;
+  gap: var(--wk-space-unit);
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+
+.hrb-hands-figure .tc-hands {
+  height: 100%;
+  min-height: 0;
+  max-width: 100%;
+}
+
+.hrb-hands-figure .tc-palm {
+  fill: var(--wk-color-surface);
+  stroke: var(--wk-color-border);
+  stroke-width: 3;
+}
+
+.hrb-hands-figure .tc-finger {
+  stroke: var(--wk-color-border);
+  stroke-width: 3;
+}
+
+.hrb-hands-figure .tc-finger[data-finger$='little'] {
+  fill: var(--hrb-little);
+}
+
+.hrb-hands-figure .tc-finger[data-finger$='ring'] {
+  fill: var(--hrb-ring);
+}
+
+.hrb-hands-figure .tc-finger[data-finger$='middle'] {
+  fill: var(--hrb-middle);
+}
+
+.hrb-hands-figure .tc-finger[data-finger$='pointer'] {
+  fill: var(--hrb-pointer);
+}
+
+.hrb-hands-figure .tc-finger[data-finger='thumb'] {
+  fill: var(--hrb-thumb);
+}
+
+.hrb-hands-figure .tc-finger[data-active='true'] {
+  fill: var(--wk-color-accent);
+  stroke: var(--wk-color-text);
+  stroke-width: 8;
+}
+
+.hrb-finger-name {
+  min-height: 1.45em;
+  color: var(--wk-color-text);
+  font-size: clamp(var(--wk-text-body), 2.6cqh, 28px);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.hrb-keyboard {
+  width: min(100%, 125cqh);
+}
+
+.hrb-keyboard[data-screen='true'] {
+  width: 100%;
+}
+
+/* Home-row finger tints on the keyboard picture and screen keyboard. */
+.hrb-keyboard :is([data-key='KeyA'], [data-key='Semicolon']) {
+  --hrb-tint: var(--hrb-little);
+}
+
+.hrb-keyboard :is([data-key='KeyS'], [data-key='KeyL']) {
+  --hrb-tint: var(--hrb-ring);
+}
+
+.hrb-keyboard :is([data-key='KeyD'], [data-key='KeyK']) {
+  --hrb-tint: var(--hrb-middle);
+}
+
+.hrb-keyboard :is([data-key='KeyF'], [data-key='KeyG'], [data-key='KeyH'], [data-key='KeyJ']) {
+  --hrb-tint: var(--hrb-pointer);
+}
+
+.hrb-keyboard .keypic-key[data-mark='none'] .keypic-cap {
+  fill: var(--hrb-tint, var(--wk-color-surface));
+}
+
+.hrb-keyboard .screen-key[data-mark='none']:not([aria-pressed='true'], :active) {
+  background: var(--hrb-tint, var(--wk-color-surface));
+}
+
+.hrb-keyboard .keypic-key[data-mark='none']:is([data-key='KeyF'], [data-key='KeyJ']) .keypic-cap {
+  stroke: var(--wk-color-text);
+  stroke-width: 6;
+}
+
+@container (max-height: 600px) {
+  .hrb-layout:has(.screen-keys) {
+    grid-template-rows: auto auto auto;
+    align-content: space-between;
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .hrb-layout:has(.screen-keys) .hrb-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wk-space-item);
+  }
+
+  .hrb-layout:has(.screen-keys) .hrb-word {
+    font-size: clamp(20px, min(3.2cqw, 6cqh), 34px);
+    line-height: 1.15;
+    padding: 2px var(--wk-space-item);
+  }
+
+  .hrb-layout:has(.screen-keys) .hrb-hands-figure .tc-hands {
+    display: none;
+  }
+
+  .hrb-layout:has(.screen-keys) .hrb-hands-figure {
+    height: auto;
+    min-height: 0;
+  }
+
+  .hrb-layout:has(.screen-keys) .hrb-finger-name {
+    min-height: 1em;
+    font-size: clamp(19px, 4.5cqh, 24px);
+    line-height: 1.1;
+  }
+
+  .hrb-layout:has(.screen-keys) .screen-keys {
+    --sk-gap: var(--wk-space-unit);
+    --sk-height: clamp(
+      36px,
+      min(var(--wk-target-floor, 92px), (100cqh - 92px - var(--sk-gap) * (var(--sk-rows) - 1)) / var(--sk-rows)),
+      92px
+    );
+  }
+}

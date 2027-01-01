@@ -1,6 +1,7 @@
 import {
+  isPlaceOpen,
   resolveActivityVisibility,
-  type ActivityVisibility,
+  type ActivityVisibilityInput,
   type ResolvedVisibility,
 } from '../core/activityKit/visibility.ts';
 import type { Band } from '../core/bands.ts';
@@ -10,8 +11,17 @@ const allDefinitions = allActivityModules.map((module) => module.definition);
 
 /**
  * Resolves which activities are open to a child in `band` under saved settings, keeping at least
- * one open game in every area. Every reader shares this helper so none can skip the rule.
+ * one open game in every non-hidden area that still has an eligible game. Every reader shares
+ * this helper so none can skip the single gate.
  */
-export function resolvedVisibilityFor(band: Band, visibility: ActivityVisibility): ResolvedVisibility {
+export function resolvedVisibilityFor(band: Band, visibility: ActivityVisibilityInput): ResolvedVisibility {
   return resolveActivityVisibility(allDefinitions, band, visibility);
+}
+
+/**
+ * Whether the paint studio is open to a child in `band`. Buttons elsewhere that lead there ask this
+ * first, so none leads a child to a closed place.
+ */
+export function isPaintStudioOpen(band: Band, visibility: ActivityVisibilityInput): boolean {
+  return isPlaceOpen('paint-studio', allDefinitions, band, visibility);
 }

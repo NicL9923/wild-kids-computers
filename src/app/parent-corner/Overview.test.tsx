@@ -60,6 +60,15 @@ describe('the overview of one child', () => {
     expect(rows.join()).not.toMatch(/\d|score|point|star|level/i);
   });
 
+  it('opens with plain sentences covering worked on, came easily, still hard, and no scores or comparisons', async () => {
+    await openCorner({ documents });
+    const text = screen.getByRole('region', { name: strings.overviewSummary.text }).textContent ?? '';
+    expect(text).toContain(`${strings.overviewWorkedOn.text} Count the flowers and Find the key.`);
+    expect(text).toContain(`${strings.overviewCameEasily.text} Count the flowers.`);
+    expect(text).toContain(`${strings.overviewStillHard.text} Find the key.`);
+    expect(text).not.toMatch(/\d|%|score|point|star|gifted|behind|compare|better than/i);
+  });
+
   it('suggests one thing to do together, from the game the child still gets help with', async () => {
     await openCorner({ documents });
     const together = region(strings.tryTogether);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { roundSeed } from '../../../../core/activityKit/random.ts';
 import { isFaultFixed } from '../../model/faults.ts';
@@ -160,7 +161,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     });
 
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-9-12')} kit={made.kit} />);
     const desktop = view.container.querySelector<HTMLElement>('.td-desktop');
     const winEl = view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
     if (desktop === null || winEl === null) throw new Error('missing desktop or window');
@@ -202,7 +203,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     });
 
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-9-12')} kit={made.kit} />);
     expect(view.container.querySelector('[data-lesson-step]')?.getAttribute('data-lesson-step')).toBe('0');
 
     // Resize the real window wider without moving the toy window.
@@ -244,7 +245,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     mockDesktopRects(() => viewport);
 
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-9-12')} kit={made.kit} />);
     const offEl = view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
     if (offEl === null) throw new Error('missing off-side window');
     const beforeLeft = offEl.style.left;
@@ -294,7 +295,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     const viewport = { width: 1024, height: 640 };
     mockDesktopRects(() => viewport);
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-9-12')} kit={made.kit} />);
     const beforeLeft = view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`)?.style.left;
 
     // Move the off-side window fully onscreen while step 0 (sound-muted) is still active.
@@ -382,7 +383,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
         let viewport = { width: 1024, height: 640 };
         mockDesktopRects(() => viewport);
         const made = screenKit('fix-it');
-        const view = render(<FixItActivity level={level} band={band} kit={made.kit} />);
+        const view = render(<FixItActivity level={level} band={asLookBand(band)} kit={made.kit} />);
         if (target !== undefined) {
           const taskBtn = () =>
             view.container.querySelector<HTMLButtonElement>(`[data-task-window="${target.windowId}"]`);
@@ -465,7 +466,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     mockDesktopRects(() => viewport);
 
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-9-12')} kit={made.kit} />);
     const taskBtn = () => view.container.querySelector<HTMLButtonElement>(`[data-task-window="${offSide.windowId}"]`);
     const btn = taskBtn();
     if (btn === null) throw new Error('missing task strip button');
@@ -505,7 +506,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     mockDesktopRects(() => viewport);
 
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-6-8' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
     const winEl = () => view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
     const taskBtn = () => view.container.querySelector<HTMLButtonElement>(`[data-task-window="${offSide.windowId}"]`);
 
@@ -548,7 +549,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     mockDesktopRects(() => viewport);
 
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-9-12' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-9-12')} kit={made.kit} />);
     const winEl = () => view.container.querySelector<HTMLElement>(`[data-window="${offSide.windowId}"]`);
     const beforeLeft = Number.parseFloat(winEl()?.style.left ?? '0');
 
@@ -621,7 +622,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     });
 
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-6-8' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
     await vi.waitFor(() => {
       expect(view.container.querySelector('.td-monitor')?.getAttribute('data-os')).toBe('mac');
     });
@@ -663,7 +664,7 @@ describe('FixItActivity right-side off-screen window placement', () => {
     expect(level.parts?.windowControls ?? []).toEqual([]);
     mockDesktopRects(() => ({ width: 1024, height: 640 }));
     const made = screenKit('fix-it');
-    const view = render(<FixItActivity level={level} band='band-6-8' kit={made.kit} />);
+    const view = render(<FixItActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
     expect(view.container.querySelector('.td-window-controls')).toBeNull();
   });
 });

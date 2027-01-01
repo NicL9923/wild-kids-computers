@@ -10,8 +10,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--wk-space-section);
-  padding: var(--wk-space-container);
+  gap: min(var(--wk-space-section), 4cqw);
+  padding: min(var(--wk-space-container), 2.5cqh) var(--wk-space-container);
   container-type: size;
 }
 
@@ -111,11 +111,39 @@
 }
 
 .maze-keys {
-  width: calc(var(--wk-target-min) * 5);
+  width: min(calc(var(--wk-target-min) * 5), 36cqw, 52cqh);
 }
 
 /* Arrows to tap are large, for a thumb. */
 .maze-keys[data-screen='true'] {
-  width: min(36cqw, 66cqh, 400px);
+  width: min(36cqw, 52cqh, 400px);
   min-width: calc(var(--wk-target-min) * 3 + 16px);
+}
+
+.maze-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: min(var(--wk-space-item), 2cqh);
+  max-width: min(44cqw, 400px);
+  min-width: 0;
+}
+
+.maze-side .dp-mode-bar {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.maze-side .dp-mode-tab {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.maze-stage-make {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }

@@ -31,7 +31,7 @@ const profiles = (list: unknown[]) => ({ version: 1, profiles: list });
 const settings = (change: object) => ({ ...settingsDocument.defaults(), ...change });
 const round = (at: number) => ({ mistakes: 1, hintsUsed: 0, at });
 const progress = (activity: object, id = 'pop-the-seed-pods') => ({
-  version: 2,
+  version: 3,
   activities: { [id]: { recentRounds: [], daysPracticed: [], ...activity } },
 });
 
@@ -49,7 +49,7 @@ describe('defaults', () => {
   // behind the parent gate by default.
   it('gives a new profile the documented settings', () => {
     expect(settingsDocument.defaults()).toEqual({
-      version: 4,
+      version: 5,
       voiceVolume: 1,
       effectsVolume: 0.6,
       muted: false,
@@ -66,10 +66,37 @@ describe('defaults', () => {
       oneButtonSpeed: 'medium',
       hiddenActivities: [],
       shownActivities: [],
+      reach: {
+        letters: 'grow',
+        numbers: 'grow',
+        'puzzles-and-shapes': 'grow',
+        'our-world': 'grow',
+        computer: 'grow',
+        robot: 'grow',
+      },
+      hiddenModules: { places: [], groups: [], topics: [] },
+      foundActivities: [],
+      openedRestricted: [],
+      firstShelf: false,
     });
   });
 
-  it('keeps everything a version 1 settings file saved, migrating through version 2 and 3 to version 4', () => {
+  const v5Defaults = {
+    reach: {
+      letters: 'grow',
+      numbers: 'grow',
+      'puzzles-and-shapes': 'grow',
+      'our-world': 'grow',
+      computer: 'grow',
+      robot: 'grow',
+    },
+    hiddenModules: { places: [], groups: [], topics: [] },
+    foundActivities: [],
+    openedRestricted: [],
+    firstShelf: false,
+  } as const;
+
+  it('keeps everything a version 1 settings file saved, migrating through versions 2, 3, and 4 to version 5', () => {
     const {
       captions: _c,
       highContrast: _h,
@@ -79,6 +106,11 @@ describe('defaults', () => {
       oneButtonSpeed: _obs,
       hiddenActivities: _ha,
       shownActivities: _sa,
+      reach: _r,
+      hiddenModules: _hm,
+      foundActivities: _fa,
+      openedRestricted: _or,
+      firstShelf: _fs,
       ...old
     } = { ...settingsDocument.defaults(), version: 1, muted: true, textSize: 'large' };
     expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
@@ -86,7 +118,7 @@ describe('defaults', () => {
       migrated: true,
       value: {
         ...old,
-        version: 4,
+        version: 5,
         captions: false,
         highContrast: false,
         pointerSize: 'normal',
@@ -95,11 +127,12 @@ describe('defaults', () => {
         oneButtonSpeed: 'medium',
         hiddenActivities: [],
         shownActivities: [],
+        ...v5Defaults,
       },
     });
   });
 
-  it('keeps everything a version 2 settings file saved with default contrast, steady hands, one-button play, and visibility', () => {
+  it('keeps everything a version 2 settings file saved with default contrast, steady hands, one-button play, visibility, and v5 fields', () => {
     const {
       highContrast: _h,
       pointerSize: _p,
@@ -108,6 +141,11 @@ describe('defaults', () => {
       oneButtonSpeed: _obs,
       hiddenActivities: _ha,
       shownActivities: _sa,
+      reach: _r,
+      hiddenModules: _hm,
+      foundActivities: _fa,
+      openedRestricted: _or,
+      firstShelf: _fs,
       ...old
     } = { ...settingsDocument.defaults(), version: 2, captions: true, textSize: 'larger' };
     expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
@@ -115,7 +153,7 @@ describe('defaults', () => {
       migrated: true,
       value: {
         ...old,
-        version: 4,
+        version: 5,
         highContrast: false,
         pointerSize: 'normal',
         ignoreExtraClicks: false,
@@ -123,14 +161,20 @@ describe('defaults', () => {
         oneButtonSpeed: 'medium',
         hiddenActivities: [],
         shownActivities: [],
+        ...v5Defaults,
       },
     });
   });
 
-  it('keeps everything a version 3 settings file saved with one-button play turned off', () => {
+  it('keeps everything a version 3 settings file saved with one-button play turned off and v5 defaults', () => {
     const {
       oneButtonPlay: _ob,
       oneButtonSpeed: _obs,
+      reach: _r,
+      hiddenModules: _hm,
+      foundActivities: _fa,
+      openedRestricted: _or,
+      firstShelf: _fs,
       ...old
     } = { ...settingsDocument.defaults(), version: 3, highContrast: true, ignoreExtraClicks: true };
     expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
@@ -138,10 +182,65 @@ describe('defaults', () => {
       migrated: true,
       value: {
         ...old,
-        version: 4,
+        version: 5,
         oneButtonPlay: false,
         oneButtonSpeed: 'medium',
+        ...v5Defaults,
       },
+    });
+  });
+
+  it('migrates version 4 settings to version 5 with reach grow and firstShelf off for existing children', () => {
+    const {
+      reach: _r,
+      hiddenModules: _hm,
+      foundActivities: _fa,
+      openedRestricted: _or,
+      firstShelf: _fs,
+      ...old
+    } = {
+      ...settingsDocument.defaults(),
+      version: 4,
+      hiddenActivities: ['color-match'],
+      shownActivities: ['big-sums'],
+    };
+    expect(parseDocument(JSON.stringify(old), settingsDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        ...old,
+        version: 5,
+        ...v5Defaults,
+      },
+    });
+  });
+
+  it('reports future-version when opening settings or progress saved by a newer app', () => {
+    const futureSettings = parseDocument(
+      JSON.stringify({ ...settingsDocument.defaults(), version: 6 }),
+      settingsDocument,
+    );
+    expect(futureSettings).toEqual({ ok: false, reason: 'future-version', detail: 'version 6 is newer than 5' });
+
+    const futureProgress = parseDocument(
+      JSON.stringify({ ...progressDocument.defaults(), version: 4 }),
+      progressDocument,
+    );
+    expect(futureProgress).toEqual({ ok: false, reason: 'future-version', detail: 'version 4 is newer than 3' });
+  });
+
+  it('keeps every other choice when a hidden module is one only a later release knows', () => {
+    const parsed = parseDocument(
+      JSON.stringify({
+        ...settingsDocument.defaults(),
+        captions: true,
+        hiddenModules: { places: ['robot-painter', 'moon-base'], groups: ['letters'], topics: ['alchemy'] },
+      }),
+      settingsDocument,
+    );
+    expect(parsed).toMatchObject({
+      ok: true,
+      value: { captions: true, hiddenModules: { places: ['robot-painter'], groups: ['letters'], topics: [] } },
     });
   });
 
@@ -291,7 +390,7 @@ describe('progress schema', () => {
 
   it.each([
     ['difficulty 0', { difficulty: 0 }, 'activities.pop-the-seed-pods.difficulty'],
-    ['difficulty 11', { difficulty: 11 }, 'activities.pop-the-seed-pods.difficulty'],
+    ['difficulty 21', { difficulty: 21 }, 'activities.pop-the-seed-pods.difficulty'],
     ['a negative step', { furthestStep: -1 }, 'activities.pop-the-seed-pods.furthestStep'],
     [
       'negative mistakes',
@@ -316,7 +415,7 @@ describe('progress schema', () => {
 
   it.each([
     ['level 0', 0],
-    ['level 11', 11],
+    ['level 21', 21],
     ['a fractional level', 2.5],
     ['a text level', 'three'],
   ])('drops %s from a saved round instead of resetting progress', (_label, level) => {
@@ -327,9 +426,9 @@ describe('progress schema', () => {
   });
 
   it('keeps a saved round level at both ends of the scale', () => {
-    const rounds = [1, 10].map((level) => ({ mistakes: 0, hintsUsed: 0, at: 5, level }));
+    const rounds = [1, 20].map((level) => ({ mistakes: 0, hintsUsed: 0, at: 5, level }));
     const parsed = progressDocument.schema.parse(progress({ recentRounds: rounds }));
-    expect(parsed.activities['pop-the-seed-pods']?.recentRounds.map((r) => r.level)).toEqual([1, 10]);
+    expect(parsed.activities['pop-the-seed-pods']?.recentRounds.map((r) => r.level)).toEqual([1, 20]);
   });
 
   it('accepts a leap day', () => {
@@ -373,11 +472,37 @@ describe('progress schema', () => {
       ok: true,
       migrated: true,
       value: {
-        version: 2,
+        version: 3,
         activities: {
           'sentence-builder': {
             difficulty: 1,
             recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 1, level: 1 }],
+            daysPracticed: ['2026-11-01'],
+          },
+        },
+      },
+    });
+
+    // The v1-to-v2 migration keeps the historical v1 cap of 10, so levels above 10 are untouched.
+    const aboveV1Cap = JSON.stringify({
+      version: 1,
+      activities: {
+        'sentence-builder': {
+          difficulty: 11,
+          recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 2, level: 11 }],
+          daysPracticed: ['2026-11-01'],
+        },
+      },
+    });
+    expect(parseDocument(aboveV1Cap, progressDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        version: 3,
+        activities: {
+          'sentence-builder': {
+            difficulty: 11,
+            recentRounds: [{ mistakes: 1, hintsUsed: 0, at: 2, level: 11 }],
             daysPracticed: ['2026-11-01'],
           },
         },
@@ -398,7 +523,7 @@ describe('progress schema', () => {
       ok: true,
       migrated: true,
       value: {
-        version: 2,
+        version: 3,
         activities: {
           'sentence-builder': {
             difficulty: 4,
@@ -508,24 +633,68 @@ describe('progress schema', () => {
         ok: true,
         migrated: true,
         value: {
-          version: 2,
+          version: 3,
           activities: { 'typing-course': { furthestStep: to, recentRounds: [], daysPracticed: [] } },
         },
       });
-      // Re-reading a saved v2 file with furthestStep 18 or 19 does not remap it again.
+      // Re-reading a saved v2 file with furthestStep 18 or 19 migrates to v3 without remapping the step again.
       const v2 = JSON.stringify({
         version: 2,
         activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
       });
       expect(parseDocument(v2, progressDocument)).toEqual({
         ok: true,
-        migrated: false,
+        migrated: true,
         value: {
-          version: 2,
+          version: 3,
           activities: { 'typing-course': { furthestStep: from, recentRounds: [], daysPracticed: [] } },
         },
       });
     }
+  });
+
+  it('migrates v2 progress to v3: missed keys keep an unknown miss day, old rounds lack lookBand, and lastStepSolved is never guessed', () => {
+    const v2 = JSON.stringify({
+      version: 2,
+      activities: {
+        'times-tables': {
+          difficulty: 5,
+          recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 1000, level: 5, choices: 4 }],
+          daysPracticed: ['2026-12-22'],
+          missed: ['7x8', '6x9'],
+          hadCleanRound: true,
+        },
+        'robot-first-steps': {
+          recentRounds: [],
+          daysPracticed: ['2026-12-22'],
+          furthestStep: 9,
+        },
+      },
+    });
+    expect(parseDocument(v2, progressDocument)).toEqual({
+      ok: true,
+      migrated: true,
+      value: {
+        version: 3,
+        activities: {
+          'times-tables': {
+            difficulty: 5,
+            recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 1000, level: 5, choices: 4 }],
+            daysPracticed: ['2026-12-22'],
+            missed: [
+              { key: '7x8', missedOn: null, cleanDays: [] },
+              { key: '6x9', missedOn: null, cleanDays: [] },
+            ],
+            hadCleanRound: true,
+          },
+          'robot-first-steps': {
+            recentRounds: [],
+            daysPracticed: ['2026-12-22'],
+            furthestStep: 9,
+          },
+        },
+      },
+    });
   });
 
   it('sets hadCleanRound during v1 to v2 migration when recentRounds includes a clean round', () => {

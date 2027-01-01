@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Emoji } from '../../../components/ui/Emoji.tsx';
 import { PEN_COLOR_VALUES } from '../engine/colors.ts';
-import type { BlockDraft, IfCondition, MoveDirection, PenColor } from '../engine/program.ts';
+import type { BlockDraft, IfCondition, MoveDirection, PenColor, UntilCondition } from '../engine/program.ts';
 import { COLOR_SHAPES, NAME_PICTURES } from './speech.ts';
 
 /**
@@ -185,15 +185,86 @@ function ChangeSizePicture({ delta }: { delta: number }) {
   );
 }
 
+function ConditionGlyph({ condition }: { condition: IfCondition }) {
+  switch (condition) {
+    case 'rock-ahead':
+      return <path d='M16 30l4-10 6-3 6 4 2 9z' fill='currentColor' />;
+    case 'tile-red':
+      return <rect x='17' y='17' width='14' height='14' rx='3' style={{ fill: penColorCss('red') }} />;
+    case 'edge-ahead':
+      return (
+        <>
+          <path d='M30 14v20' stroke='currentColor' strokeWidth='4' strokeLinecap='round' />
+          <path
+            d='M15 24h10M21 19l5 5-5 5'
+            fill='none'
+            stroke='currentColor'
+            strokeWidth='3.5'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+        </>
+      );
+  }
+}
+
 function IfPicture({ condition }: { condition: IfCondition }) {
   return (
     <Svg>
       <path d='M24 4 44 24 24 44 4 24z' fill='none' stroke='currentColor' strokeWidth='4' strokeLinejoin='round' />
-      {condition === 'rock-ahead' ? (
-        <path d='M16 30l4-10 6-3 6 4 2 9z' fill='currentColor' />
+      <ConditionGlyph condition={condition} />
+    </Svg>
+  );
+}
+
+function IfElsePicture({ condition }: { condition: IfCondition }) {
+  return (
+    <Svg>
+      <path d='M24 3 41 19 24 35 7 19z' fill='none' stroke='currentColor' strokeWidth='3.5' strokeLinejoin='round' />
+      <g transform='translate(0 -4) scale(0.85) translate(4.2 3.5)'>
+        <ConditionGlyph condition={condition} />
+      </g>
+      <path d='M14 36v7M34 36v7M14 39h20' fill='none' stroke='currentColor' strokeWidth='3.5' strokeLinecap='round' />
+    </Svg>
+  );
+}
+
+function RepeatUntilPicture({ condition }: { condition: UntilCondition }) {
+  return (
+    <Svg>
+      <path d='M40 24a16 16 0 1 1-5.5-12' fill='none' stroke='currentColor' strokeWidth='4' strokeLinecap='round' />
+      <path d='M29 5h10v10z' fill='currentColor' />
+      {condition === 'at-flower' ? (
+        <>
+          <circle cx='24' cy='24' r='4.5' style={{ fill: penColorCss('orange') }} />
+          <circle cx='24' cy='16' r='3' fill='currentColor' />
+          <circle cx='24' cy='32' r='3' fill='currentColor' />
+          <circle cx='16' cy='24' r='3' fill='currentColor' />
+          <circle cx='32' cy='24' r='3' fill='currentColor' />
+        </>
+      ) : condition === 'rock-ahead' ? (
+        <path d='M18 30l3-8 5-2 4 3 2 7z' fill='currentColor' />
       ) : (
-        <rect x='17' y='17' width='14' height='14' rx='3' style={{ fill: penColorCss('red') }} />
+        <>
+          <path d='M30 16v16' stroke='currentColor' strokeWidth='3.5' strokeLinecap='round' />
+          <path
+            d='M17 24h9M23 20l4 4-4 4'
+            fill='none'
+            stroke='currentColor'
+            strokeWidth='3'
+            strokeLinecap='round'
+            strokeLinejoin='round'
+          />
+        </>
       )}
+    </Svg>
+  );
+}
+
+export function EventTriggerPicture() {
+  return (
+    <Svg>
+      <path d='M27 5 11 26h12l-2 17 16-21H25z' fill='currentColor' />
     </Svg>
   );
 }
@@ -215,8 +286,12 @@ export function BlockPicture({ block }: { block: BlockDraft }) {
       return <TurnPicture direction={block.direction} />;
     case 'repeat':
       return <RepeatPicture />;
+    case 'repeat-until':
+      return <RepeatUntilPicture condition={block.condition} />;
     case 'if':
       return <IfPicture condition={block.condition} />;
+    case 'if-else':
+      return <IfElsePicture condition={block.condition} />;
     case 'pen-up':
       return <PenPicture down={false} />;
     case 'pen-down':

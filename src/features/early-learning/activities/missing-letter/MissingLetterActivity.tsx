@@ -5,7 +5,7 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
-import { graphemeSound } from '../../reading/phonics.ts';
+import { graphemeSound, soundStepsOfWord } from '../../reading/phonics.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import type { MissingLetterLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -21,14 +21,23 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
   const { answer } = level;
   const prompt = answer.length > 1 ? strings.tileInstruction : strings.instruction;
   useRoundInstruction(kit, [prompt, word], [prompt]);
+  const soundSteps = soundStepsOfWord(level.letters.join(''));
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
     answer,
     onRight: [graphemeSound(answer), word],
     onWrong: (tile) => [graphemeSound(tile)],
-    // Goes through the word sound by sound, then says it whole.
-    explain: [...level.letters.map((part) => [graphemeSound(part)]), [word]],
+    // Goes through the word sound by sound (collapsing doubled consonants such as ll in bell), then says it whole.
+    explain: [...soundSteps.map((step) => [step.sound]), [word]],
   });
+
+  const litIndices = round.explaining === null ? null : (soundSteps[round.explaining]?.indices ?? []);
+  const revealedThrough =
+    round.explaining === null
+      ? -1
+      : round.explaining >= soundSteps.length
+        ? level.letters.length
+        : Math.max(-1, ...(soundSteps[round.explaining]?.indices ?? []));
 
   return (
     <div className='rd-stage' data-word={level.word} data-crowded={level.letters.length > 5}>
@@ -51,12 +60,12 @@ export default function MissingLetterActivity({ level, kit }: ActivityProps<Miss
                 className='rd-slot'
                 data-gap
                 data-filled={round.answered}
-                data-lit={round.explaining === index}
+                data-lit={litIndices?.includes(index) ?? false}
               >
-                {round.answered || (round.explaining ?? -1) >= index ? letter : null}
+                {round.answered || revealedThrough >= index ? letter : null}
               </li>
             ) : (
-              <li key={index} className='rd-shown' data-shown={letter} data-lit={round.explaining === index}>
+              <li key={index} className='rd-shown' data-shown={letter} data-lit={litIndices?.includes(index) ?? false}>
                 {letter}
               </li>
             ),

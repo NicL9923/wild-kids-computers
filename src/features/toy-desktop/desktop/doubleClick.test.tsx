@@ -2,7 +2,7 @@
 /** A child who double-clicks, the habit real computers teach, gets one thing once. */
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Band } from '../../../core/bands.ts';
+import { asLookBand, type Band } from '../../../core/bands.ts';
 import { buildDesktop, note } from '../model/build.ts';
 import { fakeLessonKit } from '../lessons/harness/fakeLessonKit.ts';
 import { LessonDesktop } from '../lessons/harness/LessonDesktop.tsx';
@@ -14,7 +14,12 @@ const parts: DesktopParts = { icons: [{ app: 'calculator' }, { app: 'file-explor
 
 function show(band: Band, desktop: DesktopState = empty) {
   const view = render(
-    <LessonDesktop level={{ desktop, parts }} band={band} kit={fakeLessonKit().kit} steps={[{ done: () => false }]} />,
+    <LessonDesktop
+      level={{ desktop, parts }}
+      band={asLookBand(band)}
+      kit={fakeLessonKit().kit}
+      steps={[{ done: () => false }]}
+    />,
   );
   const all = (selector: string) => [...view.container.querySelectorAll<HTMLElement>(selector)];
   const get = (selector: string) => {

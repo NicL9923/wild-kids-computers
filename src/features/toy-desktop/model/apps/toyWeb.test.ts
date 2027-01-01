@@ -21,9 +21,12 @@ import {
 } from './toyWeb.ts';
 import {
   getToyWebPage,
+  isFeedNarrowedTo,
+  isFeedWidened,
   isValidBrowserLocation,
   looksLikeRealAddress,
   orderedSearchResults,
+  recommendedVideos,
   resolveToyAddress,
   searchPageId,
   TOY_WEB_PAGES,
@@ -88,6 +91,19 @@ describe('bundled toy web pages', () => {
     expect(isValidBrowserLocation('missing:outside')).toBe(true);
     expect(isValidBrowserLocation('search:frogs')).toBe(true);
     expect(isValidBrowserLocation('search:nope')).toBe(false);
+  });
+
+  it('narrows toy video suggestions after two taps on one topic and widens them again on another topic', () => {
+    const start = recommendedVideos([]);
+    expect(new Set(start.map((v) => v.topic)).size).toBe(4);
+    expect(isFeedWidened([])).toBe(true);
+    expect(isFeedNarrowedTo([], 'space')).toBe(false);
+
+    expect(isFeedNarrowedTo(['space', 'space'], 'space')).toBe(true);
+    expect(isFeedWidened(['space', 'space'])).toBe(false);
+    expect(recommendedVideos(['space', 'space']).filter((v) => v.topic === 'space')).toHaveLength(3);
+
+    expect(isFeedWidened(['space', 'space', 'music'])).toBe(true);
   });
 });
 

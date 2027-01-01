@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateLevel, lookAlike, MAX_DIFFICULTY, soundAlike, type SightWordsLevel } from './level.ts';
-import { FIRST_WORDS, LATER_WORDS } from './words.ts';
+import { FIRST_SHORT_VOWEL, LATER_WORDS } from './words.ts';
 
 const SEEDS = Array.from({ length: 400 }, (_, index) => index * 1_999 + 37);
 
@@ -34,13 +34,18 @@ describe('generateLevel', () => {
     }
   });
 
-  it('starts with the first words a reader meets and reaches the later list at difficulty 5', () => {
-    const first = new Set<string>(FIRST_WORDS);
+  it('starts level 1 with regular short-vowel words (in before where) and reaches the later list at difficulty 5', () => {
+    const firstRegular = new Set<string>(FIRST_SHORT_VOWEL);
     const later = new Set<string>(LATER_WORDS);
+    const level1Answers = new Set<string>();
     for (const seed of SEEDS) {
-      for (const word of generateLevel(seed, 1, 'band-6-8').choices) expect(first.has(word)).toBe(true);
+      const level1 = generateLevel(seed, 1, 'band-6-8');
+      level1Answers.add(level1.answer);
+      for (const word of level1.choices) expect(firstRegular.has(word), word).toBe(true);
       for (const word of generateLevel(seed, 4, 'band-6-8').choices) expect(later.has(word)).toBe(false);
     }
+    expect(level1Answers.has('in')).toBe(true);
+    expect(level1Answers.has('where')).toBe(false);
     expect(SEEDS.some((seed) => later.has(generateLevel(seed, 5, 'band-6-8').answer))).toBe(true);
   });
 

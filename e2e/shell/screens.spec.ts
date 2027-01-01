@@ -2,7 +2,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { strings as homeStrings } from '../../src/app/home/strings.ts';
 import { strings as shellStrings } from '../../src/app/shell/strings.ts';
-import { BANDS, type Band } from '../../src/core/bands.ts';
+import { BANDS, visualBand, type VisualBand } from '../../src/core/bands.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { launchApp, type LaunchedApp } from '../support/launchApp.ts';
 import { resizeWindow, saveScreen, SCREENS_DIR, WINDOW_SIZES } from '../support/screens.ts';
@@ -10,7 +10,7 @@ import { gateDialog, grownUps, homeMap, openCornerTab, openParentCorner, waitFor
 import { HOME_PATH } from '../../src/app/paths.ts';
 
 /** The smallest target per band, from src/styles/tokens.css. */
-const TARGET_MIN: Record<Band, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
+const TARGET_MIN: Record<VisualBand, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
 
 let launched: LaunchedApp;
 
@@ -56,7 +56,7 @@ for (const band of BANDS) {
         await expect(place).toBeInViewport({ ratio: 1 });
       }
       const smallest = await smallestTarget(page);
-      expect(smallest.size, smallest.which).toBeGreaterThanOrEqual(TARGET_MIN[band]);
+      expect(smallest.size, smallest.which).toBeGreaterThanOrEqual(TARGET_MIN[visualBand(band)]);
       await expectAccessible(page);
       await saveScreen(page, band, 'shell-home');
 

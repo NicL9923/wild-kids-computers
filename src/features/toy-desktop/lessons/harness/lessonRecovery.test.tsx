@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createKit, createTally } from '../../../../activityShell/kit.ts';
 import { createManualScheduler, type ManualScheduler } from '../../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand } from '../../../../core/bands.ts';
 import { toyClipboard } from '../../../../app/inputGuards.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { generateLevel as filesLevel } from '../files-and-folders/level.ts';
@@ -50,7 +51,7 @@ function start(level: LessonLevel, steps: readonly LessonStep[]) {
   const hints: (string | null)[] = [];
   const fake = fakeLessonKit(scheduler);
   const kit: LessonKit = { ...fake.kit, hint: (say) => hints.push(say?.id ?? null) };
-  const view = render(<LessonDesktop level={level} band='band-6-8' kit={kit} steps={steps} />);
+  const view = render(<LessonDesktop level={level} band={asLookBand('band-6-8')} kit={kit} steps={steps} />);
   const find = (selector: string) => view.container.querySelector<HTMLElement>(selector);
   const get = (selector: string) => {
     const found = find(selector);
@@ -171,6 +172,8 @@ describe('the undo and redo lesson', () => {
 function activityKit() {
   const tally = createTally();
   const kit = createKit<never>({
+    lookBand: asLookBand('band-6-8'),
+    contentBand: asContentBand('band-6-8'),
     scope: createScope(scheduler),
     tally,
     state: null,
@@ -202,7 +205,7 @@ describe('the lessons without a desktop, left alone', () => {
   it('lights the part that was asked for', () => {
     const level = partsLevel(5, 1, 'band-3-5');
     const { kit, tally } = activityKit();
-    const view = render(<PartsOfAComputerActivity level={level} band='band-3-5' kit={kit} />);
+    const view = render(<PartsOfAComputerActivity level={level} band={asLookBand('band-3-5')} kit={kit} />);
     act(() => scheduler.advance(STALL_HINT_MS));
     expect(view.container.querySelector('[data-hint="true"]')?.getAttribute('data-part')).toBe(level.target);
     expect(tally.hintsUsed).toBe(1);
@@ -211,7 +214,7 @@ describe('the lessons without a desktop, left alone', () => {
   it('lights a password piece, then, once the cards are out, a card and its box', () => {
     const level = secretsLevel(31, 1, 'band-6-8');
     const { kit, tally } = activityKit();
-    const view = render(<SecretsStaySecretActivity level={level} band='band-6-8' kit={kit} />);
+    const view = render(<SecretsStaySecretActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
     const lit = () => [...view.container.querySelectorAll<HTMLElement>('[data-hint="true"]')];
     act(() => scheduler.advance(STALL_HINT_MS));
     expect(lit().map((element) => element.hasAttribute('data-piece'))).toEqual([true]);

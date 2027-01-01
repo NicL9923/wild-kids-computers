@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Band } from '../../../../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import { expectNoPositionTell } from '../../../../core/activityKit/testing/positionTell.ts';
 import {
@@ -59,11 +59,14 @@ function problems(level: PicnicLevel): string[] {
   return found;
 }
 
+const levelFor = (seed: number, difficulty: number, contentBand: Band, lookBand: Band = contentBand) =>
+  generateLevel(seed, difficulty, asContentBand(contentBand), asLookBand(lookBand));
+
 describe('generateLevel', () => {
   it.each(DIFFICULTIES)('at difficulty %i gives a fair picnic for every seed', (difficulty) => {
     const step = stepFor(difficulty);
     for (const seed of SEEDS) {
-      const level = generateLevel(seed, difficulty, 'band-6-8');
+      const level = levelFor(seed, difficulty, 'band-6-8');
       expect(level.pieces).toHaveLength(step.count);
       expect(level.mode).toBe(step.mode);
       expect(level.places).toHaveLength(step.mode === 'basket' ? 1 : step.count);
@@ -71,19 +74,27 @@ describe('generateLevel', () => {
     }
   });
 
+  it.each(DIFFICULTIES)('at difficulty %i keeps band-3-5 food large and non-overlapping when growing', (difficulty) => {
+    for (const seed of SEEDS) {
+      const level = levelFor(seed, difficulty, 'band-6-8', 'band-3-5');
+      expect(problems(level), `seed ${String(seed)}`).toEqual([]);
+      expect(level.size).toBeGreaterThanOrEqual(100);
+    }
+  });
+
   it.each<[Band, number, number]>([
     ['band-3-5', 1, 5],
     ['band-6-8', 3, MAX_PICNIC_DIFFICULTY],
   ])('in %s keeps food at least the band target and starts with fewer pieces', (band, min, max) => {
-    const easiest = generateLevel(4, min, band);
-    const hardest = generateLevel(4, max, band);
+    const easiest = levelFor(4, min, band);
+    const hardest = levelFor(4, max, band);
     // At a 1280 by 800 window a unit is at least one pixel.
     expect(hardest.size).toBeGreaterThanOrEqual(band === 'band-3-5' ? 72 : 56);
     expect(easiest.pieces.length).toBeLessThan(hardest.pieces.length);
   });
 
   it('starts with two pieces and one big basket that takes everything', () => {
-    const level = generateLevel(8, 1, 'band-3-5');
+    const level = levelFor(8, 1, 'band-3-5');
     expect(level.pieces).toHaveLength(2);
     expect(level.places).toEqual([expect.objectContaining({ id: 'basket', takes: null })]);
   });
@@ -91,13 +102,13 @@ describe('generateLevel', () => {
   it.each([4, MAX_PICNIC_DIFFICULTY])('gives no blanket place away by position at difficulty %i', (difficulty) => {
     const seeds = Array.from({ length: 600 }, (_, index) => index * 7_727 + 13);
     expectNoPositionTell(seeds, (seed) => {
-      const level = generateLevel(seed, difficulty, 'band-6-8');
+      const level = levelFor(seed, difficulty, 'band-6-8');
       return { positions: level.pieces.map((piece) => level.places.findIndex((place) => place.takes === piece.id)) };
     });
   });
 
   it('moves food and places a little from round to round', () => {
-    const levels = SEEDS.slice(0, 80).map((seed) => generateLevel(seed, 6, 'band-6-8'));
+    const levels = SEEDS.slice(0, 80).map((seed) => levelFor(seed, 6, 'band-6-8'));
     for (const pick of [(level: PicnicLevel) => level.pieces[0], (level: PicnicLevel) => level.places[0]]) {
       expect(new Set(levels.map((level) => pick(level)?.x)).size).toBeGreaterThan(5);
       expect(new Set(levels.map((level) => pick(level)?.y)).size).toBeGreaterThan(5);
@@ -106,7 +117,7 @@ describe('generateLevel', () => {
 
   it('uses every food across rounds', () => {
     const foods = new Set(
-      SEEDS.slice(0, 80).flatMap((seed) => generateLevel(seed, 8, 'band-6-8').pieces.map((piece) => piece.food)),
+      SEEDS.slice(0, 80).flatMap((seed) => levelFor(seed, 8, 'band-6-8').pieces.map((piece) => piece.food)),
     );
     expect([...foods].toSorted()).toEqual([...FOODS].toSorted());
   });
@@ -124,7 +135,7 @@ describe('generateLevel', () => {
   });
 
   it.each([0, MAX_PICNIC_DIFFICULTY + 1, 3.5])('rejects difficulty %s', (difficulty) => {
-    expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 8, not/);
+    expect(() => levelFor(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 8, not/);
   });
 });
 

@@ -16,7 +16,7 @@ describe('voiceClips', () => {
     writeFileSync(path.join(root, 'assets/voice/en/NOTICE.txt'), 'not a clip');
     writeFileSync(
       path.join(root, 'entry.js'),
-      "import { clipDirectory, clipNames } from 'virtual:wkc-voice-clips';\nconsole.log(clipDirectory, clipNames);\n",
+      "import { clipDirectory, clipPrefixes } from 'virtual:wkc-voice-clips';\nconsole.log(clipDirectory, clipPrefixes);\n",
     );
   });
 
@@ -46,10 +46,10 @@ describe('voiceClips', () => {
     expect(output[0].code).toContain('./assets/voice/en/');
   });
 
-  it('lists the clips as their names only, with no path or extension for each', async () => {
+  it('lists only the start of each clip name, with no path or extension', async () => {
     const [chunk] = await bundle();
 
-    expect(chunk.code).toContain('aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb');
+    expect(chunk.code).toContain('"aaaaaaaabbbbbbbb"');
     expect(chunk.code).not.toContain('.ogg');
   });
 
@@ -57,5 +57,11 @@ describe('voiceClips', () => {
     writeFileSync(path.join(root, 'assets/voice/en/hello.ogg'), 'hand made');
 
     await expect(bundle()).rejects.toThrow('hello.ogg');
+  });
+
+  it('refuses two clips whose names start alike, since the app could not tell them apart', async () => {
+    writeFileSync(path.join(root, 'assets/voice/en/aaaaaaaabbbbbbbb.ogg'), 'third');
+
+    await expect(bundle()).rejects.toThrow('start with aaaaaaaa');
   });
 });

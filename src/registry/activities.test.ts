@@ -5,6 +5,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AREAS, defineActivity } from '../core/activityKit/defineActivity.ts';
+import { isActivityVisible, resolveActivityVisibility, visibleActivitiesFor } from '../core/activityKit/visibility.ts';
+import { asContentBand, asLookBand, BANDS, isBandAtLeast } from '../core/bands.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { findFinishLineProblems, FINISH_LINES } from '../activityShell/finishLines.ts';
 import { activitiesFor, activityById, allActivityModules, collectActivities } from './activities.ts';
@@ -12,6 +14,7 @@ import { activityArtIds } from './activityArt.ts';
 import { allStrings, spokenStrings } from './strings.ts';
 import {
   checkActivity,
+  checkActivityFollows,
   checkActivityLoad,
   checkNotHollow,
   findTaughtPointerHandlers,
@@ -139,23 +142,113 @@ describe('every activity', () => {
           missing.push(`${definition.id}: ${label} (${handle.id}) is not in allStrings`);
         }
       }
-      const { instruction } = definition;
-      if (allById.get(instruction.id)?.text !== instruction.text) {
-        missing.push(`${definition.id}: instruction (${instruction.id}) is not in allStrings`);
-      }
-      if (!spokenById.has(instruction.id)) {
-        missing.push(`${definition.id}: instruction (${instruction.id}) is not in spokenStrings`);
+      for (const [label, handle] of [
+        ['instruction', definition.instruction],
+        ...(definition.finishLine === undefined ? [] : ([['finishLine', definition.finishLine]] as const)),
+        ...(definition.togetherLine === undefined ? [] : ([['togetherLine', definition.togetherLine]] as const)),
+      ] as const) {
+        if (allById.get(handle.id)?.text !== handle.text) {
+          missing.push(`${definition.id}: ${label} (${handle.id}) is not in allStrings`);
+        }
+        if (!spokenById.has(handle.id)) {
+          missing.push(`${definition.id}: ${label} (${handle.id}) is not in spokenStrings`);
+        }
       }
     }
     expect(missing).toEqual([]);
   });
 
-  it('has a spoken finish line in src/features/<area>/finish/strings.ts', () => {
+  it('has a spoken finish line on its definition or in src/features/<area>/finish/strings.ts', () => {
     const problems = findFinishLineProblems(
       allActivityModules.map((module) => module.definition),
       FINISH_LINES,
     );
     expect(problems).toEqual([]);
+  });
+
+  it('has valid follows links with no cycles or multi-band jumps', () => {
+    const problems = checkActivityFollows(allActivityModules.map((module) => module.definition));
+    expect(problems).toEqual([]);
+  });
+
+  it('declares scales: "per-band" on every multi-band rounds activity whose shared levels differ by content band', () => {
+    const seeds = Array.from({ length: 12 }, (_, index) => index * 97 + 1);
+    const undeclared: string[] = [];
+    for (const { definition } of allActivityModules) {
+      if (definition.kind !== 'rounds' || definition.scales === 'per-band' || definition.bands.length < 2) continue;
+      for (let i = 0; i < definition.bands.length - 1; i += 1) {
+        const lower = definition.bands[i];
+        const higher = definition.bands[i + 1];
+        if (lower === undefined || higher === undefined) continue;
+        const lowRange = definition.difficulty[lower];
+        const highRange = definition.difficulty[higher];
+        if (lowRange === undefined || highRange === undefined) continue;
+        const sharedMin = Math.max(lowRange.min, highRange.min);
+        const sharedMax = Math.min(lowRange.max, highRange.max);
+        for (let level = sharedMin; level <= sharedMax; level += 1) {
+          for (const seed of seeds) {
+            const a = JSON.stringify(definition.generateLevel(seed, level, asContentBand(lower), asLookBand(lower)));
+            const b = JSON.stringify(definition.generateLevel(seed, level, asContentBand(higher), asLookBand(lower)));
+            if (a !== b) {
+              undeclared.push(
+                `${definition.id} (${lower} vs ${higher} at level ${String(level)}, seed ${String(seed)})`,
+              );
+              break;
+            }
+          }
+        }
+      }
+    }
+    expect(undeclared).toEqual([]);
+  });
+
+  it('keeps every restricted activity unreachable from younger bands even if shown, found, or forced open', () => {
+    const all = allActivityModules.map((module) => module.definition);
+    const syntheticRestricted = defineActivity({
+      id: 'restricted-fixture-check',
+      area: 'early-learning',
+      group: 'our-world',
+      order: 9999,
+      bands: ['band-9-12'],
+      restrictedTo: 'band-9-12',
+      goal: defineStrings('restricted-check', {
+        title: { text: 'Restricted fixture' },
+        goal: { text: 'Verifies age restriction.', silent: 'parent' },
+        say: { text: 'Say it.' },
+      }).goal,
+      title: defineStrings('restricted-check-2', {
+        title: { text: 'Restricted fixture' },
+        goal: { text: 'Verifies age restriction.', silent: 'parent' },
+        say: { text: 'Say it.' },
+      }).title,
+      icon: { emoji: 'owl' },
+      inputs: ['click'],
+      instruction: defineStrings('restricted-check-3', {
+        title: { text: 'Restricted fixture' },
+        goal: { text: 'Verifies age restriction.', silent: 'parent' },
+        say: { text: 'Say it.' },
+      }).say,
+      kind: 'free',
+      generateLevel: () => null,
+      load: () => Promise.resolve({ default: () => null }),
+    });
+    const catalog = [...all, syntheticRestricted];
+    for (const activity of catalog) {
+      if (activity.restrictedTo === undefined) continue;
+      for (const band of BANDS) {
+        if (isBandAtLeast(band, activity.restrictedTo)) continue;
+        const resolved = resolveActivityVisibility(catalog, band, {
+          hiddenActivities: [],
+          shownActivities: [activity.id],
+          foundActivities: [activity.id],
+        });
+        expect(isActivityVisible(activity, resolved), `${activity.id} in ${band}`).toBe(false);
+        expect(
+          visibleActivitiesFor(catalog, activity.area, resolved).map((item) => item.id),
+          `${activity.id} area in ${band}`,
+        ).not.toContain(activity.id);
+      }
+    }
   });
 
   it('points every activity load() at an existing module with a default export', () => {

@@ -28,7 +28,11 @@ test.afterEach(async () => {
 async function expectRoundShows(page: Page, level: WordPartsLevel): Promise<void> {
   await expect(page.locator('[data-word]')).toHaveAttribute('data-word', level.word);
   await expect(page.locator('[data-tile]')).toHaveCount(level.tiles.length);
-  await expect(page.locator('[data-base]')).toHaveText(level.base);
+  if (level.mode === 'split') {
+    await expect(page.locator('[data-box]')).toHaveCount(3);
+  } else {
+    await expect(page.locator('[data-base]')).toHaveText(level.base);
+  }
 }
 
 forEachBand(activity.bands, (band) => {
@@ -37,8 +41,9 @@ forEachBand(activity.bands, (band) => {
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min });
     const { page } = launched;
     const level = generateLevel(roundSeed(SEED, 0), min, band);
-    const right = level.tiles.find((tile) => tile.affix === level.affix);
-    const wrong = level.tiles.find((tile) => tile.affix !== level.affix);
+    if (level.mode === 'split') throw new Error('Expected affix mode at band min');
+    const right = level.tiles.find((tile) => tile.value === level.affix);
+    const wrong = level.tiles.find((tile) => tile.value !== level.affix);
     if (right === undefined || wrong === undefined) throw new Error('Expected right and wrong tiles');
 
     await expectRoundShows(page, level);
@@ -78,4 +83,39 @@ forEachBand(activity.bands, (band) => {
       },
     );
   });
+});
+
+test('splits long words into three parts at band-9-12 difficulty 3 and builds Greek/Latin roots at difficulty 5', async () => {
+  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 3 });
+  const { page } = launched;
+  const splitLevel = generateLevel(roundSeed(SEED, 0), 3, 'band-9-12');
+  if (splitLevel.mode !== 'split') throw new Error('Expected split mode at difficulty 3');
+  await expectRoundShows(page, splitLevel);
+  await expectInstructionSpoken(page, strings.splitInstruction);
+  await saveBandScreenshot(page, 'band-9-12', `${activity.id}-split`);
+  await expectAccessible(page);
+  for (const [index, part] of splitLevel.parts.entries()) {
+    const tile = splitLevel.tiles.find((each) => each.value === part);
+    if (tile === undefined) throw new Error(`Missing tile ${part}`);
+    await page.locator(`[data-tile="${tile.id}"]`).click();
+    await page.locator(`[data-box="${String(index)}"]`).click();
+    await expect(page.locator(`[data-box="${String(index)}"]`)).toHaveText(part);
+  }
+  await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
+  await launched.close();
+  launched = undefined;
+
+  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 5 });
+  const rootPage = launched.page;
+  const rootLevel = generateLevel(roundSeed(SEED, 0), 5, 'band-9-12');
+  if (rootLevel.mode !== 'root') throw new Error('Expected root mode at difficulty 5');
+  await expectRoundShows(rootPage, rootLevel);
+  await expectInstructionSpoken(rootPage, strings.rootInstruction);
+  await saveBandScreenshot(rootPage, 'band-9-12', `${activity.id}-roots`);
+  await expectAccessible(rootPage);
+  const rightTile = rootLevel.tiles.find((each) => each.value === rootLevel.affix);
+  if (rightTile === undefined) throw new Error('Missing right root tile');
+  await rootPage.locator(`[data-tile="${rightTile.id}"]`).click();
+  await rootPage.locator('[data-box="0"]').click();
+  await expect(rootPage.locator('[data-box="0"]')).toHaveText(rootLevel.affix);
 });

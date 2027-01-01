@@ -6,6 +6,7 @@ import type { ActivityProps } from '../activityShell/kit.ts';
 import { createFakeKit } from '../activityShell/testing/fakeKit.ts';
 import { installOneButtonScanner } from '../app/one-button/scanner.ts';
 import { supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
+import { asContentBand, asLookBand } from '../core/bands.ts';
 import { allActivityModules } from './activities.ts';
 
 function isActivityComponent(value: unknown): value is ComponentType<ActivityProps<unknown>> {
@@ -45,6 +46,9 @@ function advanceUntil(matcher: (el: Element) => boolean, intervalMs = 1200, maxS
   throw new Error('Scanner never reached matching control');
 }
 
+const supported = allActivityModules.filter((module) => supportsOneButtonPlay(module.definition));
+const excluded = allActivityModules.filter((module) => !supportsOneButtonPlay(module.definition));
+
 describe('One-button play walk across every activity in the registry', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -63,10 +67,7 @@ describe('One-button play walk across every activity in the registry', () => {
     vi.unstubAllGlobals();
   });
 
-  it('lights a control, handles the first switch press without ignoring it, never traps focus in text, and keeps Exit reachable', async () => {
-    const supported = allActivityModules.filter((module) => supportsOneButtonPlay(module.definition));
-    const excluded = allActivityModules.filter((module) => !supportsOneButtonPlay(module.definition));
-
+  it('leaves out only activities that one button cannot play', () => {
     // Every excluded activity must fail one of inputAccess.ts's explicit checks.
     for (const module of excluded) {
       const def = module.definition;
@@ -82,10 +83,12 @@ describe('One-button play walk across every activity in the registry', () => {
         `Unexpectedly excluded: ${def.id}`,
       ).toBe(true);
     }
-
     expect(supported.length).toBeGreaterThan(0);
+  });
 
-    for (const module of supported) {
+  it.each(supported.map((module) => [module.definition.id, module] as const))(
+    '%s lights a control, answers the first press, never traps focus in text, and keeps Exit reachable',
+    async (_id, module) => {
       const def = module.definition;
       if (def.kind !== 'rounds') {
         throw new Error(`Expected supported activity ${def.id} to be rounds or add a sequence runner here`);
@@ -94,7 +97,7 @@ describe('One-button play walk across every activity in the registry', () => {
       if (band === undefined) throw new Error(`Missing band for ${def.id}`);
       const range = def.difficulty[band];
       const difficulty = range?.min ?? 1;
-      const level = def.generateLevel(1, difficulty, band);
+      const level = def.generateLevel(1, difficulty, asContentBand(band), asLookBand(band));
       const loaded = await def.load();
       if (!isActivityComponent(loaded.default)) throw new Error(`Expected component for ${def.id}`);
       const fake = createFakeKit();
@@ -111,7 +114,7 @@ describe('One-button play walk across every activity in the registry', () => {
             Sound off
           </button>
           <div className='wk-activity-stage'>
-            {createElement(loaded.default, { level, band, kit: fake.kit, round: 0 })}
+            {createElement(loaded.default, { level, band: asLookBand(band), kit: fake.kit, round: 0 })}
           </div>
         </div>,
       );
@@ -164,6 +167,6 @@ describe('One-button play walk across every activity in the registry', () => {
         stop();
         cleanup();
       }
-    }
-  });
+    },
+  );
 });

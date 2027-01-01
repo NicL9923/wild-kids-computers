@@ -4,6 +4,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { afterSpeech } from '../harness/afterSpeech.ts';
+import { isTalkative } from '../harness/talkative.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { CARDS, CHOICES, isSafeChoice, kindOf, type CardId, type Choice, type MineYoursLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -64,7 +65,7 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
     } else if (phase === 'delete') {
       kit.setInstruction(strings.deleteInstruction);
     } else if (phase === 'done-copy') {
-      kit.setInstruction(strings.copyStays);
+      kit.setInstruction(strings.copyStays, { speak: false });
     }
   }, [phase, cardId, index, kit]);
 
@@ -76,7 +77,7 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
 
   useStallHint(kit, phase === 'sort' && !busy ? index : null, point);
 
-  const talkative = band !== 'band-9-12';
+  const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 
@@ -143,8 +144,8 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
                   type='button'
                   className='sl-button mya-action'
                   data-copy-action='delete'
-                  onClick={() => {
-                    kit.feedback.correct({ say: strings.copyStays });
+                  onClick={(event) => {
+                    kit.feedback.correct({ at: event.currentTarget, say: strings.copyStays });
                     setPhase('done-copy');
                   }}
                 >

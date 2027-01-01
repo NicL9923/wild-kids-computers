@@ -183,3 +183,36 @@ forEachBand(activity.bands, (band) => {
     }
   });
 });
+
+test('Make one for someone checks solvability, saves on this device, and lets someone solve it', async () => {
+  launched = await openActivity({ activity: activity.id, band: 'band-6-8', seed: SEED, difficulty: 3 });
+  const { page } = launched;
+  await page.locator('[data-deeper-mode="make"]').click();
+  await expect(page.locator('[data-make-phase="build"]')).toBeVisible();
+
+  // Checking with no walls shows gentle guidance.
+  await page.locator('[data-make-check="true"]').click();
+  await expect(page.locator('[data-make-error="true"]')).toBeVisible();
+
+  // Blocking the start completely is refused as unsolvable.
+  await page.locator('[data-maze-cell="1,0"]').click();
+  await page.locator('[data-maze-cell="0,1"]').click();
+  await page.locator('[data-make-check="true"]').click();
+  await expect(page.locator('[data-make-error="true"]')).toBeVisible();
+
+  // Open (0,1) and place a wall at (2,2) so the maze is solvable.
+  await page.locator('[data-maze-cell="0,1"]').click();
+  await page.locator('[data-maze-cell="2,2"]').click();
+  await page.locator('[data-make-check="true"]').click();
+  await expect(page.locator('[data-make-phase="handoff"]')).toBeVisible();
+  await saveBandScreenshot(page, 'band-6-8', `${activity.id}-make-handoff`);
+  await expectAccessible(page);
+
+  // Someone in the room plays and solves the saved maze with arrow keys.
+  await page.locator('[data-make-play="true"]').click();
+  await expect(page.locator('[data-make-phase="play"]')).toBeVisible();
+  for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
+    await page.keyboard.press(key);
+  }
+  await expect(page.locator('[data-make-solved="true"]')).toBeVisible();
+});

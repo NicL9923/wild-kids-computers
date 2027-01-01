@@ -36,9 +36,11 @@ import {
   clampTitle,
   coverAssetId,
   createEmptyBook,
+  defaultPromptIndexForPage,
   duplicatePageAt,
   hasBookContent,
   maxPagesFor,
+  nextPromptIndex,
   removePageAt,
   reorderPageById,
   serializeBookData,
@@ -46,12 +48,20 @@ import {
 } from './bookModel.ts';
 import { BookPicturePicker } from './BookPicturePicker.tsx';
 import { renderBookPrintSheets, renderBookThumbnail } from './bookPrint.ts';
+import { usePendingBookPage } from './scenes/usePendingBookPage.ts';
 import { strings } from './strings.ts';
 
 type Overlay = 'library' | 'picker' | null;
 
 const COVER_INDEX = -1;
 const LOAD_FAILED_MESSAGE = [strings.loadFailed] as const;
+const STORY_PROMPT_HANDLES = [
+  strings.storyPromptWho,
+  strings.storyPromptWhere,
+  strings.storyPromptProblem,
+  strings.storyPromptNextStep,
+  strings.storyPromptEnding,
+] as const;
 
 const LIBRARY_LABELS: WorkLibraryLabels = {
   title: strings.library,
@@ -133,6 +143,8 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   const [pageIndex, setPageIndex] = useState<number>(withText ? COVER_INDEX : 0);
   const [reading, setReading] = useState(false);
   const [fullTextPages, setFullTextPages] = useState<ReadonlySet<string>>(new Set());
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [promptOffset, setPromptOffset] = useState(0);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [printing, setPrinting] = useState(false);
   const [printStatus, setPrintStatus] = useState<'idle' | 'printed' | 'failed'>('idle');
@@ -176,6 +188,8 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
     setPageIndex(withText ? COVER_INDEX : 0);
     setReading(false);
     setFullTextPages(new Set());
+    setPromptOpen(false);
+    setPromptOffset(0);
     setPrintStatus('idle');
   }, [draft.status, draft.token, withText]);
 
@@ -254,6 +268,9 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
   useLayoutEffect(() => {
     carryActiveRef.current = orderStrip.carry.carried !== null;
   }, [orderStrip.carry.carried]);
+
+  const onPendingSnap = useCallback(() => audio.play('snap'), [audio]);
+  usePendingBookPage({ draft, controller, maxPages, setPageIndex, say, onSnap: onPendingSnap });
 
   const handleBack = (): void => {
     void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
@@ -345,6 +362,23 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
         pages: current.pages.map((page) => (page.id === targetPage.id ? { ...page, pictureAsset: newAssetId } : page)),
       }),
       { putAssets: { [newAssetId]: read.value }, expectedToken },
+    );
+    if (!applied) return;
+    pickerSeqRef.current += 1;
+    setOverlay(null);
+    audio.play('snap');
+  };
+
+  const handlePickBytes = (png: Uint8Array): void => {
+    const targetPage = activePage ?? book.pages[0];
+    if (targetPage === undefined || deleting) return;
+    const newAssetId = newPictureId();
+    const applied = controller.edit(
+      (current) => ({
+        ...current,
+        pages: current.pages.map((page) => (page.id === targetPage.id ? { ...page, pictureAsset: newAssetId } : page)),
+      }),
+      { putAssets: { [newAssetId]: png }, expectedToken: draft.token },
     );
     if (!applied) return;
     pickerSeqRef.current += 1;
@@ -742,39 +776,109 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
                             <p className='wk-book-read-text wk-reading-text'>{activePage.text}</p>
                           )
                         ) : (
-                          <div className='wk-book-text-row'>
-                            <label className='wk-book-field wk-book-text-field'>
-                              <span className='wk-paint-sr-only'>{t(strings.pageWordsLabel)}</span>
-                              {withFullText ? (
-                                <textarea
-                                  className='wk-input wk-book-textarea'
-                                  value={activePage.text}
-                                  maxLength={MAX_BOOK_TEXT_CHARS}
-                                  rows={isFullText ? 8 : 2}
-                                  disabled={deleting}
-                                  placeholder={t(strings.pageWordsPlaceholder)}
-                                  onChange={(event) => updatePageText(event.target.value)}
-                                />
-                              ) : (
-                                <input
-                                  type='text'
-                                  className='wk-input'
-                                  value={activePage.text}
-                                  maxLength={MAX_BOOK_TEXT_CHARS}
-                                  disabled={deleting}
-                                  placeholder={t(strings.pageWordsPlaceholder)}
-                                  onChange={(event) => updatePageText(event.target.value)}
+                          <div className='wk-book-text-column'>
+                            {promptOpen && (
+                              <div className='wk-book-prompt-bar' data-book-prompt-bar>
+                                <button
+                                  type='button'
+                                  className='wk-book-prompt-hear'
+                                  data-book-prompt='hear'
+                                  onClick={() => {
+                                    const index =
+                                      (defaultPromptIndexForPage(pageIndex, book.pages.length) + promptOffset) %
+                                      STORY_PROMPT_HANDLES.length;
+                                    const handle = STORY_PROMPT_HANDLES[index] ?? strings.storyPromptWho;
+                                    say(handle);
+                                  }}
+                                >
+                                  <EmojiPicture id='speaker' />
+                                  <span>
+                                    {t(
+                                      STORY_PROMPT_HANDLES[
+                                        (defaultPromptIndexForPage(pageIndex, book.pages.length) + promptOffset) %
+                                          STORY_PROMPT_HANDLES.length
+                                      ] ?? strings.storyPromptWho,
+                                    )}
+                                  </span>
+                                </button>
+                                <button
+                                  type='button'
+                                  className='wk-book-prompt-btn'
+                                  data-book-prompt='next'
+                                  onClick={() => {
+                                    const base = defaultPromptIndexForPage(pageIndex, book.pages.length);
+                                    const nextOffset = nextPromptIndex(promptOffset);
+                                    setPromptOffset(nextOffset);
+                                    const handle =
+                                      STORY_PROMPT_HANDLES[(base + nextOffset) % STORY_PROMPT_HANDLES.length] ??
+                                      strings.storyPromptWho;
+                                    say(handle);
+                                  }}
+                                >
+                                  {t(strings.storyPromptNext)}
+                                </button>
+                                <button
+                                  type='button'
+                                  className='wk-book-prompt-btn'
+                                  data-book-prompt='hide'
+                                  onClick={() => setPromptOpen(false)}
+                                >
+                                  {t(strings.storyPromptHide)}
+                                </button>
+                              </div>
+                            )}
+                            <div className='wk-book-text-row'>
+                              <label className='wk-book-field wk-book-text-field'>
+                                <span className='wk-paint-sr-only'>{t(strings.pageWordsLabel)}</span>
+                                {withFullText ? (
+                                  <textarea
+                                    className='wk-input wk-book-textarea'
+                                    value={activePage.text}
+                                    maxLength={MAX_BOOK_TEXT_CHARS}
+                                    rows={isFullText ? 8 : 2}
+                                    disabled={deleting}
+                                    placeholder={t(strings.pageWordsPlaceholder)}
+                                    onChange={(event) => updatePageText(event.target.value)}
+                                  />
+                                ) : (
+                                  <input
+                                    type='text'
+                                    className='wk-input'
+                                    value={activePage.text}
+                                    maxLength={MAX_BOOK_TEXT_CHARS}
+                                    disabled={deleting}
+                                    placeholder={t(strings.pageWordsPlaceholder)}
+                                    onChange={(event) => updatePageText(event.target.value)}
+                                  />
+                                )}
+                              </label>
+                              <IconButton
+                                label={t(strings.storyPromptToggle)}
+                                icon={<EmojiPicture id='light-bulb' />}
+                                aria-pressed={promptOpen}
+                                data-book-prompt='toggle'
+                                onClick={() => {
+                                  if (promptOpen) {
+                                    setPromptOpen(false);
+                                    return;
+                                  }
+                                  setPromptOpen(true);
+                                  setPromptOffset(0);
+                                  const handle =
+                                    STORY_PROMPT_HANDLES[defaultPromptIndexForPage(pageIndex, book.pages.length)] ??
+                                    strings.storyPromptWho;
+                                  say(handle);
+                                }}
+                              />
+                              {withFullText && (
+                                <IconButton
+                                  label={t(isFullText ? strings.pictureAndTextToggle : strings.fullTextToggle)}
+                                  icon={<BookGlyph name={isFullText ? 'pictureAndText' : 'fullText'} />}
+                                  aria-pressed={isFullText}
+                                  onClick={toggleFullText}
                                 />
                               )}
-                            </label>
-                            {withFullText && (
-                              <IconButton
-                                label={t(isFullText ? strings.pictureAndTextToggle : strings.fullTextToggle)}
-                                icon={<BookGlyph name={isFullText ? 'pictureAndText' : 'fullText'} />}
-                                aria-pressed={isFullText}
-                                onClick={toggleFullText}
-                              />
-                            )}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -827,9 +931,14 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
             {overlay === 'picker' && (
               <BookPicturePicker
                 pictures={pictures}
+                works={works}
                 title={t(strings.pickPicture)}
                 onPick={(pictureId) => void handlePickPicture(pictureId)}
+                onPickBytes={handlePickBytes}
                 onGoPaint={() => void handleGoPaint()}
+                onBeforeLeave={async () => {
+                  await controller.leaveDraft(() => undefined);
+                }}
                 onClose={() => changeOverlay(null)}
                 say={say}
               />

@@ -6,17 +6,22 @@
 import { createKit, createTally } from '../../../../activityShell/kit.ts';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand, type Band } from '../../../../core/bands.ts';
+import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 
-export function screenKit(activityId: string) {
+export function screenKit(activityId: string, bands?: { readonly lookBand?: Band; readonly contentBand?: Band }) {
   const scheduler = createManualScheduler({ wall: Date.UTC(2026, 10, 14) });
   const heard = {
     said: [] as string[],
+    labels: [] as string[],
     instruction: [] as readonly string[],
     wrong: 0,
     hints: 0,
     rounds: 0,
   };
   const kit = createKit<never>({
+    lookBand: asLookBand(bands?.lookBand ?? 'band-6-8'),
+    contentBand: asContentBand(bands?.contentBand ?? 'band-6-8'),
     scope: createScope(scheduler),
     tally: createTally(),
     state: null,
@@ -41,7 +46,11 @@ export function screenKit(activityId: string) {
           return Promise.resolve();
         },
         speakSequence: () => Promise.resolve(),
-        speakLabel: () => Promise.resolve(),
+        speakLabel: (label: SpokenHandle | readonly SpokenHandle[]) => {
+          const items: readonly SpokenHandle[] = Array.isArray(label) ? label : [label];
+          heard.labels.push(...items.map((item) => item.id));
+          return Promise.resolve();
+        },
         cancelSpeech: () => undefined,
         play: () => undefined,
         startContinuous: () => ({ set: () => undefined, stop: () => undefined }),

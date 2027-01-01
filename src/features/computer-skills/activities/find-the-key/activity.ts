@@ -18,6 +18,8 @@ export default defineActivity<KeyLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
+  questionKey: (level) => level.letters[0] ?? '',
+  review: true,
   instruction: strings.instruction,
   load: () => import('./FindTheKeyActivity.tsx'),
 });

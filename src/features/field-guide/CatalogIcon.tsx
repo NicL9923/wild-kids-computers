@@ -32,6 +32,10 @@ import {
 import type { ReactNode } from 'react';
 import dogFoodBowl from '../../../assets/art/field-guide/dog-food-bowl.svg';
 import dogLeash from '../../../assets/art/field-guide/dog-leash.svg';
+import worldMap from '../../../assets/art/field-guide/world-map.svg';
+import worldMapEquator from '../../../assets/art/field-guide/world-map-equator.svg';
+import worldMapOceans from '../../../assets/art/field-guide/world-map-oceans.svg';
+import worldMapPoles from '../../../assets/art/field-guide/world-map-poles.svg';
 import { Emoji } from '../../components/ui/Emoji.tsx';
 import { isEmojiId, type CatalogIconId, type FieldGuideGlyphId } from '../../core/curriculum/catalog/icons.ts';
 
@@ -536,6 +540,14 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
       return <img src={dogFoodBowl} alt='' aria-hidden='true' className={className} />;
     case 'dog-leash':
       return <img src={dogLeash} alt='' aria-hidden='true' className={className} />;
+    case 'world-map':
+      return <img src={worldMap} alt='' aria-hidden='true' className={className} />;
+    case 'world-map-equator':
+      return <img src={worldMapEquator} alt='' aria-hidden='true' className={className} />;
+    case 'world-map-poles':
+      return <img src={worldMapPoles} alt='' aria-hidden='true' className={className} />;
+    case 'world-map-oceans':
+      return <img src={worldMapOceans} alt='' aria-hidden='true' className={className} />;
     case 'line-thick':
       return (
         <svg className={className} viewBox='0 0 64 64' aria-hidden='true'>
@@ -1195,8 +1207,11 @@ function renderGlyph(id: FieldGuideGlyphId, className?: string): ReactNode {
   }
 }
 
+const MAP_ICONS = new Set<CatalogIconId>(['world-map', 'world-map-equator', 'world-map-poles', 'world-map-oceans']);
+
 export function CatalogIcon({ id, className }: { readonly id: CatalogIconId; readonly className?: string }) {
-  const combined = className ? `fg-icon ${className}` : 'fg-icon';
+  const mapClass = MAP_ICONS.has(id) ? 'fg-icon-map' : '';
+  const combined = ['fg-icon', mapClass, className ?? ''].filter(Boolean).join(' ');
   if (isEmojiId(id)) return <Emoji id={id} decorative className={combined} />;
   return renderGlyph(id, combined);
 }

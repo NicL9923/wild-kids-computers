@@ -5,7 +5,7 @@ import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { SessionProvider } from '../../../../app/session/SessionProvider.tsx';
 import { createSessionStore } from '../../../../app/session/sessionStore.ts';
 import { createFakeBridge } from '../../../../app/session/testing/fakeBridge.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { asLookBand, type Band } from '../../../../core/bands.ts';
 import { drawRound, questionOf } from '../../../../core/activityKit/roundDraw.ts';
 import { documentNames } from '../../../../core/platform/names.ts';
 import { appDocument, MAX_PROFILE_NAME_LENGTH, profilesDocument } from '../../../../core/storage/schemas.ts';
@@ -67,7 +67,7 @@ async function renderWithProfile(name: string | undefined, band: Band, difficult
   const fake = createFakeKit();
   const view = render(
     <SessionProvider store={store}>
-      <TypeYourNameActivity level={level} band={band} kit={fake.kit} round={0} />
+      <TypeYourNameActivity level={level} band={asLookBand(band)} kit={fake.kit} round={0} />
     </SessionProvider>,
   );
   const stage = () => {

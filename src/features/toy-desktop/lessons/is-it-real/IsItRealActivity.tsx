@@ -8,12 +8,26 @@ import floatingIcebergArt from '../../../../../assets/art/activities/is-it-real/
 import meadowGlowArt from '../../../../../assets/art/activities/is-it-real/meadow-glow.svg';
 import doubleTreeArt from '../../../../../assets/art/activities/is-it-real/double-tree.svg';
 import missingParkDuckArt from '../../../../../assets/art/activities/is-it-real/missing-park-duck.svg';
+import parkClosedRumorArt from '../../../../../assets/art/activities/is-it-real/conflicting/park-closed-rumor.svg';
+import glowingOceanWavesArt from '../../../../../assets/art/activities/is-it-real/conflicting/glowing-ocean-waves.svg';
+import pinkLakeEditedArt from '../../../../../assets/art/activities/is-it-real/conflicting/pink-lake-edited.svg';
+import rareWhiteSquirrelArt from '../../../../../assets/art/activities/is-it-real/conflicting/rare-white-squirrel.svg';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { afterSpeech } from '../harness/afterSpeech.ts';
+import { isTalkative } from '../harness/talkative.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
-import { CLUE_IDS, VERDICTS, verdictOf, type CardId, type ClueId, type IsItRealLevel, type Verdict } from './level.ts';
+import {
+  CLUE_IDS,
+  minCluesFor,
+  VERDICTS,
+  verdictOf,
+  type CardId,
+  type ClueId,
+  type IsItRealLevel,
+  type Verdict,
+} from './level.ts';
 import { strings } from './strings.ts';
 import '../harness/screenLesson.css';
 import './isItReal.css';
@@ -31,12 +45,23 @@ const CARD_ART: Readonly<Record<CardId, string>> = {
   'meadow-glow': meadowGlowArt,
   'double-tree': doubleTreeArt,
   'missing-park-duck': missingParkDuckArt,
+  'park-closed-rumor': parkClosedRumorArt,
+  'glowing-ocean-waves': glowingOceanWavesArt,
+  'pink-lake-edited': pinkLakeEditedArt,
+  'rare-white-squirrel': rareWhiteSquirrelArt,
 };
 
 function cardText(cardId: CardId, part: 'claim' | ClueId): SpokenHandle {
   const table: Readonly<Record<string, SpokenHandle | StringHandle>> = strings;
   const found = table[`${cardId}-${part}`];
   return found !== undefined && found.kind === 'spoken' ? found : strings.instruction;
+}
+
+function cardWhy(cardId: CardId): SpokenHandle {
+  const table: Readonly<Record<string, SpokenHandle | StringHandle>> = strings;
+  const specific = table[`${cardId}-why`];
+  if (specific !== undefined && specific.kind === 'spoken') return specific;
+  return VERDICT_META[verdictOf(cardId)].why;
 }
 
 function cardAlt(cardId: CardId): StringHandle {
@@ -78,9 +103,10 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
 
   function point(): void {
     if (cardId === undefined || lit !== null) return;
-    if (opened.length === 0) {
+    const needed = minCluesFor(cardId);
+    if (opened.length < needed) {
       setLit('clues');
-      kit.hint(strings.checkClueFirst);
+      kit.hint(needed > 1 && opened.length > 0 ? strings.checkTwoClues : strings.checkClueFirst);
       return;
     }
     setLit(verdictOf(cardId));
@@ -89,7 +115,7 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
 
   useStallHint(kit, !busy ? index : null, point);
 
-  const talkative = band !== 'band-9-12';
+  const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 
@@ -102,15 +128,17 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
 
   function choose(verdict: Verdict, button: HTMLElement): void {
     if (busy || cardId === undefined) return;
-    if (opened.length === 0) {
-      // Gently ask for at least one clue with no mistake counted.
+    const needed = minCluesFor(cardId);
+    if (opened.length < needed) {
+      // Gently ask to check clues (at least two when clues conflict) with no mistake counted.
       setLit('clues');
-      void kit.speak(strings.checkClueFirst);
+      void kit.speak(needed > 1 && opened.length > 0 ? strings.checkTwoClues : strings.checkClueFirst);
       return;
     }
     const expected = verdictOf(cardId);
+    const explanation = cardWhy(cardId);
     if (verdict !== expected) {
-      kit.feedback.wrong({ at: button, say: VERDICT_META[expected].why });
+      kit.feedback.wrong({ at: button, say: explanation });
       tries.current += 1;
       if (tries.current === TRIES_BEFORE_HINT) point();
       return;
@@ -118,7 +146,7 @@ export default function IsItRealActivity({ level, band, kit }: ActivityProps<IsI
     setBusy(true);
     setLit(null);
     const lastCard = index + 1 === level.cards.length;
-    const spoken = lastCard ? feedback.youDidIt : VERDICT_META[expected].why;
+    const spoken = lastCard ? feedback.youDidIt : explanation;
     kit.feedback.correct({ at: button });
     kit.setInstruction(spoken, { speak: false });
     afterSpeech(kit, spoken, NEXT_PAUSE_MS, () => {

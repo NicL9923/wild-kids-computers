@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -17,7 +18,7 @@ const levels = Array.from({ length: 40 }, (_, seed) =>
 const withMode = (mode: FractionLevel['mode']) => levels.filter((level) => level.mode === mode);
 
 function show(level: FractionLevel): void {
-  render(<FractionsActivity level={level} band='band-9-12' kit={createFakeKit().kit} />);
+  render(<FractionsActivity level={level} band={asLookBand('band-9-12')} kit={createFakeKit().kit} />);
 }
 
 describe('FractionsActivity for assistive technology', () => {
@@ -102,7 +103,7 @@ describe('FractionsActivity for assistive technology', () => {
       answer: right.id,
     };
     const fakeEqual = createFakeKit();
-    const viewEqual = render(<FractionsActivity level={level} band='band-6-8' kit={fakeEqual.kit} />);
+    const viewEqual = render(<FractionsActivity level={level} band={asLookBand('band-6-8')} kit={fakeEqual.kit} />);
     const thirdBtn = viewEqual.container.querySelector<HTMLButtonElement>('[data-picture="p-third"]');
     if (thirdBtn === null) throw new Error('Missing p-third');
     fireEvent.click(thirdBtn);
@@ -113,7 +114,7 @@ describe('FractionsActivity for assistive technology', () => {
     cleanup();
 
     const fakeUnequal = createFakeKit();
-    const viewUnequal = render(<FractionsActivity level={level} band='band-6-8' kit={fakeUnequal.kit} />);
+    const viewUnequal = render(<FractionsActivity level={level} band={asLookBand('band-6-8')} kit={fakeUnequal.kit} />);
     const unequalBtn = viewUnequal.container.querySelector<HTMLButtonElement>('[data-picture="p-unequal"]');
     if (unequalBtn === null) throw new Error('Missing p-unequal');
     fireEvent.click(unequalBtn);

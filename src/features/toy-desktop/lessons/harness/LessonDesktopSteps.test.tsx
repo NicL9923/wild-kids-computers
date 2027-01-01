@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../../core/bands.ts';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
@@ -83,7 +84,7 @@ describe('lesson steps', () => {
 
   it('skips a later step the child already did, and says the first one still to do', () => {
     const { kit, calls } = fakeKit();
-    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={steps} />);
+    const view = render(<LessonDesktop level={level} band={asLookBand('band-9-12')} kit={kit} steps={steps} />);
     click(view.container, 'calculator');
     expect(calls).toEqual([]);
     click(view.container, 'notepad');
@@ -96,7 +97,9 @@ describe('lesson steps', () => {
 
   it('ends the round when every step after the one just done is already done', () => {
     const { kit, calls } = fakeKit();
-    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={steps.slice(0, 2)} />);
+    const view = render(
+      <LessonDesktop level={level} band={asLookBand('band-9-12')} kit={kit} steps={steps.slice(0, 2)} />,
+    );
     click(view.container, 'calculator');
     click(view.container, 'notepad');
     expect(calls).toEqual([{ call: 'correct', say: feedback.youDidIt.id }]);
@@ -104,7 +107,7 @@ describe('lesson steps', () => {
 
   it("says the step's own nudge for a wrong try", () => {
     const { kit, calls } = fakeKit();
-    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={steps} />);
+    const view = render(<LessonDesktop level={level} band={asLookBand('band-9-12')} kit={kit} steps={steps} />);
     click(view.container, 'music-box');
     expect(calls).toEqual([{ call: 'wrong', say: feedback.lookAgain.id }]);
   });
@@ -116,7 +119,9 @@ describe('lesson steps', () => {
       seen.push({ step, scale });
       return <div data-testid='mark' data-windows={state.windows.length} />;
     };
-    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={steps} backdrop={backdrop} />);
+    const view = render(
+      <LessonDesktop level={level} band={asLookBand('band-9-12')} kit={kit} steps={steps} backdrop={backdrop} />,
+    );
     act(() => click(view.container, 'notepad'));
     expect(seen.at(-1)).toEqual({ step: 1, scale: 1 });
     // The mark sits on the desktop itself, under the windows.
@@ -133,7 +138,7 @@ describe('lesson steps', () => {
         hint: (state) => (isAppOpen(state, 'calculator') ? { kind: 'icon', index: 0 } : { kind: 'icon', index: 1 }),
       },
     ];
-    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={dynamicSteps} />);
+    const view = render(<LessonDesktop level={level} band={asLookBand('band-9-12')} kit={kit} steps={dynamicSteps} />);
     // Two wrong tries trigger the hint, initially pointing at calculator.
     click(view.container, 'music-box');
     click(view.container, 'music-box');
@@ -158,7 +163,7 @@ describe('lesson steps', () => {
         hint: () => ({ kind: 'icon', index: 1 }),
       },
     ];
-    const view = render(<LessonDesktop level={level} band='band-9-12' kit={kit} steps={hintSteps} />);
+    const view = render(<LessonDesktop level={level} band={asLookBand('band-9-12')} kit={kit} steps={hintSteps} />);
     click(view.container, 'music-box');
     click(view.container, 'music-box');
     expect(calls).toContainEqual({ call: 'hint', say: null });
@@ -191,7 +196,7 @@ describe('lesson steps', () => {
 
     const round = undoRedoLevel(1, 5, 'band-9-12');
     const roundSteps = undoRedoSteps(round, 'linux');
-    const view = render(<LessonDesktop level={round} band='band-9-12' kit={kit} steps={roundSteps} />);
+    const view = render(<LessonDesktop level={round} band={asLookBand('band-9-12')} kit={kit} steps={roundSteps} />);
 
     // Initial instruction is the goal.
     expect(calls.filter((c) => c.call === 'instruction').at(-1)?.say).toBe(undoStrings.goalDot.id);

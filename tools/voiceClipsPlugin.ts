@@ -1,12 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { CLIP_PREFIX_LENGTH } from '../src/core/strings/clipUrls.ts';
 
 /**
  * Puts the voice clips into a build as plain files and tells the app their names.
  *
  * A clip's file name is already a hash, so a build needs no URL table: the app makes each URL from
- * the name. Listing 2,000 bundled URLs cost a quarter of a megabyte of the first script.
+ * the name. Listing 2,000 bundled URLs cost a quarter of a megabyte of the first script. The list
+ * holds only the start of each name, which is enough to tell which strings have a clip.
  *
  * English and Spanish use separate virtual modules so English startup never loads Spanish clip
  * names.
@@ -20,13 +22,17 @@ const RESOLVED_ENGLISH = `\0${ENGLISH_MODULE_ID}`;
 const RESOLVED_SPANISH = `\0${SPANISH_MODULE_ID}`;
 const CLIP_NAME = /^([0-9a-f]{16})\.ogg$/;
 
+function startOf(name: string): string {
+  return name.slice(0, CLIP_PREFIX_LENGTH);
+}
+
 /** The names of the clips in `directory`, without their extension. Throws for any other .ogg file. */
 function clipNamesIn(directory: string, relativeDir: string, allowMissing: boolean): string[] {
   if (!existsSync(directory)) {
     if (allowMissing) return [];
     throw new Error(`${relativeDir} does not exist.`);
   }
-  return readdirSync(directory)
+  const names = readdirSync(directory)
     .filter((file) => file.endsWith('.ogg'))
     .toSorted()
     .map((file) => {
@@ -34,6 +40,14 @@ function clipNamesIn(directory: string, relativeDir: string, allowMissing: boole
       if (name === undefined) throw new Error(`${relativeDir}/${file} is not named as a voice clip.`);
       return name;
     });
+  // The app sees only the start of each name. Two clips that share it would hide a missing one.
+  const shared = names.find((name, index) => index > 0 && startOf(name) === startOf(names[index - 1] ?? ''));
+  if (shared !== undefined) {
+    throw new Error(
+      `Two clips in ${relativeDir} start with ${startOf(shared)}. Reword one of their strings, or raise CLIP_PREFIX_LENGTH.`,
+    );
+  }
+  return names;
 }
 
 export function voiceClips(): Plugin {
@@ -73,7 +87,7 @@ export function voiceClips(): Plugin {
       }
       return [
         `export const clipDirectory = ${JSON.stringify(`./${relativeDir}/`)};`,
-        `export const clipNames = ${JSON.stringify(names.join(''))};`,
+        `export const clipPrefixes = ${JSON.stringify(names.map(startOf).join(''))};`,
       ].join('\n');
     },
     configureServer(server) {

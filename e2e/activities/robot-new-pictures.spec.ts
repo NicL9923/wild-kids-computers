@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { startingDifficulty } from '../../src/core/activityKit/difficulty.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/robot-painter/activities/robot-new-pictures/activity.ts';
@@ -21,7 +22,10 @@ test.afterEach(async () => {
 forEachBand(activity.bands, (band) => {
   test('@click-to-place solves a generated robot picture round', async () => {
     const seed = 1001;
-    const puzzle = generateLevel(roundSeed(seed, 0), 1, band);
+    const range = activity.kind === 'rounds' ? activity.difficulty[band] : undefined;
+    if (range === undefined) throw new Error(`Missing difficulty range for ${band}`);
+    const difficulty = startingDifficulty(undefined, range, band);
+    const puzzle = generateLevel(roundSeed(seed, 0), difficulty, band);
     launched = await openRobot({ activity: activity.id, band, seed });
     const { page } = launched;
     await expect(screen(page)).toBeVisible();
@@ -44,4 +48,13 @@ forEachBand(activity.bands, (band) => {
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
     await saveBandScreenshot(page, band, activity.id, 'solved');
   });
+});
+
+test('Find the slip mode in coding spots and fixes a robot step slip', async () => {
+  launched = await openRobot({ activity: activity.id, band: 'band-6-8', seed: 1001 });
+  const { page } = launched;
+  await page.locator('[data-deeper-mode="make"]').click();
+  await expect(page.locator('[data-deeper="find-the-slip"]')).toBeVisible();
+  await saveBandScreenshot(page, 'band-6-8', `${activity.id}-slip`);
+  await expectAccessible(page);
 });

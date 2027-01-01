@@ -1,10 +1,33 @@
 import { describe, expect, it } from 'vitest';
+import { soundsOfWord } from '../../reading/phonics.ts';
 import { wordHandle } from './strings.ts';
-import { ALL_WORDS, HOMOPHONES } from './words.ts';
+import { ALL_WORDS, HOMOPHONES, SOUNDABLE_WORDS, TRICKY_PARTS } from './words.ts';
 
 describe('the sight word lists', () => {
-  it('have no word twice', () => {
-    expect(new Set(ALL_WORDS).size).toBe(ALL_WORDS.length);
+  it('have 131 unique words with no duplicates', () => {
+    expect(ALL_WORDS).toHaveLength(131);
+    expect(new Set(ALL_WORDS).size).toBe(131);
+  });
+
+  it('explain every word either by phonics sounds or by marked tricky parts, never letter names', () => {
+    const problems: string[] = [];
+    for (const word of ALL_WORDS) {
+      const soundable = SOUNDABLE_WORDS.has(word);
+      const tricky = TRICKY_PARTS[word];
+      if (soundable === (tricky !== undefined)) {
+        problems.push(`${word}: soundable=${String(soundable)}`);
+      }
+      if (soundable && soundsOfWord(word.toLowerCase()).length === 0) {
+        problems.push(`${word}: no phonics sounds`);
+      }
+      if (tricky !== undefined) {
+        if (tricky.length === 0) problems.push(`${word}: empty tricky indices`);
+        for (const index of tricky) {
+          if (index < 0 || index >= word.length) problems.push(`${word}[${String(index)}]: out of bounds`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
   });
 
   it('give every word its own spoken string that says just the word', () => {

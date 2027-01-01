@@ -92,11 +92,25 @@ export function paletteFor(toolbox: readonly ToolboxItem[], program: Program): P
       case 'repeat':
         add({ kind: 'block', key: 'repeat', draft: { kind: 'repeat', count: DEFAULT_REPEAT_COUNT, body: [] } });
         break;
+      case 'repeat-until':
+        add({
+          kind: 'block',
+          key: `repeat-until-${item.condition}`,
+          draft: { kind: 'repeat-until', condition: item.condition, body: [] },
+        });
+        break;
       case 'if':
         add({
           kind: 'block',
           key: `if-${item.condition}`,
           draft: { kind: 'if', condition: item.condition, body: [] },
+        });
+        break;
+      case 'if-else':
+        add({
+          kind: 'block',
+          key: `if-else-${item.condition}`,
+          draft: { kind: 'if-else', condition: item.condition, body: [], elseBody: [] },
         });
         break;
       case 'pen-up':

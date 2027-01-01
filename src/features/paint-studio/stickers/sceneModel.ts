@@ -1,4 +1,4 @@
-import type { Band } from '../../../core/bands.ts';
+import { visualBand, type Band } from '../../../core/bands.ts';
 import {
   MAX_STICKER_SIZE,
   MIN_STICKER_SIZE,
@@ -26,7 +26,7 @@ const DEFAULT_STICKER_SIZE = 1;
 export const BASE_STICKER_RATIO = 0.12;
 
 export function maxStickersFor(band: Band): number {
-  return SCENE_STICKER_LIMITS[band];
+  return SCENE_STICKER_LIMITS[visualBand(band)];
 }
 
 /** Youngest children pick up, put down, and take away stickers. Older bands add copy, turn, size, and front. */

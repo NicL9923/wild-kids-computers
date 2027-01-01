@@ -150,6 +150,14 @@ describe('checkClips', () => {
     expect(results(verdicts)).toEqual({ b: 'different', d: 'ok' });
   });
 
+  it('judges a letter sound as a letter when a word part shares its clip', async () => {
+    const { recognizer, calls } = fakeRecognizer({ 's@250': 's', vowel: 'aː' });
+    const shared = { file: 's', speech: '/sːː/', ids: ['word-parts.affix-s', 'letter-sounds.s'] };
+    const verdicts = await checkClips([shared], { recognizer, accepted: [], vowelFile: 'vowel' });
+    expect(calls.every((call) => call.model === 'sounds')).toBe(true);
+    expect(results(verdicts)).toEqual({ s: 'ok' });
+  });
+
   it('runs a held consonant into the vowel, at more than one length, and takes any that names it', async () => {
     const { recognizer, calls } = fakeRecognizer({ m: 'n', 'm@250': 'm', n: 'l', vowel: 'aː' });
     const verdicts = await checkClips([clip('m', '/mːː/', 'letter-sounds.m'), clip('n', '/nːː/', 'letter-sounds.n')], {

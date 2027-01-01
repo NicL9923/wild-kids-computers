@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { resetInputKind } from '../../shared/inputKind.ts';
@@ -19,7 +20,7 @@ afterEach(() => {
 function show() {
   const level = generateLevel(1, 4, 'band-6-8');
   const fake = createFakeKit();
-  const view = render(<TwoButtonsActivity level={level} band='band-6-8' kit={fake.kit} />);
+  const view = render(<TwoButtonsActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
   const card = (): HTMLButtonElement => {
     const found = view.container.querySelector<HTMLButtonElement>('.buttons-card');
     if (found === null) throw new Error('No card');
@@ -68,6 +69,7 @@ describe('two buttons with a finger', () => {
     expect(shown.fake.calls).toContainEqual({
       call: 'instruction',
       ids: [strings.tapInstruction.id, strings.holdTip.id],
+      shown: [strings.tapInstruction.id],
       speak: true,
     });
     expect(shown.view.container.textContent).not.toMatch(/click the/i);
@@ -131,7 +133,7 @@ describe('two buttons with a mouse', () => {
     const fake = createFakeKit();
     const setInstruction = vi.spyOn(fake.kit, 'setInstruction');
     const level = generateLevel(1, 4, 'band-6-8');
-    const view = render(<TwoButtonsActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const view = render(<TwoButtonsActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     expect(setInstruction).toHaveBeenCalledWith([strings.instruction, strings.trackpad], {
       speak: false,
       shown: [strings.instruction],

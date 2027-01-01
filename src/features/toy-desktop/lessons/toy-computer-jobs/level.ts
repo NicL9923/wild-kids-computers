@@ -1,5 +1,5 @@
 import { createRandom } from '../../../../core/activityKit/random.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 import { getActiveLocale } from '../../../../core/strings/defineStrings.ts';
 import { buildDesktop, note, picture, tune, type TreeSpec } from '../../model/build.ts';
 import { nodeAtPath } from '../../model/fileSystem.ts';
@@ -252,9 +252,9 @@ function desktopForJob(job: JobId): DesktopState {
 
 export function generateLevel(seed: number, difficulty: number, band: Band): ToyComputerJobsLevel {
   const random = createRandom(seed);
-  const pool = band === 'band-9-12' ? JOB_ORDER : BAND_6_8_JOBS;
+  const pool = isBandAtLeast(band, 'band-9-12') ? JOB_ORDER : BAND_6_8_JOBS;
   // Early difficulties offer the first jobs; higher difficulties sample across the whole bank.
-  const limit = band === 'band-9-12' ? pool.length : Math.min(pool.length, 4 + difficulty * 2);
+  const limit = isBandAtLeast(band, 'band-9-12') ? pool.length : Math.min(pool.length, 4 + difficulty * 2);
   const job = random.pick(pool.slice(0, limit));
   const sumVariant = job === 'multiply-to-scores' ? random.pick(MULTIPLY_VARIANTS) : random.pick(ADD_VARIANTS);
   const desktop = desktopForJob(job);

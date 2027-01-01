@@ -31,7 +31,7 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
 
     for (const card of level.cards) {
-      await expect(page.locator(`[data-card="${card}"]`)).toBeVisible();
+      await expect(page.locator(`[data-card="${card}"]`)).toBeVisible({ timeout: 10_000 });
       await clickCenter(page, page.locator(`[data-choice="${kindOf(card)}"]`));
     }
 

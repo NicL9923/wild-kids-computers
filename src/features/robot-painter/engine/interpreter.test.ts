@@ -37,7 +37,7 @@ describe('arrow moves', () => {
     const { steps: all, result } = steps([d.up(), d.up(), d.right()]);
     expect(all.map((step) => step.event.kind)).toEqual(['moved', 'bumped', 'moved']);
     expect(all[1]?.robot).toMatchObject({ x: 1, y: 0, heading: 0 });
-    expect(result.bumps).toEqual([{ blockId: 'b1', at: { x: 1, y: 0 }, blocked: { x: 1, y: -1 } }]);
+    expect(result.bumps).toEqual([{ blockId: 'b1', at: { x: 1, y: 0 }, blocked: { x: 1, y: -1 }, reason: 'edge' }]);
     expect(result.robot).toMatchObject({ x: 2, y: 0, heading: 90 });
     expect(result.outcome).toBe('finished');
   });
@@ -215,6 +215,6 @@ describe('forward and turn', () => {
     const result = run([d.forward(15)], [], turtle);
     expect(result.robot).toMatchObject({ x: 10, y: 12 });
     expect(result.segments).toEqual([]);
-    expect(result.bumps).toEqual([{ blockId: 'b0', at: { x: 10, y: 12 }, blocked: { x: 25, y: 12 } }]);
+    expect(result.bumps).toEqual([{ blockId: 'b0', at: { x: 10, y: 12 }, blocked: { x: 25, y: 12 }, reason: 'edge' }]);
   });
 });

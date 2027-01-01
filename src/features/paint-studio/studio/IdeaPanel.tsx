@@ -3,13 +3,15 @@ import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import type { Band } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { ideaCardsFor, type IdeaCard } from '../ideas/ideaCards.ts';
+import { lookPromptsFor, type LookOption } from '../ideas/lookPrompts.ts';
+import { strings as lookStrings } from '../look/strings.ts';
 import { SHAPE_GUIDES, type ShapeGuide } from '../ideas/shapeGuides.ts';
 import { strings } from '../ideas/strings.ts';
 import { EmojiPicture, Glyph, StudioButton } from './controls.tsx';
 import { PickerPanel } from './panels.tsx';
 import { ShapeGuideThumb } from './ShapeGuideLayer.tsx';
 
-type Mode = 'ideas' | 'shapes';
+type Mode = 'ideas' | 'shapes' | 'look';
 
 export function IdeaPanel({
   band,
@@ -31,13 +33,20 @@ export function IdeaPanel({
   say: (handle: SpokenHandle) => void;
 }) {
   const [mode, setMode] = useState<Mode>('ideas');
+  const [lookIndex, setLookIndex] = useState(0);
+  const [pickedLook, setPickedLook] = useState<LookOption | null>(null);
   const cards = ideaCardsFor(band);
   const current = cards[ideaIndex % cards.length] ?? cards[0];
+  const lookPrompts = lookPromptsFor(band);
+  const currentLook = lookPrompts[lookIndex % lookPrompts.length] ?? lookPrompts[0];
 
   const switchMode = (next: Mode): void => {
     setMode(next);
     if (next === 'shapes') say(strings.chooseGuide);
-    else if (current !== undefined) say(current.text);
+    else if (next === 'look') {
+      setPickedLook(null);
+      if (currentLook !== undefined) say(currentLook.prompt);
+    } else if (current !== undefined) say(current.text);
   };
 
   const nextIdea = (): void => {
@@ -47,7 +56,20 @@ export function IdeaPanel({
     if (card !== undefined) say(card.text);
   };
 
-  const activeLine = mode === 'shapes' ? strings.chooseGuide : (current?.text ?? strings.panelTitle);
+  const nextLookPrompt = (): void => {
+    const next = (lookIndex + 1) % lookPrompts.length;
+    setLookIndex(next);
+    setPickedLook(null);
+    const prompt = lookPrompts[next];
+    if (prompt !== undefined) say(prompt.prompt);
+  };
+
+  const activeLine =
+    mode === 'shapes'
+      ? strings.chooseGuide
+      : mode === 'look'
+        ? (pickedLook?.reply ?? currentLook?.prompt ?? lookStrings.panelTitle)
+        : (current?.text ?? strings.panelTitle);
 
   return (
     <PickerPanel title={t(strings.panelTitle)} onClose={onClose} onReplay={() => say(activeLine)} wide>
@@ -66,6 +88,13 @@ export function IdeaPanel({
             picture={<Glyph name='shapes' />}
             pressed={mode === 'shapes'}
             onClick={() => switchMode('shapes')}
+          />
+          <StudioButton
+            className='wk-paint-idea-toggle'
+            label={t(lookStrings.tabTitle)}
+            picture={<EmojiPicture id='eye' />}
+            pressed={mode === 'look'}
+            onClick={() => switchMode('look')}
           />
         </fieldset>
 
@@ -93,6 +122,46 @@ export function IdeaPanel({
                 label={t(strings.anotherIdea)}
                 picture={<InterfaceIcon name='page-next' />}
                 onClick={nextIdea}
+              />
+            </div>
+          </div>
+        ) : mode === 'look' && currentLook !== undefined ? (
+          <div className='wk-paint-idea-card wk-paint-look-body' data-look-prompt={currentLook.id}>
+            <p className='wk-paint-look-question wk-reading-text'>{t(currentLook.prompt)}</p>
+            <div className='wk-paint-look-choices'>
+              {currentLook.options.map((option) => (
+                <StudioButton
+                  key={option.id}
+                  className='wk-paint-look-choice'
+                  data-look-option={option.id}
+                  label={t(option.label)}
+                  picture={<EmojiPicture id={option.icon} />}
+                  pressed={pickedLook?.id === option.id}
+                  onClick={() => {
+                    setPickedLook(option);
+                    say(option.reply);
+                  }}
+                />
+              ))}
+            </div>
+            {pickedLook !== null && (
+              <output className='wk-paint-look-reply wk-reading-text' data-look-reply={pickedLook.id}>
+                {t(pickedLook.reply)}
+              </output>
+            )}
+            <div className='wk-paint-idea-actions'>
+              <StudioButton
+                className='wk-paint-idea-action'
+                data-variant='primary'
+                label={t(lookStrings.backToPainting)}
+                picture={<EmojiPicture id='paintbrush' />}
+                onClick={onClose}
+              />
+              <StudioButton
+                className='wk-paint-idea-action'
+                label={t(lookStrings.nextQuestion)}
+                picture={<InterfaceIcon name='page-next' />}
+                onClick={nextLookPrompt}
               />
             </div>
           </div>

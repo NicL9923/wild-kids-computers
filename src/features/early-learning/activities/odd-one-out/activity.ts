@@ -1,5 +1,5 @@
 import { defineActivity } from '../../../../core/activityKit/defineActivity.ts';
-import { generateLevel, MAX_DIFFICULTY, type OddOneOutLevel } from './level.ts';
+import { generateLevel, MAX_DIFFICULTY, MAX_PAST_DIFFICULTY, type OddOneOutLevel } from './level.ts';
 import { strings } from './strings.ts';
 
 export default defineActivity<OddOneOutLevel>({
@@ -15,11 +15,12 @@ export default defineActivity<OddOneOutLevel>({
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-3-5': { min: 1, max: 4 },
-    'band-6-8': { min: 2, max: MAX_DIFFICULTY },
+    'band-6-8': { min: 2, max: MAX_DIFFICULTY, past: MAX_PAST_DIFFICULTY },
   },
   roundsPerSession: 4,
   generateLevel,
-  questionKey: (level) => `${level.group} ${level.odd}`,
+  questionKey: (level) =>
+    level.mode === 'find-every' ? `every ${level.group} ${level.matching.join(',')}` : `${level.group} ${level.odd}`,
   instruction: strings.instruction,
   load: () => import('./OddOneOutActivity.tsx'),
 });

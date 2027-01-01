@@ -18,6 +18,8 @@ export interface LabProps {
   readonly speakLabel: (handle: SpokenHandle) => void;
   /** Optional sound-effect trigger for shared interactions such as `useCarry`. */
   readonly play?: ((name: SfxName) => void) | undefined;
+  /** Resolves once the voice has finished, so a lab's own sounds never cover an instruction. */
+  readonly speechSettled?: (() => Promise<void>) | undefined;
   /** Gives the host the instruction to show, with its replay control. Must be stable. */
   readonly show: (prompt: SpokenHandle) => void;
   readonly muted: boolean;

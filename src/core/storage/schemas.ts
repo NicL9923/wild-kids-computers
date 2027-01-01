@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { MAX_MISSED } from '../activityKit/review.ts';
+import { defaultReachBySubject, EARLY_LEARNING_GROUPS, MODULE_PLACES, REACH_MODES } from '../activityKit/moduleIds.ts';
+import { MAX_MISSED, type MissedQuestion } from '../activityKit/review.ts';
 import { BANDS, type Band } from '../bands.ts';
+import { TOPIC_IDS } from '../curriculum/topicIds.ts';
 import { isSafeId } from '../platform/names.ts';
 import { DEFAULT_LOCALE, LOCALES } from '../strings/locale.ts';
 import { defineDocument, type DocumentSpec, type JsonObject, type Migration } from './document.ts';
@@ -142,8 +144,34 @@ const activityIdList = z
   .max(MAX_ACTIVITY_OVERRIDES)
   .transform((ids) => [...new Set(ids)].toSorted());
 
+const reachModeSchema = z.enum(REACH_MODES);
+const reachBySubjectSchema = z.object({
+  letters: reachModeSchema,
+  numbers: reachModeSchema,
+  'puzzles-and-shapes': reachModeSchema,
+  'our-world': reachModeSchema,
+  computer: reachModeSchema,
+  robot: reachModeSchema,
+});
+
+/**
+ * A list of module ids this release knows. An id from a later release is dropped on read, so it
+ * never rejects the file and loses every other choice the parent made.
+ */
+function knownIds<T extends string>(known: readonly T[]) {
+  return z.array(z.string()).transform((ids) => known.filter((id) => ids.includes(id)).toSorted());
+}
+
+const hiddenModulesSchema = z.object({
+  places: knownIds(MODULE_PLACES),
+  groups: knownIds(EARLY_LEARNING_GROUPS),
+  topics: knownIds(TOPIC_IDS),
+});
+
+export type HiddenModules = z.infer<typeof hiddenModulesSchema>;
+
 const settingsSchema = z.object({
-  version: z.literal(4),
+  version: z.literal(5),
   voiceVolume: volume,
   effectsVolume: volume,
   muted: z.boolean(),
@@ -171,12 +199,22 @@ const settingsSchema = z.object({
   hiddenActivities: activityIdList,
   /** Activities from another band that a parent opened for this child. */
   shownActivities: activityIdList,
+  /** How far content may grow past the child's age band, per subject. */
+  reach: reachBySubjectSchema,
+  /** Whole places, early-learning groups, and Field Guide topics hidden for this child. */
+  hiddenModules: hiddenModulesSchema,
+  /** Games the child opened from a "something new" tile. */
+  foundActivities: activityIdList,
+  /** Restricted Field Guide lesson ids a parent has explicitly turned on for this child. */
+  openedRestricted: activityIdList,
+  /** Smaller starter shelf for new 3 to 5 children. Off for existing children on upgrade. */
+  firstShelf: z.boolean(),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const settingsDocument = defineDocument<Settings>({
-  version: 4,
+  version: 5,
   schema: settingsSchema,
   migrations: {
     // Version 2 added "Show the words", off until a parent turns it on.
@@ -196,9 +234,19 @@ export const settingsDocument = defineDocument<Settings>({
       oneButtonPlay: false,
       oneButtonSpeed: 'medium',
     }),
+    // Version 5 added per-subject reach (default grow), module hiding, found games, opened
+    // restricted lessons, and firstShelf (off for existing children so an upgrade hides nothing).
+    4: (document) => ({
+      ...document,
+      reach: defaultReachBySubject(),
+      hiddenModules: { places: [], groups: [], topics: [] },
+      foundActivities: [],
+      openedRestricted: [],
+      firstShelf: false,
+    }),
   },
   defaults: () => ({
-    version: 4,
+    version: 5,
     voiceVolume: 1,
     effectsVolume: 0.6,
     muted: false,
@@ -215,6 +263,11 @@ export const settingsDocument = defineDocument<Settings>({
     oneButtonSpeed: 'medium',
     hiddenActivities: [],
     shownActivities: [],
+    reach: defaultReachBySubject(),
+    hiddenModules: { places: [], groups: [], topics: [] },
+    foundActivities: [],
+    openedRestricted: [],
+    firstShelf: false,
   }),
 });
 
@@ -230,7 +283,7 @@ export const MAX_DAYS_PRACTICED = 400;
  */
 export const MIN_DIFFICULTY = 1;
 /** @public */
-export const MAX_DIFFICULTY = 10;
+export const MAX_DIFFICULTY = 20;
 
 /** A local calendar date, YYYY-MM-DD, that exists. A day past the end of a month rolls over and fails. */
 export const localDateSchema = z
@@ -260,6 +313,11 @@ const roundOutcomeSchema = z.object({
    * could win. Absent for other rounds and for rounds saved before it existed.
    */
   choices: z.int().min(2).optional().catch(undefined),
+  /**
+   * The child's look band when the round was played. Rounds saved before v3 have none and never
+   * count toward readiness, so moving a child down a band never grows them back up from old play.
+   */
+  lookBand: z.enum(BANDS).optional().catch(undefined),
 });
 
 /**
@@ -267,6 +325,28 @@ const roundOutcomeSchema = z.object({
  * @public
  */
 export type RoundOutcome = z.infer<typeof roundOutcomeSchema>;
+
+const securedLevelSchema = z.object({
+  lookBand: z.enum(BANDS),
+  level: z.int().min(MIN_DIFFICULTY).max(MAX_DIFFICULTY),
+});
+
+export type SecuredLevel = z.infer<typeof securedLevelSchema>;
+
+const missedQuestionSchema: z.ZodType<MissedQuestion> = z.object({
+  key: z.string().min(1).max(100),
+  missedOn: localDateSchema.nullable(),
+  cleanDays: z.array(localDateSchema).transform((days) => [...new Set(days)].toSorted().slice(-4)),
+});
+
+function dedupeMissed(entries: readonly MissedQuestion[]): MissedQuestion[] {
+  const byKey = new Map<string, MissedQuestion>();
+  for (const entry of entries) {
+    byKey.delete(entry.key);
+    byKey.set(entry.key, entry);
+  }
+  return [...byKey.values()].slice(-MAX_MISSED);
+}
 
 // Long lists are trimmed, not rejected, so one busy year never resets every activity's progress.
 export const activityProgressSchema = z.object({
@@ -279,19 +359,33 @@ export const activityProgressSchema = z.object({
   /** Sequence activities only: the furthest step index the child reached. */
   furthestStep: z.int().min(0).optional(),
   /**
-   * Questions the child missed, to bring back, oldest first. See review.ts. A bad list is dropped
-   * instead of resetting the whole document.
+   * Sequence activities only: the content bands in which the child actually solved the final step.
+   * Never guessed from `furthestStep`, which already equals the last index after solving the
+   * second-to-last step.
    */
-  missed: z
-    .array(z.string().min(1).max(100))
-    .transform((keys) => keys.slice(-MAX_MISSED))
+  lastStepSolved: z
+    .array(z.enum(BANDS))
+    .transform((bands) => [...new Set(bands)].toSorted())
     .optional()
     .catch(undefined),
+  /**
+   * The highest level the child has proved secure, and the look band it was proved in. Saved because
+   * the recent rounds that prove it soon drop off, or stop spanning two days. See reach.ts.
+   */
+  secured: securedLevelSchema.optional().catch(undefined),
+  /**
+   * Questions the child missed, to bring back, oldest first, with their miss day and clean days.
+   * See review.ts. A bad list is dropped instead of resetting the whole document.
+   */
+  missed: z.array(missedQuestionSchema).transform(dedupeMissed).optional().catch(undefined),
   /** True once the child has finished at least one round with no mistakes and no hints. */
   hadCleanRound: z.boolean().optional(),
 });
 
 export type ActivityProgress = z.infer<typeof activityProgressSchema>;
+
+/** Historical difficulty cap from schema v1, kept inside the v1-to-v2 migration. */
+const V1_MAX_DIFFICULTY = 10;
 
 const OLD_SENTENCE_BUILDER_9_12_MIN = 5;
 const OLD_SENTENCE_BUILDER_9_12_MAX = 9;
@@ -349,7 +443,7 @@ function migrateProgressV1ToV2(document: JsonObject, band?: Band): JsonObject {
       const shouldMap = (value: unknown): value is number =>
         typeof value === 'number' &&
         Number.isInteger(value) &&
-        ((value >= 7 && value <= MAX_DIFFICULTY) || (band === 'band-9-12' && value >= 5 && value <= 6));
+        ((value >= 7 && value <= V1_MAX_DIFFICULTY) || (band === 'band-9-12' && value >= 5 && value <= 6));
       if (shouldMap(next.difficulty)) {
         next = { ...next, difficulty: mapOldSentenceBuilderLevel(next.difficulty) };
       }
@@ -369,8 +463,30 @@ function migrateProgressV1ToV2(document: JsonObject, band?: Band): JsonObject {
   return { ...document, activities: migrated };
 }
 
+function migrateProgressV2ToV3(document: JsonObject): JsonObject {
+  if (!isPlainObject(document.activities)) return document;
+  const migrated: Record<string, unknown> = {};
+  for (const [id, raw] of Object.entries(document.activities)) {
+    if (!isPlainObject(raw)) {
+      migrated[id] = raw;
+      continue;
+    }
+    let next: JsonObject = { ...raw };
+    if (Array.isArray(next.missed)) {
+      next = {
+        ...next,
+        missed: next.missed
+          .filter((entry): entry is string => typeof entry === 'string' && entry.length >= 1 && entry.length <= 100)
+          .map((key) => ({ key, missedOn: null, cleanDays: [] })),
+      };
+    }
+    migrated[id] = next;
+  }
+  return { ...document, activities: migrated };
+}
+
 const progressSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   activities: z.record(safeId, activityProgressSchema),
 });
 
@@ -379,12 +495,13 @@ export type ProgressDocument = z.infer<typeof progressSchema>;
 /** Progress spec that knows the child's band when migrating 0.4.0 Sentence builder levels. */
 export function progressDocumentForBand(band?: Band): DocumentSpec<ProgressDocument> {
   return defineDocument<ProgressDocument>({
-    version: 2,
+    version: 3,
     schema: progressSchema,
     migrations: {
       1: (document) => migrateProgressV1ToV2(document, band),
+      2: (document) => migrateProgressV2ToV3(document),
     },
-    defaults: () => ({ version: 2, activities: {} }),
+    defaults: () => ({ version: 3, activities: {} }),
   });
 }
 

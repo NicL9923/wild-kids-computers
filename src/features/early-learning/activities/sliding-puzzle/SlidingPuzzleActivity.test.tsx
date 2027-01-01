@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -15,7 +16,7 @@ const LEVEL: SlidingLevel = { ...generateLevel(1, 1, 'band-3-5'), columns: 3, ro
 describe('the sliding puzzle when keys come faster than the screen draws', () => {
   it('slides from the newest board on every key and finishes once', () => {
     const fake = createFakeKit();
-    const view = render(<SlidingPuzzleActivity level={LEVEL} band='band-3-5' kit={fake.kit} />);
+    const view = render(<SlidingPuzzleActivity level={LEVEL} band={asLookBand('band-3-5')} kit={fake.kit} />);
     // Each Left slides the tile right of the space into it.
     pressBeforeRender(['ArrowLeft', 'ArrowLeft']);
     expect(view.container.querySelector<HTMLElement>('.sp-board')?.dataset.done).toBe('true');

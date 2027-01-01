@@ -10,7 +10,7 @@ import { strings as choiceStrings } from '../../src/app/profile-choice/strings.t
 import { SCREEN_LOAD_DEADLINE_MS } from '../../src/app/lazyScreen.ts';
 import { strings as shellStrings } from '../../src/app/shell/strings.ts';
 import { strings as startStrings } from '../../src/app/start/strings.ts';
-import { BANDS, DEFAULT_BAND, type Band } from '../../src/core/bands.ts';
+import { BANDS, DEFAULT_BAND, visualBand, type Band, type VisualBand } from '../../src/core/bands.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { FIXTURE_PROFILE, launchApp, type LaunchedApp } from '../support/launchApp.ts';
@@ -19,7 +19,7 @@ import { homeMap, waitForHome } from './shellSupport.ts';
 import { strings as controls } from '../../src/core/strings/shared/controls.ts';
 
 /** The smallest target per band, from src/styles/tokens.css. */
-const TARGET_MIN: Record<Band, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
+const TARGET_MIN: Record<VisualBand, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
 
 let launched: LaunchedApp;
 
@@ -92,7 +92,7 @@ async function expectTargets(page: Page, band: Band): Promise<void> {
     const box = await control.boundingBox();
     if (box === null) continue;
     expect(Math.min(box.width, box.height), (await control.getAttribute('aria-label')) ?? '').toBeGreaterThanOrEqual(
-      TARGET_MIN[band],
+      TARGET_MIN[visualBand(band)],
     );
   }
 }

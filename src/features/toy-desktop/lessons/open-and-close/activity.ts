@@ -11,6 +11,7 @@ export default defineActivity<OpenCloseLevel>({
   title: strings.title,
   icon: { emoji: 'window' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-3-5': { min: 1, max: 4 },

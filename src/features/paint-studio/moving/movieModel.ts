@@ -1,4 +1,4 @@
-import type { Band } from '../../../core/bands.ts';
+import { visualBand, type Band } from '../../../core/bands.ts';
 import { PAPER } from '../../../core/paint/document.ts';
 import { cloneSurface, type Surface } from '../../../core/paint/surface.ts';
 import { thumbnail } from '../../../core/paint/thumbnail.ts';
@@ -17,7 +17,7 @@ export interface MovieFrame {
 }
 
 export function maxFramesFor(band: Band): number {
-  return MOVIE_FRAME_LIMITS[band];
+  return MOVIE_FRAME_LIMITS[visualBand(band)];
 }
 
 /** Youngest band gets one calm speed (2 pictures per second); older bands get all three (1 to 3 fps). */

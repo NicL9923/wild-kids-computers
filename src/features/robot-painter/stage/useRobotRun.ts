@@ -45,6 +45,13 @@ export interface RobotRun {
   readonly glide: number;
   /** Runs the program to the end, or on from where "one step" left it. */
   run(program: ValidProgram, onEnd: (result: RunResult) => void): void;
+  /** Runs a program starting from the current robot pose and preserving existing segments (for free-mode events). */
+  runFrom(
+    program: ValidProgram,
+    fromRobot: RobotState,
+    existingDrawing: readonly Segment[],
+    onEnd: (result: RunResult) => void,
+  ): void;
   /** Runs one step. Calls onEnd instead when the program has no step left. */
   stepOnce(program: ValidProgram, onEnd: (result: RunResult) => void): void;
   /** Stops where the robot is and keeps its drawing. Running again goes on from there. */
@@ -93,6 +100,8 @@ export function useRobotRun(
   const [status, setStatus] = useState<RunStatus>('idle');
   const [glide, setGlide] = useState(() => stepPause(1, band) * GLIDE_SHARE);
   const steps = useRef<ReturnType<typeof lookAhead> | null>(null);
+  /** Whether `steps.current` belongs to a `runFrom` trigger run rather than the main program. */
+  const fromRun = useRef(false);
   const cancel = useRef<(() => void) | null>(null);
   const bumps = useRef(0);
   const { scope, play } = kit;
@@ -119,6 +128,10 @@ export function useRobotRun(
   /** The run in progress, or a new one. */
   const begin = useCallback(
     (program: ValidProgram): ReturnType<typeof lookAhead> => {
+      if (fromRun.current) {
+        fromRun.current = false;
+        steps.current = null;
+      }
       steps.current ??= lookAhead(stepProgram(program, world));
       return steps.current;
     },
@@ -126,6 +139,7 @@ export function useRobotRun(
   );
 
   const finish = useCallback((result: RunResult, onEnd: (result: RunResult) => void) => {
+    fromRun.current = false;
     steps.current = null;
     cancel.current = null;
     setStatus('ended');
@@ -182,12 +196,20 @@ export function useRobotRun(
 
   const halt = useCallback(() => {
     stop();
+    if (fromRun.current) {
+      fromRun.current = false;
+      steps.current = null;
+      setStatus('ended');
+      setView((current) => ({ ...current, active: null }));
+      return;
+    }
     setStatus((current) => (current === 'running' ? 'paused' : current));
   }, [stop]);
 
   const show = useCallback(
     (program: ValidProgram): RunResult => {
       stop();
+      fromRun.current = false;
       steps.current = null;
       const generator = stepProgram(program, world);
       let last: RunStep | null = null;
@@ -203,13 +225,54 @@ export function useRobotRun(
 
   const reset = useCallback(() => {
     stop();
+    fromRun.current = false;
     steps.current = null;
     setStatus('idle');
     setView(startView(world));
   }, [stop, world]);
 
+  const runFrom = useCallback(
+    (
+      program: ValidProgram,
+      fromRobot: RobotState,
+      existingDrawing: readonly Segment[],
+      onEnd: (result: RunResult) => void,
+    ) => {
+      stop();
+      const eventWorld: World = { ...world, start: fromRobot };
+      const walker = lookAhead(stepProgram(program, eventWorld));
+      fromRun.current = true;
+      steps.current = walker;
+      const total = runProgram(program, eventWorld).steps;
+      const wait = stepPause(total, band);
+      const batch = stepsPerTick(total, band);
+      setGlide(batch === 1 ? wait * GLIDE_SHARE : 0);
+      setStatus('running');
+      const tick = () => {
+        let last: RunStep | null = null;
+        let bumped: RunStep | null = null;
+        for (let taken = 0; taken < batch; taken++) {
+          const step = walker.take();
+          if (step === null) break;
+          last = step;
+          if (step.event.kind === 'bumped') bumped = step;
+        }
+        if (last === null) {
+          const result = walker.result();
+          if (result !== null) finish(result, onEnd);
+          return;
+        }
+        const merged = toView(last, bumped);
+        setView({ ...merged, drawing: [...existingDrawing, ...merged.drawing] });
+        cancel.current = scope.setTimeout(tick, wait);
+      };
+      tick();
+    },
+    [band, finish, scope, stop, toView, world],
+  );
+
   // Leaving stops the robot. The scope would cancel the timer too; this keeps the ref honest.
   useEffect(() => stop, [stop]);
 
-  return { view, status, glide, run, stepOnce, halt, show, reset };
+  return { view, status, glide, run, runFrom, stepOnce, halt, show, reset };
 }

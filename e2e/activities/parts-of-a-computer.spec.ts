@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
+import { visualBand } from '../../src/core/bands.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/toy-desktop/lessons/parts-of-a-computer/activity.ts';
 import { generateLevel } from '../../src/features/toy-desktop/lessons/parts-of-a-computer/level.ts';
@@ -85,7 +86,7 @@ forEachBand(activity.bands, (band) => {
       launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: max, size });
       const { page } = launched;
       for (const smallest of await smallestTargets(page, '[data-part]')) {
-        expect(smallest).toBeGreaterThanOrEqual(TARGET_MIN[band] - 0.5);
+        expect(smallest).toBeGreaterThanOrEqual(TARGET_MIN[visualBand(band)] - 0.5);
       }
       const scene = await page.locator('.poc-scene').boundingBox();
       if (scene === null) throw new Error('No scene');

@@ -8,6 +8,7 @@ export default defineActivity<ShareLevel>({
   group: 'numbers',
   order: 272,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['add-and-subtract', 'skip-counting'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'cookie' },

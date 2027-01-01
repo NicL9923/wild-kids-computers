@@ -1,0 +1,96 @@
+/*
+ * Recipe ratios: warm food illustration beside a bold two-column ratio table,
+ * sized to fill the stage cleanly across phone, laptop, and desktop windows.
+ */
+
+.rr-board {
+  padding-inline: var(--wk-space-item);
+}
+
+.rr-card {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.72fr) minmax(0, 1.55fr);
+  align-items: center;
+  gap: clamp(var(--wk-space-item), 2.5cqw, var(--wk-space-section));
+  width: min(94cqw, 100cqh * 2.8);
+  max-height: 96cqh;
+  padding: clamp(6px, 1.8cqh, var(--wk-space-container)) clamp(var(--wk-space-item), 2.5cqw, var(--wk-space-section));
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+  box-sizing: border-box;
+}
+
+.rr-dish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqh, var(--wk-space-item));
+}
+
+.rr-food-svg {
+  display: block;
+  width: min(100%, 44cqh, 280px);
+  height: auto;
+}
+
+.rr-title {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(var(--wk-text-body), min(2.8cqw, 5.4cqh), 40px);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1.15;
+}
+
+.rr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-table th,
+.rr-table td {
+  padding: clamp(4px, 1.4cqh, 20px) clamp(8px, 1.5cqw, 24px);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  text-align: center;
+}
+
+.rr-table th {
+  background: var(--wk-color-surface-sunken);
+  color: var(--wk-color-text);
+  font-size: clamp(var(--wk-text-small), min(2.2cqw, 4.2cqh), 32px);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.rr-head-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 0.8cqw, 12px);
+}
+
+.rr-head-emoji {
+  width: clamp(24px, min(3.4cqw, 6cqh), 48px);
+  height: clamp(24px, min(3.4cqw, 6cqh), 48px);
+  flex-shrink: 0;
+}
+
+.rr-cell-num {
+  font-size: clamp(var(--wk-text-body), min(3.6cqw, 6.8cqh), 54px);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1.05;
+}
+
+.rr-blank {
+  min-width: clamp(40px, 5cqw, 82px);
+  min-height: clamp(36px, min(5cqw, 11cqh), 82px);
+  font-size: clamp(var(--wk-text-body), min(3.4cqw, 6.4cqh), 50px);
+}
+
+.rr-target-row td {
+  background: var(--wk-color-selected);
+}

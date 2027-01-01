@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asContentBand, asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import FollowTheTrailActivity from './FollowTheTrailActivity.tsx';
@@ -7,11 +8,11 @@ import { ARRIVE_PAUSE_MS, FIELD, generateLevel, lengthOf, pointAt } from './leve
 
 afterEach(cleanup);
 
-const LEVEL = generateLevel(4, 1, 'band-3-5');
+const LEVEL = generateLevel(4, 1, asContentBand('band-3-5'), asLookBand('band-3-5'));
 
 function show() {
   const fake = createFakeKit();
-  const view = render(<FollowTheTrailActivity level={LEVEL} band='band-3-5' kit={fake.kit} />);
+  const view = render(<FollowTheTrailActivity level={LEVEL} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const field = view.container.querySelector<HTMLElement>('.trail-field');
   if (field === null) throw new Error('No trail field');
   // Layout is the I/O edge: jsdom lays nothing out, so the field is one screen pixel per unit.

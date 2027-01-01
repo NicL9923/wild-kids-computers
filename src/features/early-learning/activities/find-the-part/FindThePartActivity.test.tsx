@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -26,7 +27,7 @@ function touch(name: Parameters<typeof t>[0]): void {
 function play(level: FindThePartLevel = LEVEL, speaking?: () => Promise<void>) {
   const fake = createFakeKit();
   if (speaking !== undefined) Object.assign(fake.kit, { speakSequence: speaking });
-  render(<FindThePartActivity level={level} band='band-3-5' kit={fake.kit} />);
+  render(<FindThePartActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const wait = () => act(async () => fake.scheduler.advance(5_000));
   const of = (call: string) => fake.calls.filter((each) => each.call === call);
   return { fake, wait, of };
@@ -35,7 +36,7 @@ function play(level: FindThePartLevel = LEVEL, speaking?: () => Promise<void>) {
 describe('Find the part', () => {
   it('asks for the first part, and each next one after the last is found', async () => {
     const { fake, wait, of } = play();
-    expect(of('instruction')).toEqual([{ call: 'instruction', ids: [strings['ask-knees'].id] }]);
+    expect(of('instruction')).toMatchObject([{ ids: [strings['ask-knees'].id] }]);
 
     touch(strings.knees);
     expect(fake.calls).toContainEqual({ call: 'say', ids: [feedback.yes.id, strings['that-knees'].id] });

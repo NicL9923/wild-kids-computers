@@ -411,8 +411,8 @@ test('band-3-5 shows only brush, stamps, fill, eraser, and effects, as pictures'
   for (const label of await page.locator('.wk-paint-tools .wk-paint-button-label').all()) {
     expect(await label.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
   }
-  // Ten colors, and the one that opens the skin colors.
-  await expect(page.getByRole('group', { name: strings.colors.text }).getByRole('button')).toHaveCount(11);
+  // Ten colors, the one that opens the skin colors, and the one that mixes paints.
+  await expect(page.getByRole('group', { name: strings.colors.text }).getByRole('button')).toHaveCount(12);
   await chooseTool(page, strings['tool-effects'].text);
   await expect(
     page.getByRole('dialog', { name: strings.chooseEffect.text }).getByRole('button', { name: /./ }),

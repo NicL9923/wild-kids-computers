@@ -19,12 +19,14 @@ import { AudioProvider } from '../audio/AudioProvider.tsx';
 import { CONTINUOUS } from '../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../audio/sfx/oneShots.ts';
 import { FakeAudioContext } from '../audio/testing/fakeAudioContext.ts';
-import type { Band } from '../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../core/bands.ts';
 import { defineActivity, type ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { nextDifficulty } from '../core/activityKit/difficulty.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
+import type { MissedQuestion } from '../core/activityKit/review.ts';
 import { BridgeError } from '../core/platform/bridge.ts';
 import { documentNames } from '../core/platform/names.ts';
+import { localDateKey } from '../core/storage/progress.ts';
 import { appDocument, progressDocument, settingsDocument } from '../core/storage/schemas.ts';
 import { defineStrings } from '../core/strings/defineStrings.ts';
 import { ActivityRun } from './ActivityRun.tsx';
@@ -217,9 +219,25 @@ async function run(
   options: {
     furthestStep?: number;
     /** Questions saved as missed by an earlier visit. */
-    missed?: string[];
+    missed?: MissedQuestion[];
+    /** Initial progress for the activity under test. */
+    initialProgress?: {
+      difficulty?: number;
+      recentRounds?: {
+        mistakes: number;
+        hintsUsed: number;
+        at: number;
+        level?: number;
+        choices?: number;
+        lookBand?: Band;
+      }[];
+      daysPracticed?: string[];
+    };
     sessionMinutes?: number;
     band?: Band;
+    contentBand?: Band;
+    /** Omit the test difficulty pin so the activity picks its own starting difficulty. */
+    omitTestDifficulty?: boolean;
     voice?: FakeAudioContext;
     /** A seed for one activity, ahead of the run's. */
     seeds?: Record<string, number>;
@@ -235,6 +253,13 @@ async function run(
   if (options.missed !== undefined) {
     progress.activities[definition.id] = { recentRounds: [], daysPracticed: [], missed: options.missed };
   }
+  if (options.initialProgress !== undefined) {
+    progress.activities[definition.id] = {
+      recentRounds: options.initialProgress.recentRounds ?? [],
+      daysPracticed: options.initialProgress.daysPracticed ?? [],
+      ...(options.initialProgress.difficulty === undefined ? {} : { difficulty: options.initialProgress.difficulty }),
+    };
+  }
   const fake = createFakeBridge({
     documents: {
       app: JSON.stringify({ ...appDocument.defaults(), firstLaunchDone: true, lastActiveProfileId: PROFILE.id }),
@@ -245,7 +270,11 @@ async function run(
       }),
       [documentNames.progress(PROFILE.id)]: JSON.stringify(progress),
     },
-    test: { seed: SEED, difficulty: 3, ...(options.seeds === undefined ? {} : { seeds: options.seeds }) },
+    test: {
+      seed: SEED,
+      ...(options.omitTestDifficulty ? {} : { difficulty: 3 }),
+      ...(options.seeds === undefined ? {} : { seeds: options.seeds }),
+    },
   });
   options.prepare?.(fake);
   const audio = createAudioEngine({
@@ -274,7 +303,9 @@ async function run(
   await store.start();
 
   function Run() {
-    return <ActivityRun definition={definition} band={options.band ?? 'band-3-5'} />;
+    const band = options.band ?? 'band-3-5';
+    const contentBand = options.contentBand ?? band;
+    return <ActivityRun definition={definition} lookBand={asLookBand(band)} contentBand={asContentBand(contentBand)} />;
   }
   const rootRoute = createRootRoute({ component: Outlet });
   const routes = ['/play', '/closing', '/area/$areaId'].map((path) =>
@@ -545,10 +576,11 @@ describe('the questions of a visit', () => {
 
   it('saves a missed question and brings it back three rounds later', async () => {
     const h = await run(reviewing);
+    const today = localDateKey(new Date(kitScheduler.now()));
     const missed = await asked();
     click('wrong');
     await finishRound();
-    expect(missedOf(h)).toEqual([missed]);
+    expect(missedOf(h)).toEqual([{ key: missed, missedOn: today, cleanDays: [] }]);
     const between: (string | null)[] = [];
     for (let round = 1; round < 3; round += 1) {
       between.push(await asked());
@@ -558,20 +590,38 @@ describe('the questions of a visit', () => {
     expect(await asked()).toBe(missed);
     await finishRound();
     // Right later in the same visit, so it still comes back next time.
-    expect(missedOf(h)).toEqual([missed]);
+    expect(missedOf(h)).toEqual([{ key: missed, missedOn: today, cleanDays: [] }]);
   });
 
-  it('brings a saved question back in the next visit, and forgets it once it is right', async () => {
-    const h = await run(reviewing, { missed: ['question 7'] });
+  it('brings a saved question back in the next visit, records the first clean day, and retires on a second day', async () => {
+    const twoDaysAgo = localDateKey(new Date(kitScheduler.now() - 2 * 86_400_000));
+    const yesterday = localDateKey(new Date(kitScheduler.now() - 86_400_000));
+    const today = localDateKey(new Date(kitScheduler.now()));
+    const h1 = await run(reviewing, {
+      missed: [{ key: 'question 7', missedOn: twoDaysAgo, cleanDays: [] }],
+    });
     await finishRound();
     expect(await asked()).toBe('question 7');
-    expect(missedOf(h)).toEqual(['question 7']);
     await finishRound();
-    expect(missedOf(h)).toEqual([]);
+    expect(missedOf(h1)).toEqual([{ key: 'question 7', missedOn: twoDaysAgo, cleanDays: [today] }]);
+
+    cleanup();
+    const h2 = await run(reviewing, {
+      missed: [{ key: 'question 7', missedOn: twoDaysAgo, cleanDays: [yesterday] }],
+    });
+    await finishRound();
+    expect(await asked()).toBe('question 7');
+    await finishRound();
+    expect(missedOf(h2)).toEqual([]);
   });
 
   it('brings a later saved question back when the one before it cannot be asked here', async () => {
-    await run(reviewing, { missed: ['a question from another level', 'question 7'] });
+    await run(reviewing, {
+      missed: [
+        { key: 'a question from another level', missedOn: '2026-01-01', cleanDays: [] },
+        { key: 'question 7', missedOn: '2026-01-01', cleanDays: [] },
+      ],
+    });
     for (let round = 0; round < 4; round += 1) await finishRound();
     expect(await asked()).toBe('question 7');
   });
@@ -932,8 +982,39 @@ describe('the session length in free play', () => {
     expect(h.path()).toBe('/closing');
   });
 
-  it('throws for a rounds activity, which checks the session between its rounds', async () => {
-    await run(rounds);
+  it('lets a rounds activity check the session limit at calm points without idle auto-close', async () => {
+    const h = await run(rounds, { sessionMinutes: LIMIT_MINUTES });
+    await level();
+
+    // Before the limit, checkpoint keeps playing.
+    playUntil(h, LIMIT_MS - 1);
+    click('checkpoint');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.path()).toBe('/play');
+
+    // Completing round 0 leaves round 1 able to checkpoint cleanly.
+    const roundZeroLevel = (await level()).textContent;
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect((await level()).textContent).not.toBe(roundZeroLevel);
+
+    // Past the limit, idle alone does not close a rounds activity (unlike free play).
+    playUntil(h, LIMIT_MS);
+    await advance(IDLE_CHECK_MS * 2 + BETWEEN_ROUNDS_MS);
+    expect(h.path()).toBe('/play');
+
+    // Calling checkpoint at a calm point rests, then moves to the closing screen.
+    click('checkpoint');
+    expect(document.querySelector('.wk-activity-stage')?.getAttribute('data-resting')).toBe('true');
+    await advance(BETWEEN_ROUNDS_MS - 1);
+    expect(h.path()).toBe('/play');
+    await advance(1);
+    await screen.findByText('landed');
+    expect(h.path()).toBe('/closing');
+  });
+
+  it('throws for a sequence activity, which checks the session between its steps', async () => {
+    await run(sequence);
     await level();
     const errors: unknown[] = [];
     const onError = (event: ErrorEvent) => {
@@ -943,7 +1024,7 @@ describe('the session length in free play', () => {
     window.addEventListener('error', onError);
     click('checkpoint');
     window.removeEventListener('error', onError);
-    expect(String(errors[0])).toMatch(/run-rounds is not free play/);
+    expect(String(errors[0])).toMatch(/run-steps is not free play/);
   });
 });
 
@@ -1220,12 +1301,11 @@ describe('an activity whose component does not load', () => {
       load: () => Promise.resolve({ default: Broken }),
     });
     await run(definition).catch(() => undefined);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => {
+      expect(shown.some((entry) => String(entry).includes('a bug in the activity'))).toBe(true);
     });
     spy.mockRestore();
     expect(screen.queryByRole('heading', { name: shellStrings.notOpened.text })).toBeNull();
-    expect(shown.some((entry) => String(entry).includes('a bug in the activity'))).toBe(true);
   });
 
   it('forgets a failed load when leaving the activity so returning tries loading again', async () => {
@@ -1288,5 +1368,215 @@ describe('the caption', () => {
     await level();
     h.unmount();
     expect(h.audio.caption).toBe('');
+  });
+});
+
+describe('LookBand and ContentBand separation', () => {
+  it('passes lookBand to the component and kit while passing contentBand and lookBand to generateLevel', async () => {
+    const seen: { gen?: [string, string]; props?: [string, string | undefined]; kit?: [string, string] } = {};
+    const olderOnly = defineActivity<{ seed: number; difficulty: number }>({
+      id: 'run-split-bands',
+      area: 'computer-skills',
+      order: 1,
+      bands: ['band-9-12'],
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' },
+      inputs: ['click'],
+      instruction: strings.say,
+      kind: 'rounds',
+      difficulty: { 'band-9-12': { min: 4, max: 8 } },
+      roundsPerSession: 2,
+      generateLevel: (seed, difficulty, contentBand, lookBand) => {
+        seen.gen = [contentBand, lookBand];
+        return { seed, difficulty };
+      },
+      load: () =>
+        Promise.resolve({
+          default: ({ level: lv, band, contentBand, kit }: ActivityProps<{ seed: number; difficulty: number }>) => {
+            seen.props = [band, contentBand];
+            seen.kit = [kit.lookBand, kit.contentBand];
+            return <p data-testid='level'>{`seed ${String(lv.seed)} at ${String(lv.difficulty)}`}</p>;
+          },
+        }),
+    });
+
+    const h = await run(olderOnly, { band: 'band-6-8', contentBand: 'band-9-12', omitTestDifficulty: true });
+    // A 6-8 child opening a 9-12 activity starts at the bottom of the 9-12 range (4), not the middle (6).
+    expect((await level()).textContent).toBe(`seed ${String(roundSeed(SEED, 0))} at 4`);
+    expect(seen.gen).toEqual(['band-9-12', 'band-6-8']);
+    expect(seen.props).toEqual(['band-6-8', 'band-9-12']);
+    expect(seen.kit).toEqual(['band-6-8', 'band-9-12']);
+    h.unmount();
+  });
+
+  it('grows past the band ceiling in place without restarting the visit, keeping lookBand fixed', async () => {
+    const seen: { round: number | undefined; difficulty: number; contentBand: string | undefined; lookBand: string }[] =
+      [];
+    const growing = defineActivity<{ difficulty: number }>({
+      id: 'run-growing',
+      area: 'early-learning',
+      group: 'numbers',
+      order: 1,
+      bands: ['band-3-5', 'band-6-8'],
+      goal: strings.goal,
+      title: strings.title,
+      icon: { emoji: 'flower' },
+      inputs: ['click'],
+      instruction: strings.say,
+      kind: 'rounds',
+      difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 8 } },
+      roundsPerSession: 4,
+      generateLevel: (_seed, difficulty) => ({ difficulty }),
+      load: () =>
+        Promise.resolve({
+          default: ({ level: lv, band, contentBand, kit, round }: ActivityProps<{ difficulty: number }>) => {
+            seen.push({ round, difficulty: lv.difficulty, contentBand, lookBand: band });
+            return (
+              <div>
+                <p data-testid='level'>{`level ${String(lv.difficulty)} round ${String(round)}`}</p>
+                <button type='button' onClick={() => kit.roundComplete()}>
+                  done
+                </button>
+              </div>
+            );
+          },
+        }),
+    });
+
+    const yesterday = kitScheduler.now() - 86_400_000;
+    const fourYesterday = Array.from({ length: 4 }, (_, i) => ({
+      mistakes: 0,
+      hintsUsed: 0,
+      level: 4,
+      lookBand: 'band-3-5' as const,
+      at: yesterday + i * 60_000,
+    }));
+    const h = await run(growing, {
+      band: 'band-3-5',
+      omitTestDifficulty: true,
+      initialProgress: { difficulty: 4, recentRounds: fourYesterday, daysPracticed: ['2026-01-01'] },
+    });
+
+    expect((await level()).textContent).toBe('level 4 round 0');
+    expect(seen.at(-1)).toEqual({ round: 0, difficulty: 4, contentBand: 'band-3-5', lookBand: 'band-3-5' });
+
+    // Finishing round 0 cleanly makes 5 clean rounds at level 4 across 2 days -> grows in place to level 5 (round 1).
+    await finishRound();
+    expect((await level()).textContent).toBe('level 5 round 1');
+    expect(seen.at(-1)).toEqual({ round: 1, difficulty: 5, contentBand: 'band-6-8', lookBand: 'band-3-5' });
+    const saved = h.store.getSnapshot().progress.activities[growing.id];
+    expect(saved?.secured).toEqual({ lookBand: 'band-3-5', level: 4 });
+    expect(saved?.difficulty).toBe(5);
+    expect(saved?.recentRounds.at(-1)?.lookBand).toBe('band-3-5');
+    h.unmount();
+  });
+
+  it('records lastStepSolved only when the final step of a sequence is solved, not the second-to-last', async () => {
+    const h = await run(sequence, { band: 'band-3-5' });
+    // sequence has 3 steps (indices 0, 1, 2). Solve step 0 -> furthestStep 1, no lastStepSolved.
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.furthestStep).toBe(1);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.lastStepSolved).toBeUndefined();
+
+    // Solve step 1 (second-to-last) -> furthestStep becomes 2 (last index), still NO lastStepSolved!
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.furthestStep).toBe(2);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.lastStepSolved).toBeUndefined();
+
+    // Solve step 2 (the actual final step) -> lastStepSolved records band-3-5.
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.store.getSnapshot().progress.activities[sequence.id]?.lastStepSolved).toEqual(['band-3-5']);
+    h.unmount();
+  });
+});
+
+function MultiStepFixture({ kit }: ActivityProps<string>) {
+  return (
+    <div>
+      <button type='button' onClick={() => kit.feedback.correct()}>
+        mark right
+      </button>
+      <button type='button' onClick={() => kit.setInstruction(strings.other)}>
+        next step
+      </button>
+      <button type='button' onClick={() => kit.setInstruction(strings.other, { speak: false })}>
+        silent update
+      </button>
+      <button type='button' onClick={() => kit.setInstruction(strings.say)}>
+        same step
+      </button>
+      <button
+        type='button'
+        onClick={() => {
+          kit.feedback.wrong();
+          kit.setInstruction(strings.other);
+        }}
+      >
+        wrong with a hint
+      </button>
+    </div>
+  );
+}
+
+describe('clearing feedback marks between steps', () => {
+  it('still marks a wrong try whose hint changes the instruction', async () => {
+    const multiStep = defineActivity<string>({
+      ...roundsFields('run-hint-marks'),
+      load: () => Promise.resolve({ default: MultiStepFixture }),
+    });
+    const h = await run(multiStep);
+    await screen.findByRole('button', { name: 'wrong with a hint' });
+    click('wrong with a hint');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="wrong"]')).toHaveLength(1);
+
+    // Once the child has seen it, the next step clears it like any other.
+    click('same step');
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+    h.unmount();
+  });
+
+  it('clears old marks immediately when a round moves to a new spoken instruction, but keeps them on silent or unchanged updates', async () => {
+    const multiStep = defineActivity<string>({
+      ...roundsFields('run-multistep-marks'),
+      load: () => Promise.resolve({ default: MultiStepFixture }),
+    });
+
+    const h = await run(multiStep);
+    await screen.findByRole('button', { name: 'mark right' });
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+
+    // Repeating the same instruction does not wipe the current step's mark.
+    click('same step');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+
+    // A silent replay update does not wipe the mark either.
+    click('silent update');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+
+    // Moving to a new spoken step clears old marks right away before the 900ms timer expires.
+    click('same step');
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+    click('next step');
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+
+    // Starting the next pointer or keyboard action clears an old mark before the next step paints.
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'same step' }));
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+
+    click('mark right');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="correct"]')).toHaveLength(1);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'same step' }), { key: 'Enter' });
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+    h.unmount();
   });
 });

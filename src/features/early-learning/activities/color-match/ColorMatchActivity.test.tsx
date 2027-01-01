@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -24,7 +25,7 @@ describe('ColorMatchActivity pattern switch', () => {
         },
       },
     });
-    render(<ColorMatchActivity level={generateLevel(1, 1, 'band-3-5')} band='band-3-5' kit={fake.kit} />);
+    render(<ColorMatchActivity level={generateLevel(1, 1, 'band-3-5')} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const toggle = screen.getByRole('button', { name: t(strings.patterns) });
     fireEvent.focus(toggle);
     expect(fake.calls).toContainEqual({ call: 'label', ids: [strings.patterns.id] });

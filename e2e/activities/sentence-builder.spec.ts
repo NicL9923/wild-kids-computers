@@ -150,3 +150,21 @@ forEachBand(activity.bands, (band) => {
     );
   });
 });
+
+test('joins two short sentences with because, but, or so at band-9-12 difficulty 3', async () => {
+  launched = await openActivity({ activity: activity.id, band: 'band-9-12', seed: SEED, difficulty: 3 });
+  const { page } = launched;
+  const level = generateLevel(roundSeed(SEED, 0), 3, 'band-9-12');
+  if (level.mode !== 'join') throw new Error('Expected join mode at band-9-12 difficulty 3');
+  await expectRoundShows(page, level);
+  await expectInstructionSpoken(page, strings.joinInstruction);
+  await saveBandScreenshot(page, 'band-9-12', `${activity.id}-join`);
+  await expectAccessible(page);
+
+  const right = level.tiles.find((each) => each.word === level.joiner);
+  if (right === undefined) throw new Error('Missing joiner tile');
+  await tile(page, right.id).click();
+  await place(page, 0).click();
+  await expect(place(page, 0)).toHaveText(level.joiner);
+  await expect(page.locator('.wk-feedback-mark[data-kind="correct"]')).toBeVisible();
+});

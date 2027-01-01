@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
+import { CustomMazeMaker, ModeSwitchBar } from '../../../../activityShell/deeper/index.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import type { SavedGridMazesState } from '../../../../core/activityKit/deeper/gridMaze.ts';
+import { isBandAtLeast } from '../../../../core/bands.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
@@ -52,7 +55,9 @@ const same = (a: Cell, b: Cell) => a.x === b.x && a.y === b.y;
  * Keys can come faster than the screen draws, so the key handler reads and writes the place, the
  * bumps, the other keys, and the arrival in one live record, never the values of the last render.
  */
-export default function ArrowKeyMazeActivity({ level, band, kit }: ActivityProps<MazeLevel>) {
+export default function ArrowKeyMazeActivity({ level, band, kit }: ActivityProps<MazeLevel, SavedGridMazesState>) {
+  const canMake = isBandAtLeast(band, 'band-6-8');
+  const [mode, setMode] = useState<'play' | 'make'>('play');
   const [at, setAt] = useState<Cell>(level.start);
   const [bumps, setBumps] = useState(0);
   const [otherKeys, setOtherKeys] = useState(0);
@@ -86,6 +91,7 @@ export default function ArrowKeyMazeActivity({ level, band, kit }: ActivityProps
   }
 
   function onStroke(stroke: Stroke): void {
+    if (mode !== 'play') return;
     const { at: from, bumps: bumped, otherKeys: others, arrived: done } = live.current;
     if (done || stroke.repeat) return;
     const direction = KEY_DIRECTIONS[stroke.key];
@@ -137,6 +143,26 @@ export default function ArrowKeyMazeActivity({ level, band, kit }: ActivityProps
     width: `${String((0.78 / level.columns) * 100)}%`,
   });
 
+  const switchMode = (next: 'play' | 'make'): void => {
+    setMode(next);
+    if (next === 'play') kit.setInstruction(instruction);
+  };
+
+  if (canMake && mode === 'make') {
+    return (
+      <div className='maze-stage maze-stage-make'>
+        <CustomMazeMaker
+          columns={5}
+          rows={4}
+          critter='mouse'
+          snack='cheese'
+          kit={kit}
+          header={<ModeSwitchBar mode={mode} onChange={switchMode} />}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className='maze-stage'>
       <div className='maze-board-area'>
@@ -164,15 +190,18 @@ export default function ArrowKeyMazeActivity({ level, band, kit }: ActivityProps
           </div>
         </div>
       </div>
-      <ActivityKeyboard
-        className='maze-keys'
-        face={face}
-        keys='arrows'
-        label={t(strings.arrows)}
-        kit={kit}
-        onStroke={onStroke}
-        marks={marks}
-      />
+      <div className='maze-side'>
+        <ActivityKeyboard
+          className='maze-keys'
+          face={face}
+          keys='arrows'
+          label={t(strings.arrows)}
+          kit={kit}
+          onStroke={onStroke}
+          marks={marks}
+        />
+        {canMake && <ModeSwitchBar mode={mode} onChange={switchMode} />}
+      </div>
     </div>
   );
 }

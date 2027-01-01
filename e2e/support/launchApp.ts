@@ -30,7 +30,7 @@ export interface LaunchOptions {
   band?: Band;
   /** The session seed the activity kit uses, so levels repeat. */
   seed?: number;
-  /** The starting difficulty, 1 to 10. */
+  /** The starting difficulty, 1 to 20. */
   difficulty?: number;
   /** Opens this activity's route instead of the home map. */
   activity?: string;

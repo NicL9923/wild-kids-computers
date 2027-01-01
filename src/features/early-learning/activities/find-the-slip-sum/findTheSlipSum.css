@@ -1,0 +1,27 @@
+.fssum-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.fssum-heading {
+  margin: 0;
+  padding: calc(var(--wk-space-unit) * 1.5) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-primary);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-text);
+  font-size: var(--wk-text-display);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: var(--wk-line-height-tight);
+}
+
+@container (max-height: 480px) {
+  .fssum-heading {
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    font-size: var(--wk-text-title);
+  }
+}

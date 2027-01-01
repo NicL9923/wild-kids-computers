@@ -1,0 +1,15 @@
+[
+  {
+    "files": [
+      "borrowing.svg",
+      "compare-offers.svg",
+      "first-job.svg",
+      "month-of-money.svg",
+      "paycheck.svg",
+      "tax-form.svg"
+    ],
+    "source": "Original SVG drawn for this repository: activity tile icons for Life prep",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  }
+]

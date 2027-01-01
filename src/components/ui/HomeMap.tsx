@@ -1,20 +1,22 @@
 import meadow from '../../../assets/art/home/meadow.svg';
-import { HOME_PLACE_IDS, HOME_PLACES, type HomePlaceId } from './homePlaces.ts';
+import { HOME_PLACES, type HomePlaceId } from './homePlaces.ts';
 
 export interface HomeMapPlace {
+  readonly id: HomePlaceId;
   /** The area's name, from the string catalog. Older bands see it; screen readers always read it. */
-  label: string;
+  readonly label: string;
   /** Overrides the place's default picture, such as for the oldest band. */
-  picture?: string;
+  readonly picture?: string;
   /** Small visible mark shown when the place stays in another language (e.g. "En inglés"). */
-  badge?: string;
-  onSelect: () => void;
+  readonly badge?: string;
+  readonly onSelect: () => void;
 }
 
 export interface HomeMapProps {
-  places: Record<HomePlaceId, HomeMapPlace>;
+  /** Filtered list of places to show on the meadow, in tab order. */
+  readonly places: readonly HomeMapPlace[];
   /** Names the map for screen readers, such as "The meadow". */
-  label: string;
+  readonly label: string;
 }
 
 /**
@@ -27,20 +29,20 @@ export function HomeMap({ places, label }: HomeMapProps) {
     <nav className='wk-home-map' aria-label={label}>
       <img className='wk-home-map-art' src={meadow} alt='' draggable={false} />
       <div className='wk-home-map-layout'>
-        {HOME_PLACE_IDS.map((id) => {
-          const { picture, left, top } = HOME_PLACES[id];
+        {places.map((item) => {
+          const { picture, left, top } = HOME_PLACES[item.id];
           return (
             <button
-              key={id}
+              key={item.id}
               type='button'
               className='wk-home-place'
-              data-place={id}
+              data-place={item.id}
               style={{ left: `${left * 100}%`, top: `${top * 100}%` }}
-              onClick={places[id].onSelect}
+              onClick={item.onSelect}
             >
-              <img className='wk-home-place-picture' src={places[id].picture ?? picture} alt='' draggable={false} />
-              <span className='wk-home-place-label wk-reading-text'>{places[id].label}</span>
-              {places[id].badge !== undefined && <span className='wk-lang-badge'>{places[id].badge}</span>}
+              <img className='wk-home-place-picture' src={item.picture ?? picture} alt='' draggable={false} />
+              <span className='wk-home-place-label wk-reading-text'>{item.label}</span>
+              {item.badge !== undefined && <span className='wk-lang-badge'>{item.badge}</span>}
             </button>
           );
         })}

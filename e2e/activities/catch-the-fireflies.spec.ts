@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../src/core/bands.ts';
 import activity from '../../src/features/computer-skills/activities/catch-the-fireflies/activity.ts';
 import {
   generateLevel,
@@ -61,7 +61,7 @@ forEachBand(activity.bands, (band) => {
     const { min } = range(band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min, pinClockAt: PINNED });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), min, band);
+    const level = generateLevel(roundSeed(SEED, 0), min, asContentBand(band), asLookBand(band));
     const next = secondLevel(activity, SEED, min, band);
 
     await expectInstructionSpoken(page, strings.instruction);
@@ -97,7 +97,7 @@ forEachBand(activity.bands, (band) => {
     const { min } = range(band);
     launched = await openActivity({ activity: activity.id, band, seed: SEED, difficulty: min, pinClockAt: PINNED });
     const { page } = launched;
-    const level = generateLevel(roundSeed(SEED, 0), min, band);
+    const level = generateLevel(roundSeed(SEED, 0), min, asContentBand(band), asLookBand(band));
 
     // The sky's corner, inside the margin no loop ever reaches.
     const box = await sky(page).boundingBox();
@@ -129,7 +129,7 @@ forEachBand(activity.bands, (band) => {
         pinClockAt: PINNED,
       });
       const { page } = launched;
-      const level = generateLevel(roundSeed(SEED, 0), max, band);
+      const level = generateLevel(roundSeed(SEED, 0), max, asContentBand(band), asLookBand(band));
       await expect(page.locator('[data-firefly]')).toHaveCount(level.fireflies.length);
       await kitTime(page).stepFrames(30);
       const boxes = await page.locator('[data-firefly]').evaluateAll((elements) =>

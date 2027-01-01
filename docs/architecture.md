@@ -176,7 +176,7 @@ export const strings = defineStrings('pop-the-seed-pods', {
 - The hash is a synchronous pure TypeScript hash of at least 64 bits. The text is normalized first: Unicode NFC, collapsed whitespace, straight quotes.
 - Because the name comes from the text, a changed string has no clip until someone generates it. Two strings with the same speech share one clip.
 - `npm run voice:generate` creates missing clips with Kokoro-82M and encodes them as mono Opus in an Ogg container. The generator lives in `tools/voice/` with its own `package.json`, so its dependencies stay out of the app. It reads the list of spoken strings from a file that a Vitest task writes. It writes a clip only after a speech recognizer hears all of its words.
-- `tools/voiceClipsPlugin.ts` copies the clips into a build under their own names and lists those names. `src/registry/voiceClips.ts` makes a clip's URL from its name, so the first script holds no URL table. Clips stay files, because the content security policy blocks fetching a `data:` URL.
+- `tools/voiceClipsPlugin.ts` copies the clips into a build under their own names and lists the start of each name. `src/registry/voiceClips.ts` makes a clip's URL from its name, so the first script holds no URL table. Clips stay files, because the content security policy blocks fetching a `data:` URL.
 - `npm run check:voice` fails when a spoken string has no clip in English or Spanish. It also fails when a clip matches no string, and on a hash collision between two different texts.
 - The voice profile records the model, voice, and speed. Changing it renames every clip, which forces regeneration.
 - During parallel work, feature branches do not generate clips. The coordinator generates clips on the integration branch after each merge. `check:voice` gates the integration branch and CI, not a feature branch. A missing clip at runtime plays nothing and still records the string in the test log.
@@ -239,7 +239,7 @@ Documents:
 | `app`                                 | Schema version, first-launch state, kiosk lock, parent PIN hash and salt, last active profile                                  |
 | `profiles`                            | List of profiles: id, avatar, color, band, optional name                                                                       |
 | `profile/<id>/settings`               | Voice volume, effects volume, mute, text size, letter spacing, reduced motion, session length, captions, export and print gate |
-| `profile/<id>/progress`               | Per activity: difficulty, recent outcomes, days practiced                                                                      |
+| `profile/<id>/progress`               | Per activity: difficulty, level proved, recent outcomes, missed questions, days practiced                                      |
 | `profile/<id>/play`                   | Today's active play and granted time, for the session length                                                                   |
 | `profile/<id>/activity/<activity-id>` | State that one activity owns, such as the furthest typing lesson. The activity definition supplies the schema and defaults.    |
 
@@ -267,26 +267,31 @@ e2e/activities/<activity-id>.spec.ts
 
 `defineActivity` takes:
 
-| Field              | Meaning                                                                                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`               | Kebab-case, unique                                                                                                                                        |
-| `area`             | `computer-skills`, `toy-desktop`, `early-learning`, or `robot-painter`                                                                                    |
-| `order`            | Position within the area                                                                                                                                  |
-| `bands`            | The bands it serves                                                                                                                                       |
-| `goal`             | A string handle for the one learning goal, in plain words a parent can read                                                                               |
-| `title`, `icon`    | A spoken string handle, and `{ emoji }` or `{ art }`: an emoji id, or a path under `assets/art/activities/` without `.svg`                                |
-| `kind`             | `rounds`, `sequence`, or `free`. See below.                                                                                                               |
-| `inputs`           | Input needs: `pointer-move`, `click`, `drag`, `double-click`, `right-click`, `scroll`, `zoom`, `keyboard`, `text-entry`                                   |
-| `difficulty`       | For `rounds`: per band, the lowest and highest level on a 1 to 10 scale                                                                                   |
-| `roundsPerSession` | For `rounds`: how many rounds before the finish screen                                                                                                    |
-| `generateLevel`    | `(seed, difficulty, band) => Level`. Pure. No clock, no `Math.random`. For `sequence`, the second argument is the step index. For `free`, `(seed, band)`. |
-| `steps`            | For `sequence`: the ordered, authored steps, each with an id                                                                                              |
-| `stepsDirectory`   | For `sequence`: where the step modules live, relative to the activity's directory, or `null` for inline steps                                             |
-| `state`            | Optional `{ schema, defaults }` for state the activity saves per profile                                                                                  |
-| `instruction`      | The main instruction, a spoken string handle. Said when a round starts.                                                                                   |
-| `load`             | `() => import('./<Name>Activity')`                                                                                                                        |
+| Field              | Meaning                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | Kebab-case, unique                                                                                                                 |
+| `area`             | `computer-skills`, `toy-desktop`, `early-learning`, `robot-painter`, or `life-prep` (`AREA_MIN_BAND`: `band-13-17`)                |
+| `order`            | Position within the area                                                                                                           |
+| `bands`            | Bands served, youngest first (teens inherit 9-12 via `servesBand`)                                                                 |
+| `restrictedTo`     | Optional youngest band allowed; all `bands` must be at least this band                                                             |
+| `goal`             | Learning goal string handle for parents                                                                                            |
+| `title`, `icon`    | Spoken title handle, and `{ emoji }` or `{ art }` (under `assets/art/activities/`, no `.svg`)                                      |
+| `finishLine`       | Optional spoken finish line (overrides area `finish/strings.ts`)                                                                   |
+| `togetherLine`     | Optional spoken "try together" line (overrides area `together/strings.ts`)                                                         |
+| `follows`          | Optional prerequisite ids (existence, acyclic, within one band)                                                                    |
+| `kind`             | `rounds`, `sequence`, or `free`                                                                                                    |
+| `inputs`           | `pointer-move`, `click`, `drag`, `double-click`, `right-click`, `scroll`, `zoom`, `keyboard`, `text-entry`                         |
+| `difficulty`       | `rounds`: per-band `min`/`max` on 1 to 20, plus optional `past` on oldest band                                                     |
+| `scales`           | `rounds`: `'continuous'` (default) or `'per-band'`                                                                                 |
+| `roundsPerSession` | `rounds`: rounds before finish screen                                                                                              |
+| `generateLevel`    | Pure `(seed, difficulty, contentBand, lookBand) => Level` (`stepIndex` for `sequence`; `(seed, contentBand, lookBand)` for `free`) |
+| `steps`            | For `sequence`: the ordered, authored steps, each with an id                                                                       |
+| `stepsDirectory`   | For `sequence`: where the step modules live, relative to the activity's directory, or `null` for inline steps                      |
+| `state`            | Optional `{ schema, defaults }` for state the activity saves per profile                                                           |
+| `instruction`      | The main instruction, a spoken string handle. Said when a round starts.                                                            |
+| `load`             | `() => import('./<Name>Activity')`                                                                                                 |
 
-`activity.ts` and `level.ts` import nothing from React. `defineActivity` in `src/core/activityKit/defineActivity.ts` checks the definition and throws on a mistake. `src/registry/activities.ts` finds every definition, and `src/registry/activityArt.ts` finds the art. The component receives the level, the band, and a kit handle, typed `ActivityProps<Level>` in `src/activityShell/kit.ts`. It reports `kit.roundComplete()`, which uses the mistakes and hints the kit counted, or `kit.roundComplete({ mistakes, hintsUsed })` to override them. A component uses no randomness of its own. Anything random comes from the level. A lint rule bans `Math.random` under `src/features/` and `src/core/`.
+`activity.ts` and `level.ts` import no React. `defineActivity` (`src/core/activityKit/defineActivity.ts`) validates at import; `src/registry/activities.ts` and `activityArt.ts` discover definitions and art. `LookBand` (the child's targets, text, speech, hints, scale) and `ContentBand` (level selection) are distinct branded types in `src/core/bands.ts`. Components receive `ActivityProps<Level>` (`level`, `band: LookBand`, optional `contentBand`, `kit`) and report `kit.roundComplete()` (optionally `{ mistakes, hintsUsed }`). Randomness lives only in `level.ts`; lint bans `Math.random` in `src/features/` and `src/core/`.
 
 ### Activity kinds
 
@@ -307,6 +312,8 @@ The seed for a round comes from `roundSeed(sessionSeed, roundIndex)` in core. Te
 - **Focus.** A screen's level 1 heading is `ScreenHeading`, which takes focus on arrival. Going back to an area focuses the tile the child came from.
 - **Feedback.** `kit.feedback.correct({ at, say, silent })` gives a soft chime and a check mark. `kit.feedback.wrong(...)` gives a low nudge and an open ring in a quiet color, and counts a mistake. No character shows disappointment. A wrong action never ends the round.
 - **Difficulty adjustment.** `src/core/activityKit/difficulty.ts` is a pure model. It raises the level by one after two clean rounds in a row at the current level, and lowers it by one right after a round with three or more mistakes and hints together, within the range for the band. A round with two answers needs four clean rounds to raise, and lowers on a second unclean round among the last three. Each saved round records the level it was played at and, for a pick-one round, how many answers it offered. A test's difficulty is clamped into the band's range.
+- **Growing.** `reach.ts` widens the range by at most one band, or to `past`, once a child is secure at its top. Each finished round saves the highest level proved as `secured`. `somethingNew.ts` offers a game whose `follows` are secure.
+- **What is open.** `visibility.ts` is the one gate, in this order: age restriction, hidden by a parent, band, shown by a parent, found by the child. Use `resolvedVisibilityFor` and `isActivityVisible`, and `isPaintStudioOpen` before a button that leads to the studio. The Field Guide's gate is `src/core/curriculum/access.ts`.
 - **Questions and review.** The shell draws a round again when its `questionKey` matches the last one. With `review: true`, `src/core/activityKit/review.ts` saves missed keys and the shell brings one back a few rounds later and in the next visit. `joinSpoken` in `src/core/strings` writes joined instruction clips as sentences.
 - **Pick-one rounds.** `useChoiceRound` and `ChoiceRow` in `src/features/early-learning/choice/` hold the tries, the hint, and the spoken explanation for every choice activity.
 - **Exit control.** A fixed place on every activity screen. It returns to the area screen. Replay, mute, and the ways out are named once, in `src/core/strings/shared/controls.ts`, and the catalog check rejects a second name.
@@ -319,7 +326,7 @@ The seed for a round comes from `roundSeed(sessionSeed, roundIndex)` in core. Te
 - **Drag exemptions.** Native form controls and text selection are exempt, because the platform already gives them a keyboard alternative. The exemption list lives next to the lint rule.
 - **Pictures.** `kit.pictures` lists the profile's gallery pictures for activities that use them, such as the jigsaw. Activities do not call the bridge.
 - **Session length.** The kit checks the session limit between rounds, after a 1.2 second pause and the end of the speech in progress, and when it is reached routes to `CLOSING_PATH` (`/closing`) from `src/app/paths.ts`. A `free` activity has no rounds, so it calls `kit.checkpoint()` at calm moments, and the shell also checks after `IDLE_CHECK_MS` with no input, so a forgotten checkpoint still ends the session. `kit.holdCheckpoint()` keeps both checks off while something the child started is still going, such as a robot run; `useCarry` holds it while an item is carried. When the limit is reached the stage rests as it does between rounds, then the closing screen comes. `src/activityShell/paths.ts` exports `AREA_PATH(areaId)` and `ACTIVITY_PATH(id)`.
-- **Area screen.** `/area/$areaId` shows the activities of an area that serve the profile's band as picture tiles that speak their titles on hover and focus. It is the only step between the home map and an activity. The grid never scrolls: `PagedGrid` divides the tiles into pages that fit, and step pickers use it too. A row above it holds up to three activities the child played lately, read from progress.
+- **Area screen.** `/area/$areaId` shows the open activities of an area as picture tiles that speak their titles on hover and focus. It is the only step between the home map and an activity. The grid never scrolls: `PagedGrid` divides the tiles into pages that fit, and step pickers use it too. A row above it holds up to three activities the child played lately, read from progress.
 
 ### Hard rule checks
 
@@ -388,7 +395,7 @@ Each page has an entry, `src/features/paint-studio/coloringPages/<pageId>.ts`, f
 
 - `src/styles/tokens.css` holds every size, color, radius, and duration as a CSS custom property.
 - The smallest target size per band is one token, `--wk-target-min`. The band theme sets it to 72, 56, or 44 CSS px. Components use the token and never a literal size.
-- A band theme is a `data-band` attribute on the app root. Reduced motion is a `data-motion` attribute. Text size and letter spacing are tokens that the parent corner changes.
+- Band themes set `data-band` to `visualBand(band)` (`band-3-5`, `band-6-8`, or `band-9-12`) and `data-age-band` to the real band. Reduced motion uses `data-motion`; text size and letter spacing are parent-controlled tokens.
 - Color is never the only signal. Pair it with shape, icon, or text.
 
 ## Quality gates

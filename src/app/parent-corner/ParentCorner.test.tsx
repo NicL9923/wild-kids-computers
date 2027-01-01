@@ -10,6 +10,7 @@ import { hashParentPin, verifyParentPin } from '../../core/storage/parentPin.ts'
 import { appDocument, MAX_PROFILE_NAME_LENGTH, settingsDocument } from '../../core/storage/schemas.ts';
 import { allActivityModules, activityById } from '../../registry/activities.ts';
 import { strings as captionStrings } from '../captions/strings.ts';
+import { strings as homeStrings } from '../home/strings.ts';
 import { strings as gateStrings } from '../parent-gate/strings.ts';
 import { strings as profileStrings } from '../profiles/strings.ts';
 import { json, renderShell, savedProfiles, type ShellHarness } from '../testing/shellHarness.tsx';
@@ -460,7 +461,7 @@ describe('parent corner', () => {
       }),
     );
 
-    // Open robot-painter (only 4 activities) and hide 3; the 4th stays disabled so the area is never empty.
+    // Open robot-painter and hide all but 1; trying to hide the last game keeps it open and offers to hide the place.
     const robotDetails = document.querySelector<HTMLDetailsElement>('details[data-games-area="robot-painter"]');
     if (robotDetails === null) throw new Error('Missing robot painter details.');
     robotDetails.open = true;
@@ -472,8 +473,154 @@ describe('parent corner', () => {
         .getAllByRole('switch')
         .filter((sw) => sw.getAttribute('aria-checked') === 'true');
       expect(remaining).toHaveLength(1);
-      expect(remaining[0]).toHaveProperty('disabled', true);
     });
+    const lastSwitch = within(robotDetails)
+      .getAllByRole('switch')
+      .find((sw) => sw.getAttribute('aria-checked') === 'true');
+    if (lastSwitch === undefined) throw new Error('Missing last open robot switch.');
+    fireEvent.click(lastSwitch);
+    const robotPlace = document.querySelector<HTMLElement>('[data-vis-place="robot-painter"]');
+    if (robotPlace === null) throw new Error('Missing robot place card.');
+    expect(within(robotPlace).getByRole('alert').textContent).toContain(strings.emptyPlacePrompt.text);
+    expect(lastSwitch.getAttribute('aria-checked')).toBe('true');
+
+    // Accepting the offer hides the whole place cleanly.
+    fireEvent.click(
+      within(robotPlace).getByRole('button', {
+        name: `${strings.hidePlaceAction.text} ${homeStrings['place-robot-painter'].text}`,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id))).hiddenModules.places,
+      ).toContain('robot-painter'),
+    );
+  });
+
+  it('hides an early-learning group showing its games as hidden by the group, hides a Field guide topic, refuses hiding the last place, and searches by name', async () => {
+    const harness = await openCorner();
+    openTab('settings');
+
+    // Hide the Letters group in Early learning: its games show "Hidden by Letters" and are disabled.
+    const elDetails = document.querySelector<HTMLDetailsElement>('details[data-games-area="early-learning"]');
+    if (elDetails === null) throw new Error('Missing early-learning details.');
+    elDetails.open = true;
+    const lettersGroup = document.querySelector<HTMLElement>('[data-vis-group="letters"]');
+    if (lettersGroup === null) throw new Error('Missing letters group.');
+    fireEvent.click(within(lettersGroup).getByRole('switch', { name: 'Letters' }));
+    await waitFor(() =>
+      expect(
+        settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id))).hiddenModules.groups,
+      ).toEqual(['letters']),
+    );
+    const lettersGames = lettersGroup.querySelector<HTMLDetailsElement>('details[data-games-group="letters"]');
+    if (lettersGames === null) throw new Error('Missing letters games details.');
+    lettersGames.open = true;
+    const letterSounds = activityById('letter-sounds');
+    if (letterSounds === undefined) throw new Error('Missing letter-sounds.');
+    const letterSoundsSwitch = within(lettersGames).getByRole<HTMLButtonElement>('switch', {
+      name: letterSounds.title.text,
+    });
+    expect(letterSoundsSwitch.disabled).toBe(true);
+    expect(letterSoundsSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(lettersGames.textContent).toContain(`${strings.stateHiddenBy.text} Letters.`);
+
+    // Hide a Field guide topic.
+    const fgDetails = document.querySelector<HTMLDetailsElement>('details[data-games-place="field-guide"]');
+    if (fgDetails === null) throw new Error('Missing field guide details.');
+    fgDetails.open = true;
+    fireEvent.click(within(fgDetails).getByRole('switch', { name: 'Anatomy' }));
+    await waitFor(() =>
+      expect(
+        settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id))).hiddenModules.topics,
+      ).toEqual(['anatomy']),
+    );
+
+    // Search by name filters to matching games and clear restores all places.
+    const search = screen.getByLabelText(strings.visibilitySearch.text);
+    fireEvent.change(search, { target: { value: 'fireflies' } });
+    expect(screen.getByRole('switch', { name: 'Catch the fireflies' })).toBeTruthy();
+    expect(document.querySelector('[data-vis-place="paint-studio"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: strings.visibilityClearSearch.text }));
+    expect(document.querySelector('[data-vis-place="paint-studio"]')).not.toBeNull();
+
+    // Hiding every place except one leaves the last place switch disabled.
+    for (const place of [
+      'paint-studio',
+      'early-learning',
+      'toy-desktop',
+      'computer-skills',
+      'robot-painter',
+    ] as const) {
+      const card = document.querySelector<HTMLElement>(`[data-vis-place="${place}"]`);
+      if (card === null) throw new Error(`Missing place card ${place}.`);
+      const placeSwitch = within(card).getAllByRole('switch')[0];
+      if (placeSwitch !== undefined && placeSwitch.getAttribute('aria-checked') === 'true') {
+        fireEvent.click(placeSwitch);
+      }
+    }
+    await waitFor(() => {
+      const fgCard = document.querySelector<HTMLElement>('[data-vis-place="field-guide"]');
+      const fgSwitch = fgCard === null ? undefined : within(fgCard).getAllByRole<HTMLButtonElement>('switch')[0];
+      expect(fgSwitch?.disabled).toBe(true);
+      expect(fgCard?.textContent).toContain(strings.placeLastOpen.text);
+    });
+  });
+
+  it('sets per-subject reach without affecting siblings and manages first shelf for ages 3 to 5', async () => {
+    const harness = await openCorner();
+    openTab('settings');
+
+    // Reach defaults to Grow when ready, with one-line descriptions and no labels like gifted or behind.
+    const reachSection = document.querySelector<HTMLElement>('[data-section="reach"]');
+    if (reachSection === null) throw new Error('Missing reach section.');
+    expect(reachSection.textContent).toContain(strings['reach-about-age'].text);
+    expect(reachSection.textContent).toContain(strings['reach-about-grow'].text);
+    expect(reachSection.textContent).toContain(strings['reach-about-ahead'].text);
+    expect(reachSection.textContent).not.toMatch(/gifted|behind/i);
+
+    const numbersGroup = within(reachSection).getByRole('group', { name: strings['reach-subject-numbers'].text });
+    expect(within(numbersGroup).getByRole('radio', { name: strings['reach-mode-grow'].text })).toHaveProperty(
+      'checked',
+      true,
+    );
+    fireEvent.click(within(numbersGroup).getByRole('radio', { name: strings['reach-mode-ahead'].text }));
+    await waitFor(() =>
+      expect(settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id))).reach.numbers).toBe('ahead'),
+    );
+    // Sibling is untouched.
+    expect(
+      settingsDocument.schema.parse(saved(harness, documentNames.settings(OWL.id)) ?? settingsDocument.defaults()).reach
+        .numbers,
+    ).toBe('grow');
+
+    // First shelf control appears for band-3-5 (FOX) and toggles firstShelf via Show everything.
+    const showAll = screen.getByRole('switch', { name: strings.firstShelfShowEverything.text });
+    // FOX started with settingsDocument.defaults() (firstShelf: false -> Show everything ON).
+    expect(showAll.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(showAll);
+    await waitFor(() =>
+      expect(settingsDocument.schema.parse(saved(harness, documentNames.settings(FOX.id))).firstShelf).toBe(true),
+    );
+
+    // Older band (OWL, band-6-8) does not show First shelf.
+    lookAt(OWL_CHOICE);
+    await waitFor(() => expect(harness.store.getSnapshot().inView?.profileId).toBe(OWL.id));
+    expect(screen.queryByRole('switch', { name: strings.firstShelfShowEverything.text })).toBeNull();
+
+    // Adding a new band-3-5 child in Family tab defaults firstShelf to true.
+    openTab('family');
+    fireEvent.click(screen.getByRole('button', { name: strings.addChild.text }));
+    const dialog = await screen.findByRole('dialog', { name: strings.addTitle.text });
+    fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
+    const dialogShowAll = within(dialog).getByRole('switch', { name: strings.firstShelfShowEverything.text });
+    expect(dialogShowAll.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
+    await waitFor(() => expect(harness.store.getSnapshot().profiles).toHaveLength(3));
+    const added = harness.store.getSnapshot().profiles[2];
+    if (added === undefined) throw new Error('Expected newly added child.');
+    await harness.store.flush();
+    expect(settingsDocument.schema.parse(saved(harness, documentNames.settings(added.id))).firstShelf).toBe(true);
   });
 
   it('keeps one game open on read when changing age would leave an area empty, tells the parent before saving, and keeps saved choices', async () => {
@@ -494,9 +641,9 @@ describe('parent corner', () => {
     const dialog = await screen.findByRole('dialog', { name: strings.editTitle.text });
     fireEvent.click(within(dialog).getByRole('radio', { name: new RegExp(profileStrings['band-band-3-5'].text) }));
 
-    const firstSteps = activityById('robot-first-steps');
-    if (firstSteps === undefined) throw new Error('Missing robot-first-steps');
-    await within(dialog).findByText(new RegExp(firstSteps.title.text));
+    const patterns = activityById('robot-patterns');
+    if (patterns === undefined) throw new Error('Missing robot-patterns');
+    await within(dialog).findByText(new RegExp(patterns.title.text));
 
     fireEvent.click(within(dialog).getByRole('button', { name: strings.save.text }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: strings.editTitle.text })).toBeNull());
@@ -506,24 +653,27 @@ describe('parent corner', () => {
     const updatedSettings = settingsDocument.schema.parse(saved(harness, documentNames.settings('p-mid')));
     expect(updatedSettings.hiddenActivities).toEqual(hidden.toSorted());
 
-    // In Games for this child, the reopened game appears as ON and cannot be turned off.
+    // In What this child sees, the non-hidden restored game appears as ON; clicking it offers to hide the place instead of emptying it.
     openTab('settings');
     lookAt(OWL_CHOICE);
     await waitFor(() => expect(harness.store.getSnapshot().inView?.profileId).toBe('p-mid'));
     const robotDetails = document.querySelector<HTMLDetailsElement>('details[data-games-area="robot-painter"]');
     if (robotDetails === null) throw new Error('Missing robot painter details.');
     robotDetails.open = true;
-    const firstStepsSwitch = within(robotDetails).getByRole('switch', { name: firstSteps.title.text });
-    expect(firstStepsSwitch.getAttribute('aria-checked')).toBe('true');
-    expect(firstStepsSwitch).toHaveProperty('disabled', true);
+    const patternsSwitch = within(robotDetails).getByRole('switch', { name: patterns.title.text });
+    expect(patternsSwitch.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(patternsSwitch);
+    expect(patternsSwitch.getAttribute('aria-checked')).toBe('true');
+    const robotPlace = document.querySelector<HTMLElement>('[data-vis-place="robot-painter"]');
+    expect(robotPlace?.textContent).toContain(strings.emptyPlacePrompt.text);
 
-    // Skills practiced includes the reopened game under "not tried yet".
+    // Skills practiced includes the restored game under "not tried yet".
     openTab('skills');
     const notTried = await screen.findByText(strings.notTriedYet.text);
     const details = notTried.closest('details');
     if (details === null) throw new Error('Missing not tried yet details.');
     details.open = true;
-    expect(within(details).getByText(firstSteps.title.text)).toBeTruthy();
+    expect(within(details).getByText(patterns.title.text)).toBeTruthy();
   });
 
   it('switches band and survives restart with open games even when settings writes fail, and reports profile write failures', async () => {

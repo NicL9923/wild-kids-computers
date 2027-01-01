@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { generateLevel } from './level.ts';
@@ -12,7 +13,7 @@ describe('TensAndOnesActivity', () => {
   it('supports placing 9 tens and 19 ones (total 109) without throwing on numberHandle', () => {
     const level = generateLevel(7, 4, 'band-6-8');
     const fake = createFakeKit();
-    const { container } = render(<TensAndOnesActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const { container } = render(<TensAndOnesActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const tenBtn = container.querySelector<HTMLButtonElement>('[data-supply="ten"]');
     const oneBtn = container.querySelector<HTMLButtonElement>('[data-supply="one"]');
     const checkBtn = container.querySelector<HTMLButtonElement>('[data-action="check"]');
@@ -45,7 +46,7 @@ describe('TensAndOnesActivity', () => {
     expect(level.mode).toBe('trade');
     expect(level.ask).toBe('tens');
     const fake = createFakeKit();
-    const { container } = render(<TensAndOnesActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const { container } = render(<TensAndOnesActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const tradeBtn = container.querySelector<HTMLButtonElement>('[data-action="trade"]');
     if (!tradeBtn) throw new Error('Missing trade button');
 
@@ -77,7 +78,7 @@ describe('TensAndOnesActivity', () => {
   it('switches the replayable instruction away from trading once the trade button is gone', () => {
     const levelTens = generateLevel(3, 6, 'band-6-8');
     const fakeTens = createFakeKit();
-    const tensView = render(<TensAndOnesActivity level={levelTens} band='band-6-8' kit={fakeTens.kit} />);
+    const tensView = render(<TensAndOnesActivity level={levelTens} band={asLookBand('band-6-8')} kit={fakeTens.kit} />);
     const tradeTensBtn = tensView.container.querySelector<HTMLButtonElement>('[data-action="trade"]');
     if (!tradeTensBtn) throw new Error('Missing trade button on level 6');
     fireEvent.click(tradeTensBtn);
@@ -91,7 +92,9 @@ describe('TensAndOnesActivity', () => {
     expect(levelTotal.mode).toBe('trade');
     expect(levelTotal.ask).toBe('total');
     const fakeTotal = createFakeKit();
-    const totalView = render(<TensAndOnesActivity level={levelTotal} band='band-6-8' kit={fakeTotal.kit} />);
+    const totalView = render(
+      <TensAndOnesActivity level={levelTotal} band={asLookBand('band-6-8')} kit={fakeTotal.kit} />,
+    );
     const tradeTotalBtn = totalView.container.querySelector<HTMLButtonElement>('[data-action="trade"]');
     if (!tradeTotalBtn) throw new Error('Missing trade button on level 5');
     fireEvent.click(tradeTotalBtn);

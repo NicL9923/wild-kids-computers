@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Band } from '../../../../core/bands.ts';
 import { isLetter, lookAlike, similarSound } from '../../reading/alphabet.ts';
-import { isDigraph, isVowelTeam, sameGraphemeSound, type Grapheme } from '../../reading/phonics.ts';
-import { generateLevel, lettersOfWord, MAX_DIFFICULTY, spareLetters, type BuildTheWordLevel } from './level.ts';
+import {
+  isDigraph,
+  isVowelTeam,
+  isWordDecodableAtStep,
+  sameGraphemeSound,
+  type Grapheme,
+} from '../../reading/phonics.ts';
+import { generateLevel, lettersOfWord, MAX_DIFFICULTY, spareLetters, TIERS, type BuildTheWordLevel } from './level.ts';
 import {
   CLEAN_FOUR_LETTER_WORDS,
   FINAL_E_WORDS,
@@ -117,12 +123,20 @@ describe('generateLevel', () => {
 
   it('gives ages 3 to 5 log and the eight clean four-letter words at difficulty 4', () => {
     expect(SHORT_WORDS).toContain('log');
-    expect(SHORT_WORDS.length + CLEAN_FOUR_LETTER_WORDS.length).toBe(22);
+    expect(SHORT_WORDS.length + CLEAN_FOUR_LETTER_WORDS.length).toBe(25);
     const seen = new Set(SEEDS.map((seed) => generateLevel(seed, 4, 'band-3-5').word));
     for (const word of ['log', ...CLEAN_FOUR_LETTER_WORDS]) {
       expect(seen).toContain(word);
     }
     for (const word of seen) expect(hasDigraph(word)).toBe(false);
+  });
+
+  it('uses only words decodable at each tier phonics step', () => {
+    for (const [index, tier] of TIERS.entries()) {
+      for (const word of tier.words) {
+        expect(isWordDecodableAtStep(word, tier.phonicsStep), `tier ${String(index + 1)} word ${word}`).toBe(true);
+      }
+    }
   });
 
   it('gives band-6-8 all final-e words at difficulty 9 and all vowel-team words at difficulty 10', () => {

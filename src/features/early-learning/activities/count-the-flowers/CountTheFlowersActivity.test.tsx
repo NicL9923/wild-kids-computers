@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts';
@@ -13,7 +14,7 @@ describe('CountTheFlowersActivity', () => {
   it('hints the right number after two wrong tries, and counts the flowers to show why', () => {
     const fake = createFakeKit();
     const level = generateLevel(1, 2, 'band-3-5');
-    render(<CountTheFlowersActivity level={level} band='band-3-5' kit={fake.kit} />);
+    render(<CountTheFlowersActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const wrong = level.choices.filter((choice) => choice !== level.count).slice(0, 2);
     expect(wrong).toHaveLength(2);
     for (const choice of wrong) {
@@ -50,7 +51,9 @@ describe('CountTheFlowersActivity', () => {
     expect(maxX(1)).toBeLessThanOrEqual(minX(2));
 
     const fake = createFakeKit();
-    const { container } = render(<CountTheFlowersActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const { container } = render(
+      <CountTheFlowersActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />,
+    );
     expect(container.querySelectorAll('.flowers-group-ring')).toHaveLength(0);
     const wrong = level.choices.filter((choice) => choice !== level.count).slice(0, 2);
     for (const choice of wrong) {

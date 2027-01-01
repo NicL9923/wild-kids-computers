@@ -340,11 +340,6 @@
     "why": "A flapped \"d\" before a vowel. The phoneme recognizer hears \"s ɛ ɾ ʌ p\", which is \"said up\"."
   },
   {
-    "speech": "A robot bumped into a rock or the edge. Try an if block to turn away.",
-    "heard": "A robot bumped into a rock or the edge, trying if blocked to turn away.",
-    "why": "The phoneme recognizer hears \"try an if block to turn away\"."
-  },
-  {
     "speech": "Draw a bright sun with the crayon.",
     "heard": "Draw a bright sun with a crayon.",
     "why": "The phoneme recognizer hears \"with the crayon\"."
@@ -433,5 +428,355 @@
     "speech": "Wood block",
     "heard": "would block.",
     "why": "\"Wood\" and \"would\" sound the same."
+  },
+  {
+    "speech": "Earth has green land and blue water.",
+    "heard": "Earth is green land and blue water.",
+    "why": "The phoneme recognizer hears \"has\"."
+  },
+  {
+    "speech": "Checks sick animals",
+    "heard": "Check sick animals.",
+    "why": "The \"s\" of \"checks\" runs into \"sick\", as in natural speech."
+  },
+  {
+    "speech": "Always read the exclusions section. If an event is left out of the policy, the insurer pays $0 even when you paid every premium.",
+    "heard": "Always read the exclusion section. If an event is left out of the policy, the insurer pays $0 even when you paid every premium.",
+    "why": "The \"s\" of \"exclusions\" runs into \"section\", as in natural speech."
+  },
+  {
+    "speech": "Helps solve it",
+    "heard": "Help solve it.",
+    "why": "The \"s\" of \"helps\" runs into \"solve\", as in natural speech."
+  },
+  {
+    "speech": "Helps sleep",
+    "heard": "Help sleep.",
+    "why": "The \"s\" of \"helps\" runs into \"sleep\", as in natural speech."
+  },
+  {
+    "speech": "/ɛd/",
+    "heard": "Ed.",
+    "why": "The ending \"-ed\" on its own sounds like the name."
+  },
+  {
+    "speech": "/ˈɪŋ/",
+    "heard": "Ng",
+    "why": "The ending \"-ing\" on its own. The phoneme recognizer hears \"ing\"."
+  },
+  {
+    "speech": "auto",
+    "heard": "Otto",
+    "why": "The same sounds in this voice."
+  },
+  {
+    "speech": "/tˈɛlə/",
+    "heard": "Stella.",
+    "why": "The phoneme recognizer hears \"tella\", with no \"s\"."
+  },
+  {
+    "speech": "/vˈɪz/",
+    "heard": "viz",
+    "why": "The same sounds."
+  },
+  {
+    "speech": "/ʤˈiːO/",
+    "heard": "Gio.",
+    "why": "The phoneme recognizer hears \"jee oh\"."
+  },
+  {
+    "speech": "/mɛnt/",
+    "heard": "meant.",
+    "why": "The same sounds."
+  },
+  {
+    "speech": "/ˈɔd/",
+    "heard": "Odd.",
+    "why": "The word part \"aud\" sounds like \"odd\" in this voice."
+  },
+  {
+    "speech": "/ˈɔɹ/",
+    "heard": "or",
+    "why": "The sound and the word are the same."
+  },
+  {
+    "speech": "/juː/",
+    "heard": "You.",
+    "why": "Long u says the letter name, \"you\"."
+  },
+  {
+    "speech": "/ˈɜːɹ/",
+    "heard": "Ur.",
+    "why": "The sound \"er\" on its own."
+  },
+  {
+    "speech": "/ˈɑɹ/",
+    "heard": "R.",
+    "why": "The sound \"ar\" is the name of the letter r."
+  },
+  {
+    "speech": "/ɔˈi/",
+    "heard": "Oi.",
+    "why": "The sound \"oi\" on its own."
+  },
+  {
+    "speech": "/ˈW/",
+    "heard": "Ow!",
+    "why": "The sound \"ou\" is the word \"ow\"."
+  },
+  {
+    "speech": "Short mixed set",
+    "heard": "Short mix set.",
+    "why": "The \"t\" and \"d\" of \"mixed\" are not released before \"set\", as in natural speech."
+  },
+  {
+    "speech": "Mixed topics, because you have not tapped a video yet.",
+    "heard": "Mix topics, because you have not tapped a video yet.",
+    "why": "The phoneme recognizer hears \"mixt\", which is \"mixed\"."
+  },
+  {
+    "speech": "What problem does View B say coached games help solve?",
+    "heard": "What problem does VUB say coached games help solve?",
+    "why": "The phoneme recognizer hears \"view bee\", the letter name."
+  },
+  {
+    "speech": "View B says coached games ensure shy students are included on a team.",
+    "heard": "Vubee says coached games ensure shy students are included on a team.",
+    "why": "The phoneme recognizer hears \"view bee\", the letter name."
+  },
+  {
+    "speech": "What benefit does View B expect from homework-free evenings?",
+    "heard": "What benefit does VUBE expect from homework-free evenings?",
+    "why": "The phoneme recognizer hears \"view bee\", the letter name."
+  },
+  {
+    "speech": "What reason does View B give for raising a young puppy?",
+    "heard": "What reason does Vuebe give for raising a young puppy?",
+    "why": "The phoneme recognizer hears \"view bee\", the letter name."
+  },
+  {
+    "speech": "View B warns that pavement stops rainwater from soaking in and traps summer heat.",
+    "heard": "Vubee warns that pavement stops rainwater from soaking in and traps summer heat.",
+    "why": "The phoneme recognizer hears \"view bee\", the letter name."
+  },
+  {
+    "speech": "View A says solar panels are quiet, low-upkeep, and peak on sunny summer afternoons.",
+    "heard": "Vue says solar panels are quiet, low upkeep, and peak on sunny summer afternoons.",
+    "why": "The phoneme recognizer hears \"view ay\", the letter name."
+  },
+  {
+    "speech": "and trade ten ones for one ten.",
+    "heard": "and trade 10 ones for 110.",
+    "why": "The same words, written as a number. The phoneme recognizer hears \"for one ten\"."
+  },
+  {
+    "speech": "Trade one ten for ten ones.",
+    "heard": "Trade 110 for 10 ones.",
+    "why": "The same words, written as a number."
+  },
+  {
+    "speech": "hmm",
+    "heard": "Hum.",
+    "why": "\"Hmm\" with a short vowel, which is how the voice hums."
+  },
+  {
+    "speech": "The plant soil felt dry, so he poured fresh water into the pot.",
+    "heard": "The plant's soil felt dry, so he poured fresh water into the pot.",
+    "why": "The phoneme recognizer hears \"plant soil\"."
+  },
+  {
+    "speech": "Sleep and your body clock",
+    "heard": "Sleep in your body clock.",
+    "why": "A reduced \"and\"."
+  },
+  {
+    "speech": "Red flag: speak up",
+    "heard": "Red flags speak up.",
+    "why": "The phoneme recognizer hears \"flag speak up\". The recognizer doubles the \"s\"."
+  },
+  {
+    "speech": "more swam over. How many ducks are there now?",
+    "heard": "Moore swam over, how many ducks are there now?",
+    "why": "The same sounds."
+  },
+  {
+    "speech": "ducks sat by the pond.",
+    "heard": "Duck sat by the pond.",
+    "why": "The phoneme recognizer hears \"ducks sat\"."
+  },
+  {
+    "speech": "ducks sat by the pond. Some more swam over. Now there are",
+    "heard": "Duck sat by the pond. Some more swam over, now there are.",
+    "why": "The phoneme recognizer hears \"ducks sat\"."
+  },
+  {
+    "speech": "frogs sat on a mossy log.",
+    "heard": "Frog sat on a mossy log.",
+    "why": "The \"s\" of \"frogs\" runs into \"sat\", as in natural speech."
+  },
+  {
+    "speech": "Lowering light and choosing a quiet, screen-free activity helps your brain shift toward sleep.",
+    "heard": "Lowering light and choosing a quiet, screen-free activity helps your brain shift towards sleep.",
+    "why": "The phoneme recognizer hears \"toward sleep\"."
+  },
+  {
+    "speech": "A rest is a silent beat, not a louder sound.",
+    "heard": "Arrest is a silent beat, not a louder sound.",
+    "why": "The same sounds. Only spacing differs."
+  },
+  {
+    "speech": "No chime plays",
+    "heard": "No time plays.",
+    "why": "The phoneme recognizer hears \"no chime plays\"."
+  },
+  {
+    "speech": "An abacus helped people add, subtract, and check trade totals reliably.",
+    "heard": "And Abacus helped people add, subtract, and check trade totals reliably.",
+    "why": "The phoneme recognizer hears \"an abacus\"."
+  },
+  {
+    "speech": "Lungs take in oxygen, the heart pumps blood, and muscles use it to move.",
+    "heard": "Lungs take an oxygen, the heart pumps blood and muscles use it to move.",
+    "why": "The phoneme recognizer hears \"take in oxygen\" with a soft \"in\"."
+  },
+  {
+    "speech": "apples. Ben picked",
+    "heard": "Apple's been picked.",
+    "why": "The phoneme recognizer hears \"apples ben picked\". The voice pauses after \"apples\"."
+  },
+  {
+    "speech": "Tell a parent and plan a clinic visit",
+    "heard": "Teleparent and plan a clinic visit.",
+    "why": "The phoneme recognizer hears \"tell a parent\"."
+  },
+  {
+    "speech": "Knowing calm first aid basics helps with minor burns, nosebleeds, and cuts. This is general education, not personal medical advice.",
+    "heard": "Knowing ComFirst Aid basics helps with minor burns, nosebleeds, and cuts. This is general education, not personal medical advice.",
+    "why": "The phoneme recognizer hears \"calm first aid\"."
+  },
+  {
+    "speech": "Ben brought",
+    "heard": "Ben Brott",
+    "why": "The same sounds. \"Brott\" is not a word."
+  },
+  {
+    "speech": "strawberries to the picnic. Mia brought",
+    "heard": "Strawberries to the picnic, me abroad.",
+    "why": "The phoneme recognizer hears \"Mia brought\"."
+  },
+  {
+    "speech": "strawberries. Mia brought",
+    "heard": "Strawberries me abroad.",
+    "why": "The phoneme recognizer hears \"Mia brought\"."
+  },
+  {
+    "speech": "Leo put",
+    "heard": "Leo Putt",
+    "why": "The same sounds. \"Putt\" and \"put\" are one word to the recognizer."
+  },
+  {
+    "speech": "A contact email with a casual nickname, fast skater ninety-nine.",
+    "heard": "A contact email with a casual nickname, FastSkater99.",
+    "why": "The same words, written as an email name."
+  },
+  {
+    "speech": "Match the dashed target picture by spotting the step with a slip.",
+    "heard": "Match the dash target picture by spotting the step with a slip.",
+    "why": "The \"ed\" of \"dashed\" runs into \"target\", as in natural speech."
+  },
+  {
+    "speech": "Labeling containers with the cook date and eating older items first prevents food spoilage and cuts kitchen waste.",
+    "heard": "Labeling containers with a cook date and eating older items first prevents food spoilage and cuts kitchen waste.",
+    "why": "The phoneme recognizer hears \"the cook date\"."
+  },
+  {
+    "speech": "Use it without the guard",
+    "heard": "You sit without the guard.",
+    "why": "The phoneme recognizer hears \"use it\". Only spacing differs."
+  },
+  {
+    "speech": "Seed, sprout, stem, and flower",
+    "heard": "Seeds sprout stem and flower.",
+    "why": "The phoneme recognizer hears \"seed sprout stem\". The recognizer moves the \"s\"."
+  },
+  {
+    "speech": "At the poles",
+    "heard": "At the polls.",
+    "why": "The same sounds."
+  },
+  {
+    "speech": "Even when a friend believes a picture, the live park camera and filter clue show it was changed.",
+    "heard": "Even when a friend believes a picture, the live park camera and filter clues show it was changed.",
+    "why": "The phoneme recognizer hears \"clue show\". The recognizer doubles the \"sh\"."
+  },
+  {
+    "speech": "Measure and area",
+    "heard": "Measure an area.",
+    "why": "A reduced \"and\"."
+  },
+  {
+    "speech": "A fox digs a burrow to keep its pups safe.",
+    "heard": "A fox digs a burrow to keep its pup safe.",
+    "why": "The \"s\" of \"pups\" runs into \"safe\", as in natural speech."
+  },
+  {
+    "speech": "Rinses clean without residue",
+    "heard": "Rinse is clean without residue.",
+    "why": "The same sounds. Only spacing differs."
+  },
+  {
+    "speech": "Nerves and your brain",
+    "heard": "nerves in your brain.",
+    "why": "A reduced \"and\"."
+  },
+  {
+    "speech": "/spˈɛkt/",
+    "heard": "SPACT",
+    "why": "The word part \"spect\" on its own is no word, so the recognizer guesses."
+  },
+  {
+    "speech": "Put the",
+    "heard": "Put that.",
+    "why": "The \"t\" of \"put\" runs into \"the\", as in natural speech. The thing to put comes next."
+  },
+  {
+    "speech": "A robot bumped into a rock. Try an if block to go around it.",
+    "heard": "A robot bumped into a rock, try and if blocked to go around it.",
+    "why": "\"An if block to\" sounds the same as \"and if blocked to\" in natural speech."
+  },
+  {
+    "speech": "frogs sat on a mossy log. Some more jumped up. Now there are",
+    "heard": "Frog sat on a mossy log. Some more jumped up. Now there are.",
+    "why": "The \"s\" of \"frogs\" runs into \"sat\", as in natural speech."
+  },
+  {
+    "speech": "Bloq Mayús está activado. Presiona Bloq Mayús para apagarlo.",
+    "heard": "Block My Use está activado. Presiona Block My Use para apagarlo.",
+    "why": "The recognizer writes the Spanish key name \"Bloq Mayús\" as English words with the same sounds."
+  },
+  {
+    "speech": "Siente las marquitas en F y J. Presiona F y J para empezar.",
+    "heard": "Siente las marquitas en FIJ. Presiona FIJ para empezar.",
+    "why": "\"F y J\" sounds the same as the letters F, I, J."
+  },
+  {
+    "speech": "see",
+    "heard": "C.",
+    "why": "The word and the letter name sound the same."
+  },
+  {
+    "speech": "three eighths",
+    "heard": "3 8",
+    "why": "The fraction written as digits. The phoneme recognizer hears \"three eighths\"."
+  },
+  {
+    "speech": "hámster",
+    "heard": "Amster.",
+    "why": "The h is silent, as in most Spanish words."
+  },
+  {
+    "speech": "You drew new pictures with the robot.",
+    "heard": "You drew new pictures with a robot.",
+    "why": "A reduced \"the\". Heard alone on a processor, the same recognizer hears \"the\"."
   }
 ]

@@ -13,6 +13,8 @@ export interface ChoiceItem<K> {
   /** Said when the pointer rests on the button or it gets focus, and after a wrong pick, since a
    * finger has no hover. Leave out to stay quiet. */
   readonly say?: readonly SpokenHandle[];
+  /** Optional spoken reason why this choice is wrong, said on the first miss from age 6. */
+  readonly why?: SpokenHandle | readonly SpokenHandle[];
 }
 
 /** What the buttons hold, which decides their size and type. */
@@ -57,7 +59,7 @@ export function ChoiceRow<K extends string | number>({
             aria-label={item.name}
             onPointerEnter={speak}
             onFocus={speak}
-            {...round.button(item.key, say)}
+            {...round.button(item.key, say, item.why)}
           >
             {item.content}
           </button>

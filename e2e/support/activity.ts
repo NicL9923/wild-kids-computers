@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
 import { drawRound, questionOf } from '../../src/core/activityKit/roundDraw.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { asContentBand, asLookBand, visualBand, type Band } from '../../src/core/bands.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import { triesBeforeHint } from '../../src/features/early-learning/choice/rules.ts';
 import type { SpokenHandle } from '../../src/core/strings/defineStrings.ts';
@@ -41,7 +41,7 @@ export function secondLevel<L>(activity: ActivityDefinition<L>, seed: number, di
       sessionSeed: seed,
       round,
       asked,
-      generate: (levelSeed) => activity.generateLevel(levelSeed, difficulty, band),
+      generate: (levelSeed) => activity.generateLevel(levelSeed, difficulty, asContentBand(band), asLookBand(band)),
       keyOf: (level) => questionOf(activity, level),
     });
   return draw(1, [draw(0, []).key]).level;
@@ -98,6 +98,22 @@ export async function goToActivity(page: Page, activityId: string): Promise<void
     .toBe(true);
 }
 
+/**
+ * Waits until the lazy activity component has replaced the Suspense fallback inside
+ * `.wk-activity-stage`, so screenshots and accessibility checks never observe an empty stage.
+ */
+async function waitForStageContent(page: Page, activityId?: string): Promise<void> {
+  const stage =
+    activityId === undefined
+      ? page.locator('.wk-activity-stage')
+      : page.locator(`[data-activity="${activityId}"] .wk-activity-stage`);
+  await expect(stage).toBeVisible();
+  // Something inside it, not the element itself: a wrapper whose children are all positioned has no
+  // size of its own.
+  const content = stage.locator('> :not(.wk-visually-hidden):not(.wk-feedback-layer)');
+  await expect(content.or(content.locator('*')).filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 });
+}
+
 export async function openActivity(options: OpenActivityOptions): Promise<LaunchedApp> {
   const launched = await launchApp(
     {
@@ -113,8 +129,9 @@ export async function openActivity(options: OpenActivityOptions): Promise<Launch
     await resizeWindow(launched, options.size ?? DEFAULT_SIZE);
     if (options.pinClockAt !== undefined) await kitTime(launched.page).pin(options.pinClockAt);
     await goToActivity(launched.page, options.activity);
-    await expect(launched.page.locator(`[data-activity="${options.activity}"] .wk-activity-stage`)).toBeVisible();
-    await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);
+    await waitForStageContent(launched.page, options.activity);
+    await expect(launched.page.locator('html')).toHaveAttribute('data-band', visualBand(options.band));
+    await expect(launched.page.locator('html')).toHaveAttribute('data-age-band', options.band);
     return launched;
   } catch (error) {
     await launched.close();
@@ -222,6 +239,9 @@ export async function saveBandScreenshot(
   activityId: string,
   variant?: string,
 ): Promise<string> {
+  if ((await page.locator('.wk-activity-stage').count()) > 0) {
+    await waitForStageContent(page);
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));

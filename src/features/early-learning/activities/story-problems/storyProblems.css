@@ -1,0 +1,334 @@
+/*
+ * Story problems: the illustrated setting fills the stage and story objects stand right inside
+ * the picture. Ages 3 to 5 see only the scene and large choices; ages 6 to 8 and 9 to 12 also
+ * see a clean part-part-whole bar or chain directly beneath the picture.
+ */
+
+.stp-stage {
+  gap: clamp(var(--wk-space-item), 2vh, var(--wk-space-container));
+  padding-inline: var(--wk-space-item);
+}
+
+.stp-board {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  justify-items: center;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+}
+
+.stp-board[data-has-diagram='true'] {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(6px, 1.8cqh, 14px);
+}
+
+/* ---- full-stage illustrated scene ---- */
+
+.stp-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(98cqw, calc(100cqh * 2.55));
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+  container-type: size;
+}
+
+.stp-board[data-has-diagram='true'] .stp-picture {
+  width: min(98cqw, calc(100cqh * 2.8));
+}
+
+.stp-backdrop-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Locked to the 1000 x 420 scene coordinate system so nothing is ever cropped or misaligned. */
+.stp-scene-stage {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 1000 / 420));
+  height: min(100cqh, calc(100cqw * 420 / 1000));
+  pointer-events: none;
+  container-type: size;
+}
+
+.stp-props-svg,
+.stp-overlay-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stp-items-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.stp-item {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+}
+
+.stp-item-emoji {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px rgb(29 49 36 / 0.2));
+}
+
+.stp-item[data-role='departed'] {
+  opacity: 0.72;
+}
+
+.stp-item[data-extra='true'] {
+  border-radius: var(--wk-radius-control);
+  background: color-mix(in srgb, var(--wk-color-accent) 42%, transparent);
+  outline: 3px solid var(--wk-color-primary);
+  outline-offset: 2px;
+}
+
+.stp-ten-svg,
+.stp-ghost-svg,
+.stp-hide-svg,
+.stp-child-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Short one-shot arrival or departure motion. Multiplies by --wk-motion-scale so reduced motion lands immediately. */
+.stp-item-move {
+  animation: stp-enter calc(440ms * var(--wk-motion-scale)) var(--wk-ease-out) var(--stp-delay, 0ms) both;
+}
+
+@keyframes stp-enter {
+  from {
+    transform: translate(
+      calc(var(--stp-dx, 0%) * var(--wk-motion-scale)),
+      calc(var(--stp-dy, 0%) * var(--wk-motion-scale))
+    );
+  }
+
+  to {
+    transform: translate(0, 0);
+  }
+}
+
+.stp-hiding-prop {
+  position: absolute;
+  translate: -50% -50%;
+  filter: drop-shadow(0 4px 6px rgb(29 49 36 / 0.2));
+}
+
+/* ---- compare child avatars on left of scene ---- */
+
+.stp-compare-kids {
+  position: absolute;
+  inset: 0;
+}
+
+.stp-compare-kid {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 12.6%;
+  translate: -50% -50%;
+}
+
+.stp-compare-kid .stp-child-svg {
+  width: 72%;
+  aspect-ratio: 1;
+  height: auto;
+}
+
+.stp-kid-name {
+  padding: 1px 8px;
+  border: 2px solid var(--wk-color-border);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font-size: clamp(12px, min(1.85cqw, 4.4cqh), 22px);
+  font-weight: var(--wk-font-weight-bold);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* ---- schematic diagram below the scene (ages 6 to 8 and 9 to 12 only) ---- */
+
+.stp-diagram {
+  width: min(98cqw, 1080px);
+}
+
+.stp-ppw {
+  display: grid;
+  gap: clamp(4px, 1cqh, 8px);
+}
+
+.stp-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(6px, 1.4cqw, 14px);
+}
+
+.stp-bar,
+.stp-chain-box {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.4cqw, 18px);
+  padding: clamp(4px, 1cqh, 10px) clamp(10px, 1.8cqw, 22px);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-control);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.stp-whole {
+  border-color: var(--wk-color-primary);
+}
+
+.stp-missing {
+  border-style: dashed;
+  border-width: calc(var(--wk-border-width) * 1.25);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+}
+
+.stp-bar-label {
+  font-size: clamp(14px, min(1.9cqw, 4.2cqh), var(--wk-text-body));
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text-muted);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.stp-bar-num {
+  font-size: clamp(var(--wk-text-body), min(3.4cqw, 6.8cqh), 42px);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.stp-blank {
+  min-width: clamp(36px, min(4.2cqw, 8.2cqh), 58px);
+  min-height: clamp(34px, min(4cqw, 7.6cqh), 52px);
+  padding-inline: 6px;
+  font-size: clamp(var(--wk-text-body), min(3.2cqw, 6.2cqh), 38px);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.stp-chain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.4cqw, 16px);
+}
+
+.stp-chain-box {
+  flex: 1 1 0;
+  min-height: clamp(44px, 11cqh, 74px);
+}
+
+.stp-chain-op {
+  flex: none;
+  font-size: clamp(var(--wk-text-body), min(3.6cqw, 7cqh), 44px);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text);
+  line-height: 1;
+}
+
+.stp-compare-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.4cqw, 14px);
+}
+
+.stp-compare-pill {
+  min-height: clamp(44px, 11cqh, 72px);
+}
+
+/* High contrast mode keeps the scene calm so story objects and labels stand out sharply. */
+[data-contrast='high'] .stp-backdrop-svg,
+[data-contrast='high'] .stp-props-svg {
+  opacity: 0.28;
+}
+
+[data-contrast='high'] .stp-picture {
+  background: var(--wk-color-surface);
+  border-color: var(--wk-color-border);
+}
+
+/* Compact heights such as phones with captions keep the diagram slim so the scene stays generous. */
+@container (max-height: 360px) {
+  .stp-board[data-has-diagram='true'] {
+    gap: 4px;
+  }
+
+  .stp-ppw {
+    gap: 4px;
+  }
+
+  .stp-bar,
+  .stp-chain-box {
+    padding: 3px 10px;
+    gap: 8px;
+    min-height: 32px;
+  }
+
+  .stp-bar-label {
+    font-size: clamp(13px, 4.4cqh, 19px);
+  }
+
+  .stp-bar-num {
+    font-size: clamp(18px, 6.2cqh, 28px);
+  }
+
+  .stp-blank {
+    min-width: 34px;
+    min-height: 28px;
+    font-size: clamp(18px, 6cqh, 26px);
+  }
+
+  .stp-chain-op {
+    font-size: clamp(20px, 6.5cqh, 30px);
+  }
+}
+
+/* Very short phone screens (captions + largest text): lay out the PPW bar on one row to preserve picture height. */
+@container (max-height: 285px) and (min-width: 680px) {
+  .stp-ppw {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 6px;
+  }
+
+  .stp-parts {
+    gap: 6px;
+  }
+}
+
+@media (max-height: 640px) {
+  :root[data-captions] .stp-stage {
+    gap: 6px;
+  }
+}

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from '@playwright/test';
-import type { Band } from '../../src/core/bands.ts';
+import { visualBand, type Band } from '../../src/core/bands.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { saveDocument } from '../../src/core/storage/document.ts';
 import { progressDocument } from '../../src/core/storage/schemas.ts';
@@ -25,7 +25,7 @@ async function progressText(activity: string, furthestStep: number): Promise<str
     },
     documentNames.progress(FIXTURE_PROFILE.id),
     progressDocument,
-    { version: 2, activities: { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } } },
+    { version: 3, activities: { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } } },
   );
   return text;
 }
@@ -57,7 +57,8 @@ export async function openSequenceStep(options: OpenStepOptions): Promise<Launch
       await step.click();
     }
     await expect(launched.page.locator(`[data-activity="${options.activity}"] .wk-activity-stage`)).toBeVisible();
-    await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);
+    await expect(launched.page.locator('html')).toHaveAttribute('data-band', visualBand(options.band));
+    await expect(launched.page.locator('html')).toHaveAttribute('data-age-band', options.band);
     return launched;
   } catch (error) {
     await launched.close();

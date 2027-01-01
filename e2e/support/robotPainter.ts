@@ -1,10 +1,11 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BETWEEN_ROUNDS_MS } from '../../src/activityShell/timing.ts';
-import type { Band } from '../../src/core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../src/core/bands.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { saveDocument } from '../../src/core/storage/document.ts';
 import { progressDocument } from '../../src/core/storage/schemas.ts';
 import { blockValue, paletteFor, valueChoices } from '../../src/features/robot-painter/editor/palette.ts';
+import { elseListKey } from '../../src/features/robot-painter/editor/programEdit.ts';
 import { runProgram, type World } from '../../src/features/robot-painter/engine/interpreter.ts';
 import { toDraft, type Block, type BlockDraft, type Program } from '../../src/features/robot-painter/engine/program.ts';
 import type { ToolboxItem } from '../../src/features/robot-painter/engine/toolbox.ts';
@@ -44,7 +45,7 @@ async function progressText(activity: string, furthestStep: number): Promise<str
     },
     documentNames.progress(FIXTURE_PROFILE.id),
     progressDocument,
-    { version: 2, activities: { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } } },
+    { version: 3, activities: { [activity]: { recentRounds: [], daysPracticed: [], furthestStep } } },
   );
   return text;
 }
@@ -76,10 +77,11 @@ export async function openRobot(options: OpenRobotOptions): Promise<LaunchedApp>
     }
     await expect(
       launched.page.locator(
-        `[data-activity="${options.activity}"] .rp-screen, [data-activity="${options.activity}"] .re-screen, [data-activity="${options.activity}"] .rc-screen`,
+        `[data-activity="${options.activity}"] .rp-screen, [data-activity="${options.activity}"] .re-screen, [data-activity="${options.activity}"] .rel-screen, [data-activity="${options.activity}"] .rc-screen`,
       ),
     ).toBeVisible();
-    await expect(launched.page.locator('html')).toHaveAttribute('data-band', options.band);
+    await expect(launched.page.locator('html')).toHaveAttribute('data-band', visualBand(options.band));
+    await expect(launched.page.locator('html')).toHaveAttribute('data-age-band', options.band);
     return launched;
   } catch (error) {
     await launched.close();
@@ -126,6 +128,10 @@ function keyOf(block: BlockDraft): string {
       return `call-${block.name}`;
     case 'if':
       return `if-${block.condition}`;
+    case 'if-else':
+      return `if-else-${block.condition}`;
+    case 'repeat-until':
+      return `repeat-until-${block.condition}`;
     case 'forward':
     case 'forward-size':
     case 'set-size':
@@ -177,8 +183,11 @@ export async function enterBlocks(
     const id = await added.getAttribute('data-block-id');
     if (id === null) throw new Error('A placed block has an id');
     await stepTo(page, toolbox, id, startingDraft(toolbox, program, wanted), wanted, press);
-    if (wanted.kind === 'repeat' || wanted.kind === 'if') {
+    if (wanted.kind === 'repeat' || wanted.kind === 'if' || wanted.kind === 'repeat-until') {
       await enterBlocks(page, toolbox, program, id, wanted.body, press);
+    } else if (wanted.kind === 'if-else') {
+      await enterBlocks(page, toolbox, program, id, wanted.body, press);
+      await enterBlocks(page, toolbox, program, elseListKey(id), wanted.elseBody, press);
     }
   }
 }
@@ -233,7 +242,9 @@ export function wrongBlock(
  * in the toolbox and the program scroll with their panel, so the panel itself must fit instead.
  */
 export async function expectTargetsFit(page: Page, band: Band, size: { width: number; height: number }): Promise<void> {
-  const smallest = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 }[band];
+  const smallest = ({ 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 } satisfies Record<VisualBand, number>)[
+    visualBand(band)
+  ];
   const boxes = await page.locator('.rp-screen button').evaluateAll((elements) =>
     elements.map((element) => {
       const scroller = element.closest('.rp-program-scroll, .rp-toolbox');

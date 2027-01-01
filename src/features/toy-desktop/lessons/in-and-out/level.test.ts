@@ -37,4 +37,19 @@ describe('in-and-out level', () => {
       }
     }
   });
+
+  it('generates unambiguous Find every way rounds on past levels 6 and 7', () => {
+    for (const difficulty of [6, 7]) {
+      for (let seed = 1; seed <= 25; seed += 1) {
+        const level = generateLevel(seed, difficulty, 'band-6-8');
+        expect(level.mode).toBe('find-every');
+        expect(level.cards.some((card) => card.id === 'touch-screen')).toBe(false);
+        const matches = level.cards.filter((card) => card.answer === level.targetDirection);
+        const others = level.cards.filter((card) => card.answer !== level.targetDirection);
+        expect(matches.length).toBeGreaterThanOrEqual(3);
+        expect(others.length).toBeGreaterThanOrEqual(2);
+        expect(new Set(level.cards.map((c) => c.id)).size).toBe(level.cards.length);
+      }
+    }
+  });
 });

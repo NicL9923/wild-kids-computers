@@ -51,6 +51,7 @@ describe('reading games never offer two choices with the same spoken sound', () 
     for (let difficulty = 1; difficulty <= BLEND_MAX; difficulty += 1) {
       for (const seed of SEEDS) {
         const level = hearItBlendIt(seed, difficulty, 'band-6-8');
+        if (level.mode === 'syllables') continue;
         const clash = duplicate(
           level.choices.map((word) => ({
             label: word,

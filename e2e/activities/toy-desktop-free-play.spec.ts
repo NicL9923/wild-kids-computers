@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { visualBand } from '../../src/core/bands.ts';
 import activity from '../../src/features/toy-desktop/activities/toy-desktop-free-play/activity.ts';
 import { strings } from '../../src/features/toy-desktop/activities/toy-desktop-free-play/strings.ts';
 import { generateLevel } from '../../src/features/toy-desktop/activities/toy-desktop-free-play/level.ts';
@@ -70,7 +71,7 @@ forEachBand(activity.bands, (band) => {
       expect(monitor.y + monitor.height).toBeLessThanOrEqual(size.height);
       expect(monitor.x + monitor.width).toBeLessThanOrEqual(size.width);
       const sizes = await smallestTargets(page, '[data-desktop-icon], [data-window-control]');
-      for (const smallest of sizes) expect(smallest).toBeGreaterThanOrEqual(TARGET_MIN[band] - 0.5);
+      for (const smallest of sizes) expect(smallest).toBeGreaterThanOrEqual(TARGET_MIN[visualBand(band)] - 0.5);
       await saveReviewScreenshot(page, band, activity.id, `${String(size.width)}x${String(size.height)}`);
       await launched.close();
       launched = undefined;

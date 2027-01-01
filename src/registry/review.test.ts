@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
-import { reviewAfter, REVIEW_GAP, startReview, wantedKeys, type ReviewQueue } from '../core/activityKit/review.ts';
+import {
+  reviewAfter,
+  REVIEW_GAP,
+  startReview,
+  wantedKeys,
+  type MissedQuestion,
+  type ReviewQueue,
+} from '../core/activityKit/review.ts';
 import { drawRound, FRESH_ATTEMPTS, questionOf, WANTED_ATTEMPTS } from '../core/activityKit/roundDraw.ts';
-import type { Band } from '../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../core/bands.ts';
 import { allActivityModules } from './activities.ts';
 
 /**
@@ -29,7 +36,7 @@ const levels = allActivityModules.flatMap(({ definition }) => {
 });
 
 const keyAt = (definition: Reviewing, band: Band, difficulty: number, seed: number) =>
-  questionOf(definition, definition.generateLevel(seed, difficulty, band));
+  questionOf(definition, definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band)));
 
 /** The first level that asks a question the level below it cannot, if the activity has one. */
 function firstStepUp({ definition, band, difficulties }: (typeof levels)[number]) {
@@ -45,13 +52,14 @@ function firstStepUp({ definition, band, difficulties }: (typeof levels)[number]
 /** Plays clean rounds as the shell does, and reports what each asked and how much it drew. */
 function play(definition: Reviewing, band: Band) {
   let queue: ReviewQueue;
-  let missed: readonly string[];
+  let missed: readonly MissedQuestion[];
   let round = 0;
   let asked: string[] = [];
   return {
     start(saved: readonly string[]) {
-      queue = startReview(saved);
-      missed = saved;
+      const entries: MissedQuestion[] = saved.map((key) => ({ key, missedOn: '2026-12-01', cleanDays: [] }));
+      queue = startReview(entries, '2026-12-02');
+      missed = entries;
       asked = [];
     },
     round(difficulty: number) {
@@ -61,13 +69,20 @@ function play(definition: Reviewing, band: Band) {
         round,
         generate: (seed): unknown => {
           draws += 1;
-          return definition.generateLevel(seed, difficulty, band);
+          return definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band));
         },
         keyOf: (level) => questionOf(definition, level),
         asked,
         wanted: wantedKeys(queue, round, difficulty),
       });
-      ({ queue, missed } = reviewAfter(queue, missed, { key, round, clean: true, difficulty, unreached }));
+      ({ queue, missed } = reviewAfter(queue, missed, {
+        key,
+        round,
+        clean: true,
+        difficulty,
+        unreached,
+        today: '2026-12-02',
+      }));
       round += 1;
       asked = [...asked, key];
       return { key, draws };

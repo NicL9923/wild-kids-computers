@@ -5,6 +5,7 @@ import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts'
 import { LOCALE_TAGS } from '../../../../core/strings/locale.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { GrownUpIcon } from '../harness/SafetyIcons.tsx';
+import { isTalkative } from '../harness/talkative.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import {
   ACTION_CHOICES,
@@ -144,7 +145,7 @@ export default function PersonOrComputerActivity({ level, band, kit }: ActivityP
 
   const lineId = level.lines[index];
   const line = lineId === undefined ? null : findChatLine(lineId);
-  const talkative = band !== 'band-9-12';
+  const talkative = isTalkative(band);
   const outsideClue = line === null ? null : clueLine(line.clue);
   const isChatProgram = line?.clue?.kind === 'chat-program';
   const factFix = line === null ? undefined : FACT_FIX[line.id];

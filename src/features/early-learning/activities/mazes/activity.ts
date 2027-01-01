@@ -1,8 +1,13 @@
+import {
+  emptySavedGridMazes,
+  savedGridMazesSchema,
+  type SavedGridMazesState,
+} from '../../../../core/activityKit/deeper/gridMaze.ts';
 import { defineActivity } from '../../../../core/activityKit/defineActivity.ts';
 import { generateLevel, MAX_DIFFICULTY, type MazeLevel } from './level.ts';
 import { strings } from './strings.ts';
 
-export default defineActivity<MazeLevel>({
+export default defineActivity<MazeLevel, SavedGridMazesState>({
   id: 'mazes',
   area: 'early-learning',
   group: 'puzzles',
@@ -21,5 +26,6 @@ export default defineActivity<MazeLevel>({
   roundsPerSession: 3,
   generateLevel,
   instruction: strings.instruction,
+  state: { schema: savedGridMazesSchema, defaults: emptySavedGridMazes },
   load: () => import('./MazesActivity.tsx'),
 });

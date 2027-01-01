@@ -1,10 +1,13 @@
-import { BANDS, isBand, type Band } from '../bands.ts';
+import { BANDS, isBand, isBandAtLeast, type Band, type ContentBand, type LookBand } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
 import type { DocumentSpec } from '../storage/document.ts';
 import { activityStateDocument, type ActivityStateDocument, type ActivityStateOptions } from '../storage/schemas.ts';
 import type { SpokenHandle, StringHandle } from '../strings/defineStrings.ts';
 import type { EmojiId } from '../strings/shared/emoji.ts';
 import { assertDifficultyRange, type DifficultyRange } from './difficulty.ts';
+import { EARLY_LEARNING_GROUPS, type EarlyLearningGroup } from './moduleIds.ts';
+
+export { EARLY_LEARNING_GROUPS, type EarlyLearningGroup };
 
 /**
  * The activity definition. One `activity.ts` per activity default-exports `defineActivity(...)`.
@@ -16,20 +19,30 @@ import { assertDifficultyRange, type DifficultyRange } from './difficulty.ts';
  */
 
 /** @public */
-export const AREAS = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter'] as const;
+export const AREAS = ['computer-skills', 'toy-desktop', 'early-learning', 'robot-painter', 'life-prep'] as const;
 export type AreaId = (typeof AREAS)[number];
+
+/**
+ * The youngest age band that may ever see or open each area.
+ * @public
+ */
+export const AREA_MIN_BAND: Readonly<Record<AreaId, Band>> = {
+  'computer-skills': 'band-3-5',
+  'toy-desktop': 'band-3-5',
+  'early-learning': 'band-3-5',
+  'robot-painter': 'band-3-5',
+  'life-prep': 'band-13-17',
+};
+
+/** True when `band` is old enough for `area`. */
+export function isAreaForBand(area: AreaId, band: Band): boolean {
+  return isBandAtLeast(band, AREA_MIN_BAND[area]);
+}
 
 export function isArea(value: unknown): value is AreaId {
   return (AREAS as readonly unknown[]).includes(value);
 }
 
-/**
- * The named sub-groups of Early learning, in display order. Every early-learning activity picks
- * one; the area screen folds any group of three or fewer into its neighbor for that band.
- * @public
- */
-export const EARLY_LEARNING_GROUPS = ['letters', 'numbers', 'shapes-and-body', 'puzzles', 'our-world'] as const;
-export type EarlyLearningGroup = (typeof EARLY_LEARNING_GROUPS)[number];
 export type ActivityGroup = EarlyLearningGroup;
 
 /** Which areas require a `group`, and the allowed values in tab order. */
@@ -40,6 +53,15 @@ export const AREA_GROUPS: Readonly<Partial<Record<AreaId, readonly ActivityGroup
 export function isEarlyLearningGroup(value: unknown): value is EarlyLearningGroup {
   return (EARLY_LEARNING_GROUPS as readonly unknown[]).includes(value);
 }
+
+/**
+ * Reading demand of an activity. Ages 3 to 5 are never offered `'words'` or `'sentences'` games
+ * through "something new" until the reading readiness rule is met. Default is `'none'`.
+ * @public
+ */
+export const ACTIVITY_READINGS = ['none', 'words', 'sentences'] as const;
+/** @public */
+export type ActivityReading = (typeof ACTIVITY_READINGS)[number];
 
 /** @public */
 export const ACTIVITY_INPUTS = [
@@ -56,6 +78,14 @@ export const ACTIVITY_INPUTS = [
 /** @public */
 export type ActivityInput = (typeof ACTIVITY_INPUTS)[number];
 
+/**
+ * How a rounds activity scales across the bands it serves. Default is `'continuous'`.
+ * @public
+ */
+export const ACTIVITY_SCALES = ['continuous', 'per-band'] as const;
+/** @public */
+export type ActivityScale = (typeof ACTIVITY_SCALES)[number];
+
 /** The picture on the activity's tile: a bundled emoji, or original art under assets/art/activities/. */
 export type ActivityIcon = { readonly emoji: EmojiId } | { readonly art: string };
 
@@ -67,7 +97,12 @@ export type ActivityIcon = { readonly emoji: EmojiId } | { readonly art: string 
  * @public
  */
 export type ActivityComponent<L> = {
-  render(props: { readonly level: L; readonly band: Band; readonly kit: unknown }): unknown;
+  render(props: {
+    readonly level: L;
+    readonly band: LookBand;
+    readonly contentBand?: ContentBand;
+    readonly kit: unknown;
+  }): unknown;
 }['render'];
 
 interface DefinitionBase<L, S> {
@@ -80,10 +115,25 @@ interface DefinitionBase<L, S> {
   readonly group?: ActivityGroup;
   /** The bands it serves, youngest first. */
   readonly bands: readonly Band[];
+  /** Optional youngest band that may ever see or open this activity. Every band in `bands` must be at least this band. */
+  readonly restrictedTo?: Band;
   /** The one learning goal, in plain words a parent can read. Usually `silent: 'parent'`. */
   readonly goal: StringHandle;
   /** The spoken title on the activity's tile. */
   readonly title: SpokenHandle;
+  /** Optional spoken line for the finish screen. Wins over `src/features/<area>/finish/strings.ts`. */
+  readonly finishLine?: SpokenHandle;
+  /** Optional spoken "try together" suggestion. Wins over `src/features/<area>/together/strings.ts`. */
+  readonly togetherLine?: SpokenHandle;
+  /** Optional activity ids this activity builds on, used to offer a new game one band up at most. */
+  readonly follows?: readonly string[];
+  /**
+   * True for safety games that only a grown-up may open for a younger band (never offered through
+   * "something new" and cannot declare `follows`).
+   */
+  readonly safety?: boolean;
+  /** Reading level required to play without relying on replay alone. Defaults to `'none'`. */
+  readonly reading?: ActivityReading;
   readonly icon: ActivityIcon;
   readonly inputs: readonly ActivityInput[];
   /**
@@ -106,12 +156,14 @@ interface DefinitionBase<L, S> {
 
 export interface RoundsActivityInput<L, S> extends DefinitionBase<L, S> {
   readonly kind: 'rounds';
-  /** For each band in `bands`, the lowest and highest level on the 1 to 10 scale. */
+  /** For each band in `bands`, the lowest and highest level on the 1 to 20 scale (and optional `past` on the oldest band). */
   readonly difficulty: Readonly<Partial<Record<Band, DifficultyRange>>>;
+  /** Whether levels continue across bands (`'continuous'`, default) or differ by band (`'per-band'`). */
+  readonly scales?: ActivityScale;
   /** Rounds before the finish screen. */
   readonly roundsPerSession: number;
   /** Pure: no clock, no Math.random. Everything random comes from `createRandom(seed)`. */
-  readonly generateLevel: (seed: number, difficulty: number, band: Band) => L;
+  readonly generateLevel: (seed: number, difficulty: number, contentBand: ContentBand, lookBand: LookBand) => L;
   /**
    * What a level asks, such as "7x8" or the letter to find. Two levels with one key are the same
    * question to a child, whatever else differs, so the shell never asks it twice running. The
@@ -139,7 +191,7 @@ export interface ActivityStep {
  * @public
  */
 export type StepPictureComponent<P extends ActivityStep = ActivityStep> = {
-  render(props: { readonly step: P; readonly index: number; readonly band: Band }): unknown;
+  render(props: { readonly step: P; readonly index: number; readonly band: LookBand }): unknown;
 }['render'];
 
 export interface SequenceActivityInput<L, S, P extends ActivityStep> extends DefinitionBase<L, S> {
@@ -153,7 +205,7 @@ export interface SequenceActivityInput<L, S, P extends ActivityStep> extends Def
    */
   readonly stepsDirectory: string | null;
   /** Pure. The second argument is the step index. */
-  readonly generateLevel: (seed: number, stepIndex: number, band: Band) => L;
+  readonly generateLevel: (seed: number, stepIndex: number, contentBand: ContentBand, lookBand: LookBand) => L;
   /**
    * Optional short label shown with a step in the step picker (and read aloud to screen readers),
    * such as the keys taught or shortcut names. Pure, so `activity.ts` stays React-free.
@@ -170,7 +222,7 @@ export interface SequenceActivityInput<L, S, P extends ActivityStep> extends Def
 export interface FreeActivityInput<L, S> extends DefinitionBase<L, S> {
   readonly kind: 'free';
   /** Pure. Builds the starting state of open play. */
-  readonly generateLevel: (seed: number, band: Band) => L;
+  readonly generateLevel: (seed: number, contentBand: ContentBand, lookBand: LookBand) => L;
 }
 
 export type ActivityInputDefinition<L, S, P extends ActivityStep> =
@@ -217,11 +269,18 @@ function checkList(id: string, field: string, values: readonly unknown[], valid:
 }
 
 function checkRounds(id: string, bands: readonly Band[], input: RoundsActivityInput<unknown, unknown>): void {
+  if (input.scales !== undefined && !(ACTIVITY_SCALES as readonly unknown[]).includes(input.scales)) {
+    fail(id, `scales must be one of ${ACTIVITY_SCALES.join(', ')}, not ${JSON.stringify(input.scales)}.`);
+  }
   const ranges = input.difficulty as Readonly<Record<string, DifficultyRange | undefined>>;
+  const oldestBand = bands.at(-1);
   for (const band of bands) {
     const range = ranges[band];
     if (range === undefined) fail(id, `difficulty has no range for ${band}, which it serves.`);
     assertDifficultyRange(range, `Activity ${id}: difficulty for ${band}`);
+    if (range.past !== undefined && band !== oldestBand) {
+      fail(id, `difficulty.past is valid only on the oldest band (${String(oldestBand)}), not ${band}.`);
+    }
   }
   const extra = Object.keys(ranges).find((band) => !isBand(band) || !bands.includes(band));
   if (extra !== undefined) fail(id, `difficulty has a range for ${extra}, which it does not serve.`);
@@ -273,10 +332,36 @@ export function defineActivity<L, S = never, P extends ActivityStep = ActivitySt
   checkList(id, 'bands', input.bands, isBand);
   const bands = [...input.bands].toSorted((a, b) => BANDS.indexOf(a) - BANDS.indexOf(b));
   if (bands.some((band, index) => band !== input.bands[index])) fail(id, 'bands must be listed youngest first.');
+  if (input.restrictedTo !== undefined) {
+    const { restrictedTo } = input;
+    if (!isBand(restrictedTo)) fail(id, `restrictedTo must be a known band, not ${JSON.stringify(restrictedTo)}.`);
+    const tooYoung = input.bands.find((band) => !isBandAtLeast(band, restrictedTo));
+    if (tooYoung !== undefined) {
+      fail(id, `restrictedTo is ${restrictedTo}, so bands cannot include ${tooYoung}.`);
+    }
+  }
   checkList(id, 'inputs', input.inputs, (value) => (ACTIVITY_INPUTS as readonly unknown[]).includes(value));
   if (!isHandle(input.goal)) fail(id, 'goal must be a string handle from strings.ts.');
   if (!isSpoken(input.title)) fail(id, 'title must be a spoken string handle, because a young child cannot read it.');
   if (!isSpoken(input.instruction)) fail(id, 'instruction must be a spoken string handle.');
+  if (input.finishLine !== undefined && !isSpoken(input.finishLine)) {
+    fail(id, 'finishLine must be a spoken string handle.');
+  }
+  if (input.togetherLine !== undefined && !isSpoken(input.togetherLine)) {
+    fail(id, 'togetherLine must be a spoken string handle.');
+  }
+  if (input.reading !== undefined && !(ACTIVITY_READINGS as readonly unknown[]).includes(input.reading)) {
+    fail(id, `reading must be one of ${ACTIVITY_READINGS.join(', ')}, not ${JSON.stringify(input.reading)}.`);
+  }
+  if (input.follows !== undefined) {
+    if (input.safety === true) fail(id, 'a safety game cannot declare follows; only a grown-up opens it.');
+    if (!Array.isArray(input.follows)) fail(id, 'follows must be a list of activity ids.');
+    const follows: readonly unknown[] = input.follows;
+    const bad = follows.find((entry) => !isSafeId(entry));
+    if (bad !== undefined) fail(id, `follows has an invalid activity id ${JSON.stringify(bad)}.`);
+    if (new Set(follows).size !== follows.length) fail(id, 'follows lists an activity id twice.');
+    if (follows.includes(id)) fail(id, 'follows cannot include the activity itself.');
+  }
   if (!isIcon(input.icon)) fail(id, 'icon must be { emoji } or { art }.');
   if (typeof input.load !== 'function') fail(id, 'load must be () => import("./<Name>Activity.tsx").');
   if (typeof input.generateLevel !== 'function') fail(id, 'generateLevel must be a function.');

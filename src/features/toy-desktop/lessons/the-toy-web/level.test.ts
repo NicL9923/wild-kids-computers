@@ -12,7 +12,7 @@ describe('the-toy-web level generator', () => {
     for (const band of BANDS) {
       const range = activity.difficulty[band];
       if (range === undefined) continue;
-      for (let difficulty = range.min; difficulty <= range.max; difficulty += 1) {
+      for (let difficulty = range.min; difficulty <= (range.past ?? range.max); difficulty += 1) {
         for (let seed = 1; seed <= 40; seed += 1) {
           const level = generateLevel(seed, difficulty, band);
           const browser = level.desktop.windows[0]?.app;
@@ -29,12 +29,12 @@ describe('the-toy-web level generator', () => {
           ) {
             failures.push(`${band}/${difficulty}/${seed}: bad link target`);
           }
-          if (level.mode === 'search' || level.mode === 'search-type') {
+          if (level.mode === 'search' || level.mode === 'search-type' || level.mode === 'search-download') {
             const topic = level.topicId === null ? undefined : getSearchTopic(level.topicId);
             if (topic?.helpful !== level.targetPage) failures.push(`${band}/${difficulty}/${seed}: bad search topic`);
           }
-          if (level.mode === 'download') {
-            if (level.downloadName === null || getToyWebPage(level.startPage)?.download?.name !== level.downloadName) {
+          if (level.mode === 'download' || level.mode === 'search-download') {
+            if (level.downloadName === null || getToyWebPage(level.targetPage)?.download?.name !== level.downloadName) {
               failures.push(`${band}/${difficulty}/${seed}: bad download`);
             }
             if (!level.parts?.icons?.some((icon) => 'app' in icon && icon.app === 'file-explorer')) {
@@ -48,6 +48,26 @@ describe('the-toy-web level generator', () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+
+  it('gives level 7 feed variety and level 8 distinct, harder multi-step workflows', () => {
+    const l7Modes = new Set<string>();
+    const l7Topics = new Set<string | null>();
+    const l8Modes = new Set<string>();
+    const l8Keys = new Set<string>();
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const l7 = generateLevel(seed, 7, 'band-9-12');
+      l7Modes.add(l7.mode);
+      l7Topics.add(l7.feedTopic);
+
+      const l8 = generateLevel(seed, 8, 'band-9-12');
+      l8Modes.add(l8.mode);
+      l8Keys.add(`${l8.mode}:${l8.feedTopic ?? ''}:${l8.topicId ?? ''}:${l8.targetPage}`);
+    }
+    expect(l7Modes).toEqual(new Set(['feed']));
+    expect(l7Topics).toEqual(new Set(['animals', 'space', 'crafts', 'music']));
+    expect(l8Modes).toEqual(new Set(['search-download', 'feed-and-tab']));
+    expect(l8Keys.size).toBeGreaterThanOrEqual(10);
   });
 
   it('is deterministic for the same seed', () => {

@@ -7,7 +7,7 @@
  * main process. From the paint engine, that means the math and the pixel arithmetic: the golden
  * image tests cover the tools, tips, and effects built on them.
  *
- * Core is split into 3 balanced shards and features into 7 balanced shards so no weekly job
+ * Core is split into 3 balanced shards and features into 8 balanced shards so no weekly job
  * approaches the workflow timeout.
  */
 
@@ -94,6 +94,10 @@ export const MUTATION_SCOPES = {
       // SVG shape math shared across early learning shape activities.
       'src/features/early-learning/shapes/shapes.ts',
     ],
+  },
+  'features-life-prep': {
+    passingScore: 80,
+    mutate: ['src/features/life-prep/activities/*/level.ts'],
   },
   'features-robot-painter': {
     passingScore: 80,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asContentBand, asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createKit, createTally } from '../../../../activityShell/kit.ts';
 import { createToyClipboard, installInputGuards, type ToyClipboard } from '../../../../app/inputGuards.ts';
@@ -11,6 +12,8 @@ import SecretsStaySecretActivity from './SecretsStaySecretActivity.tsx';
 /** A real kit over silent audio. Audio and the shell are the kit's I/O edge. */
 function silentKit() {
   return createKit<never>({
+    lookBand: asLookBand('band-6-8'),
+    contentBand: asContentBand('band-6-8'),
     scope: createScope(createManualScheduler({ wall: Date.UTC(2026, 10, 14) })),
     tally: createTally(),
     state: null,
@@ -42,7 +45,7 @@ function silentKit() {
 
 function built() {
   const level = generateLevel(31, 1, 'band-6-8');
-  const view = render(<SecretsStaySecretActivity level={level} band='band-6-8' kit={silentKit()} />);
+  const view = render(<SecretsStaySecretActivity level={level} band={asLookBand('band-6-8')} kit={silentKit()} />);
   for (const piece of view.container.querySelectorAll<HTMLElement>('[data-piece]')) fireEvent.click(piece);
   const output = view.container.querySelector<HTMLElement>('.sss-password');
   if (output === null) throw new Error('no password on screen');

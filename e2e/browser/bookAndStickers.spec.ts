@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Band } from '../../src/core/bands.ts';
+import type { Band, VisualBand } from '../../src/core/bands.ts';
 import { PAINT_BOOK_PATH, PAINT_STICKERS_PATH, PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 import { strings as bookStrings } from '../../src/features/paint-studio/book/strings.ts';
 import { strings as stickerStrings } from '../../src/features/paint-studio/stickers/strings.ts';
@@ -22,7 +22,7 @@ async function openWorkAs(page: Page, path: string, readySelector: string, band:
   await expect(page.locator(readySelector)).toBeVisible();
 }
 
-const BAND_MIN_TARGET: Readonly<Record<Band, number>> = {
+const BAND_MIN_TARGET: Readonly<Record<VisualBand, number>> = {
   'band-3-5': 72,
   'band-6-8': 56,
   'band-9-12': 44,

@@ -1,0 +1,32 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('where-is-it', {
+  title: { text: 'Where is it?' },
+  goal: {
+    text: 'Understands position words including on, in, under, behind, in front of, and next to.',
+    silent: 'parent',
+  },
+  instruction: { text: 'Put the animal in the right spot.' },
+  finishLine: { text: 'You put every animal right where it belonged.' },
+  togetherLine: { text: 'Hide a toy under, behind, or next to a chair and take turns giving clues.' },
+  putThe: { text: 'Put the' },
+  'prep-on': { text: 'on' },
+  'prep-in': { text: 'in' },
+  'prep-under': { text: 'under' },
+  'prep-behind': { text: 'behind' },
+  'prep-next-to': { text: 'next to' },
+  'prep-in-front-of': { text: 'in front of' },
+  'place-box': { text: 'the box.' },
+  'place-table': { text: 'the table.' },
+  'place-chair': { text: 'the chair.' },
+  'place-bed': { text: 'the bed.' },
+  'place-tent': { text: 'the tent.' },
+  'spot-on': { text: 'Spot on top' },
+  'spot-in': { text: 'Spot inside' },
+  'spot-under': { text: 'Spot underneath' },
+  'spot-behind': { text: 'Spot behind' },
+  'spot-next-to': { text: 'Spot next to it' },
+  'spot-in-front-of': { text: 'Spot in front' },
+  sceneLabel: { text: 'Scene with spots to place the animal', silent: 'decorative' },
+  trayLabel: { text: 'Animal to place', silent: 'decorative' },
+});

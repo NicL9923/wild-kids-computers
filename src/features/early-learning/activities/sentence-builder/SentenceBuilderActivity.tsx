@@ -1,12 +1,12 @@
-import type { ActivityProps } from '../../../../activityShell/kit.ts';
+import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
 import { slotId, useSlotRound } from '../../reading/useSlotRound.ts';
-import type { SentenceBuilderLevel } from './level.ts';
-import { isHomophone } from './sentences.ts';
-import { sentenceHandle, strings } from './strings.ts';
+import type { JoinSentenceLevel, OrderSentenceLevel, SentenceBuilderLevel } from './level.ts';
+import { isHomophone, type Conjunction } from './sentences.ts';
+import { joinerHandle, sentenceHandle, strings } from './strings.ts';
 import '../../reading/reading.css';
 import './sentenceBuilder.css';
 
@@ -30,12 +30,18 @@ function missReason(value: string, slotIndex: number, expected: string | undefin
   return [];
 }
 
-/**
- * A picture of the sentence, a row of empty places ending in a period, and word tiles. The child
- * hears the sentence and moves each word to its place by dragging, by clicking the word and then
- * the place, or with the keyboard. A word in its place stays; in another place it goes back.
- */
-export default function SentenceBuilderActivity({ level, kit }: ActivityProps<SentenceBuilderLevel>) {
+function joinWhy(expected: Conjunction): SpokenHandle {
+  switch (expected) {
+    case 'because':
+      return strings.whyBecause;
+    case 'but':
+      return strings.whyBut;
+    case 'so':
+      return strings.whySo;
+  }
+}
+
+function OrderSentenceRound({ level, kit }: { level: OrderSentenceLevel; kit: ActivityKit }) {
   const sentence = sentenceHandle(level.sentence);
   useRoundInstruction(kit, [strings.instruction, sentence], [strings.instruction]);
   const { carry, filled, hint, attachTileRow } = useSlotRound(kit, {
@@ -51,6 +57,7 @@ export default function SentenceBuilderActivity({ level, kit }: ActivityProps<Se
   return (
     <div
       className='rd-stage sb-stage'
+      data-mode='order'
       data-sentence={level.sentence}
       data-crowded={level.tiles.length > 6}
       data-long={level.words.length > 6}
@@ -106,4 +113,79 @@ export default function SentenceBuilderActivity({ level, kit }: ActivityProps<Se
       </fieldset>
     </div>
   );
+}
+
+function JoinSentenceRound({ level, kit }: { level: JoinSentenceLevel; kit: ActivityKit }) {
+  const sentence = sentenceHandle(level.sentence);
+  useRoundInstruction(kit, [strings.joinInstruction], [strings.joinInstruction]);
+  const { carry, filled, hint, attachTileRow } = useSlotRound(kit, {
+    tiles: level.tiles.map((tile) => ({ id: tile.id, value: tile.word })),
+    answers: level.words,
+    onPlaced: () => [],
+    onDone: [sentence],
+    onMiss: (value) => [joinerHandle(value), joinWhy(level.joiner)],
+    targetName: () => strings.joinPlace,
+  });
+  const placed = new Set(filled);
+  const isFilled = filled[0] !== null;
+
+  return (
+    <div className='rd-stage sb-stage sb-join' data-mode='join' data-sentence={level.sentence}>
+      <div className='rd-prompt rd-prompt-stack'>
+        <button
+          type='button'
+          className='rd-listen rd-picture-button rd-picture-small'
+          data-control='hear'
+          aria-label={t(strings.joinInstruction)}
+          onClick={() => void kit.speak(strings.joinInstruction)}
+        >
+          <Emoji id={level.picture} decorative />
+        </button>
+        <div className='sb-join-sentence' aria-label={t(strings.places)}>
+          <span className='sb-clause'>{level.first}</span>
+          <span
+            className='rd-slot sb-join-slot'
+            data-look='word'
+            data-place={0}
+            data-filled={isFilled}
+            data-hint={hint?.slot === 0}
+            {...carry.target(slotId(0))}
+          >
+            {isFilled ? level.joiner : null}
+          </span>
+          <span className='sb-clause'>{level.second}</span>
+        </div>
+      </div>
+      <fieldset ref={attachTileRow} className='rd-tiles' aria-label={t(strings.tiles)}>
+        {level.tiles.map((tile) =>
+          placed.has(tile.id) ? (
+            <span key={tile.id} className='rd-tile-home' data-look='word' data-home={tile.id} />
+          ) : (
+            <button
+              key={tile.id}
+              type='button'
+              className='rd-tile'
+              data-look='word'
+              data-tile={tile.id}
+              data-hint={hint?.tile === tile.id}
+              onPointerEnter={() => void kit.speakLabel(joinerHandle(tile.word))}
+              onFocus={() => void kit.speakLabel(joinerHandle(tile.word))}
+              {...carry.item(tile.id)}
+            >
+              {tile.word}
+            </button>
+          ),
+        )}
+      </fieldset>
+    </div>
+  );
+}
+
+/**
+ * Sentence builder: orders words into a spoken sentence, or (ages 9 to 12 levels 3-4) joins two
+ * short clauses with `because`, `but`, or `so`.
+ */
+export default function SentenceBuilderActivity({ level, kit }: ActivityProps<SentenceBuilderLevel>) {
+  if (level.mode === 'join') return <JoinSentenceRound level={level} kit={kit} />;
+  return <OrderSentenceRound level={level} kit={kit} />;
 }

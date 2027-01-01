@@ -21,3 +21,58 @@
   );
   flex-wrap: nowrap;
 }
+
+.oo-find-every {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  padding: var(--wk-space-item) var(--wk-space-container) var(--wk-space-container);
+}
+
+.oo-every-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  max-width: 820px;
+}
+
+.oo-every-card {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wk-target-min) * 2);
+  height: calc(var(--wk-target-min) * 2);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-secondary-base);
+  cursor: pointer;
+}
+
+.oo-every-card[data-found='true'] {
+  border-color: var(--wk-color-success);
+  background: var(--wk-color-selected);
+  outline: var(--wk-border-width) solid var(--wk-color-success);
+  outline-offset: var(--wk-space-unit);
+}
+
+.oo-every-card[data-lit='true'] {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  outline: var(--wk-focus-width) dashed var(--wk-color-primary);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.oo-every-card:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.oo-every-emoji {
+  width: 78%;
+  height: 78%;
+}

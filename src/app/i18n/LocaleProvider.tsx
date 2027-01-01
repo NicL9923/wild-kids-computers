@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useAudio } from '../../audio/AudioProvider.tsx';
 import type { ActivityDefinition, AreaId } from '../../core/activityKit/defineActivity.ts';
-import type { Band } from '../../core/bands.ts';
+import { servesBand, type Band } from '../../core/bands.ts';
 import {
   getActiveLocale,
   setActiveLocale,
@@ -234,7 +234,7 @@ export function resolvePlaceLocale(
   if (appLocale === 'en') return 'en';
   if (place === 'paint-studio') return translatedNamespaces.has('paint-studio') ? appLocale : 'en';
   if (place === 'field-guide') return translatedNamespaces.has('field-guide') ? appLocale : 'en';
-  const matched = activities.filter((def) => def.area === place && def.bands.includes(band));
+  const matched = activities.filter((def) => def.area === place && servesBand(def.bands, band));
   return matched.some((def) => namespacesForActivity(def).every((ns) => translatedNamespaces.has(ns)))
     ? appLocale
     : 'en';

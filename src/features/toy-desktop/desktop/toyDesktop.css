@@ -6,6 +6,11 @@
 
 /* Shared by several activities, so it sits in a layer that any activity's own sheet overrides. */
 @layer components {
+  .td-lesson {
+    position: absolute;
+    inset: 0;
+  }
+
   .td-monitor {
     /* Window chrome tokens. Every one comes from an app token. */
     --td-bezel: var(--wk-profile-night);

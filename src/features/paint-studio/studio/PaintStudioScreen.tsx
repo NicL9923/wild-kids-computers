@@ -12,6 +12,7 @@ import { MuteControl } from '../../../activityShell/ShellControls.tsx';
 import { IconButton } from '../../../components/ui/IconButton.tsx';
 import { InterfaceIcon } from '../../../components/ui/InterfaceIcon.tsx';
 import { Screen } from '../../../components/ui/Screen.tsx';
+import { isBandAtLeast } from '../../../core/bands.ts';
 import type { Color } from '../../../core/paint/color.ts';
 import { DOCUMENT_HEIGHT, DOCUMENT_WIDTH, PAPER } from '../../../core/paint/document.ts';
 import { createSurface, type Surface } from '../../../core/paint/surface.ts';
@@ -32,6 +33,8 @@ import {
 } from '../paths.ts';
 import { strings as bookStrings } from '../book/strings.ts';
 import { MovieGlyph } from '../moving/movieGlyphs.tsx';
+import { PaintMixPanel } from '../mixing/PaintMixPanel.tsx';
+import { strings as mixStrings } from '../mixing/strings.ts';
 import { strings as movingStrings } from '../moving/strings.ts';
 import { strings as stickerStrings } from '../stickers/strings.ts';
 import { strings } from '../strings.ts';
@@ -102,7 +105,7 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
   const [zoomScale, setZoomScale] = useState(1);
   const [wantsToMove, setWantsToMove] = useState(false);
   const smallScreen = useSmallScreen();
-  const zoomable = band === 'band-9-12' || smallScreen;
+  const zoomable = isBandAtLeast(band, 'band-9-12') || smallScreen;
   // Moving around means nothing with all of the paper showing.
   const moving = wantsToMove && zoomable && zoomScale > 1;
   /** The next press on the picture takes its color. */
@@ -583,6 +586,21 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
                     say={say}
                   />
                 )}
+                {panel === 'paint-lab' && (
+                  <PaintMixPanel
+                    band={band}
+                    onUseColor={(next, name) => {
+                      setPicking(false);
+                      setColor(next);
+                      rememberColor(next);
+                      audio.play('snap');
+                      say(name);
+                    }}
+                    onClose={() => setPanel(null)}
+                    say={say}
+                    play={(name) => audio.play(name)}
+                  />
+                )}
                 {panel === 'stamps' && (
                   <StampPanel
                     band={band}
@@ -716,6 +734,12 @@ export function PaintStudioScreen({ pictureId }: { pictureId: string | null }) {
             color={color}
             recent={recentColors}
             open={panel === 'color-mixer' || panel === 'skin-colors' ? panel : null}
+            mixLabOpen={panel === 'paint-lab'}
+            onOpenMixLab={() => {
+              const opening = panel !== 'paint-lab';
+              setPanel(opening ? 'paint-lab' : null);
+              if (!opening) say(mixStrings.mixPaints);
+            }}
             onOpenChange={(open) =>
               setPanel((current) => open ?? (current === 'color-mixer' || current === 'skin-colors' ? null : current))
             }

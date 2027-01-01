@@ -1,12 +1,12 @@
 import type { ComponentProps } from 'react';
 import { t } from '../../../core/strings/defineStrings.ts';
-import { numberHandle } from '../../../core/strings/shared/index.ts';
+import { formatInteger } from './sayNumber.ts';
 import { strings } from './strings.ts';
 
 export interface BlankProps extends ComponentProps<'span'> {
-  /** The number that belongs in the blank. */
-  readonly value: number;
-  /** Shows the number once the child has found it. */
+  /** The number or formatted value that belongs in the blank. */
+  readonly value: number | string;
+  /** Shows the value once the child has found it. */
   readonly filled: boolean;
 }
 
@@ -18,7 +18,11 @@ export function Blank({ value, filled, className, ...rest }: BlankProps) {
   return (
     <span {...rest} className={className === undefined ? 'math-blank' : `math-blank ${className}`} data-filled={filled}>
       {filled ? (
-        t(numberHandle(value))
+        typeof value === 'string' ? (
+          value
+        ) : (
+          formatInteger(value)
+        )
       ) : (
         <>
           <span aria-hidden='true'>{t(strings.unknown)}</span>

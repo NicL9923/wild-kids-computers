@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -17,7 +18,7 @@ describe('BigAndSmallActivity for assistive technology', () => {
     for (let difficulty = 1; difficulty <= MAX_DIFFICULTY; difficulty += 1) {
       for (let seed = 0; seed < 10; seed += 1) {
         const level = generateLevel(seed, difficulty, 'band-6-8');
-        render(<BigAndSmallActivity level={level} band='band-6-8' kit={createFakeKit().kit} />);
+        render(<BigAndSmallActivity level={level} band={asLookBand('band-6-8')} kit={createFakeKit().kit} />);
         const row = screen.getByRole('list', { name: t(strings.pictures) });
         const sizes = within(row)
           .getAllByRole('button')

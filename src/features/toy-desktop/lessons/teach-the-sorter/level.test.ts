@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateLevel, SCENARIOS } from './level.ts';
+import { COMPARE_SCENARIOS, generateLevel, SCENARIOS } from './level.ts';
 import {
   classify,
   diagnose,
@@ -124,22 +124,66 @@ describe('teach-the-sorter nearest-match model', () => {
 });
 
 describe('teach-the-sorter generateLevel', () => {
-  it('is pure and covers all bands and difficulties', () => {
+  it('is pure and covers all bands and difficulties including compare levels', () => {
     for (const band of ['band-6-8', 'band-9-12'] as const) {
-      for (const difficulty of [1, 2, 3, 4, 5]) {
+      const levels = band === 'band-6-8' ? [1, 2, 3, 4] : [2, 3, 4, 5, 6, 7, 8];
+      for (const difficulty of levels) {
         const first = generateLevel(123, difficulty, band);
         expect(generateLevel(123, difficulty, band)).toEqual(first);
-        expect(first.starter).toHaveLength(6);
         expect(first.tests).toHaveLength(4);
+        expect(first.mode).toBe(band === 'band-9-12' && difficulty >= 5 ? 'compare' : 'teach');
       }
     }
   });
 
-  it('reaches all four scenarios across seeds at higher difficulty', () => {
+  it('reaches all four teach scenarios across seeds at difficulty 4', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 80; seed++) {
       seen.add(generateLevel(seed, 4, 'band-9-12').scenarioId);
     }
     expect(seen.size).toBe(SCENARIOS.length);
+  });
+
+  it('makes complete sets beat incomplete sets in every compare scenario with real nearest-match math', () => {
+    for (const scenario of COMPARE_SCENARIOS) {
+      const completeExamples = scenario.complete.map((id) => ({ id, label: ITEMS[id].label }));
+      const incompleteExamples = scenario.incomplete.map((id) => ({ id, label: ITEMS[id].label }));
+      const completePreds = evaluate(completeExamples, scenario.tests);
+      const incompletePreds = evaluate(incompleteExamples, scenario.tests);
+      expect(
+        completePreds.every((p) => p.correct),
+        `${scenario.id} complete set should get 4/4: ${JSON.stringify(completePreds)}`,
+      ).toBe(true);
+      expect(
+        incompletePreds.some((p) => !p.correct),
+        `${scenario.id} incomplete set should miss at least one: ${JSON.stringify(incompletePreds)}`,
+      ).toBe(true);
+      expect(new Set([scenario.answer, ...scenario.distractors]).size).toBe(3);
+      // The answer names a kind only the better sorter saw. No other choice does.
+      const leftOut = (choice: string) => {
+        const isKind = (id: keyof typeof ITEMS) => {
+          const kind = ITEMS[id].label === 'fruit' ? 'fruits' : 'non-fruits';
+          return choice === kind || choice === `${ITEMS[id].color}-${kind}`;
+        };
+        return scenario.complete.some(isKind) && !scenario.incomplete.some(isKind);
+      };
+      expect([scenario.answer, ...scenario.distractors].filter(leftOut), scenario.id).toEqual([scenario.answer]);
+      for (const id of scenario.tests) {
+        expect(scenario.complete, `${scenario.id} leaks test ${id}`).not.toContain(id);
+        expect(scenario.incomplete, `${scenario.id} leaks test ${id}`).not.toContain(id);
+      }
+    }
+
+    const sides = new Set<string>();
+    const ids = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) {
+      const level = generateLevel(seed, 7, 'band-9-12');
+      if (level.mode === 'compare') {
+        sides.add(level.incompleteSorter);
+        ids.add(level.scenarioId);
+      }
+    }
+    expect(sides).toEqual(new Set(['A', 'B']));
+    expect(ids.size).toBe(COMPARE_SCENARIOS.length);
   });
 });

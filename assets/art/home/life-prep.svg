@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <ellipse cx="200" cy="356" rx="176" ry="30" fill="#6fae58"/>
+  <!-- small town house silhouette behind the desk -->
+  <path d="M56 350V196l96-68 96 68v154z" fill="#f3dfc1"/>
+  <path d="M40 206 152 122l112 84" fill="none" stroke="#c25b3f" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="86" y="218" width="52" height="52" rx="8" fill="#8bb9d9" stroke="#5f7d94" stroke-width="5"/>
+  <path d="M112 218v52M86 244h52" stroke="#5f7d94" stroke-width="4"/>
+  <rect x="160" y="242" width="56" height="108" rx="8" fill="#8a5a3b"/>
+  <circle cx="202" cy="298" r="5" fill="#f5c542"/>
+  <!-- planner notebook leaning on the right -->
+  <rect x="228" y="176" width="122" height="162" rx="16" fill="#2e6e5e"/>
+  <rect x="242" y="190" width="96" height="134" rx="8" fill="#fffaf0"/>
+  <path d="M258 216h64M258 242h64M258 268h44M258 294h54" stroke="#8ea4bf" stroke-width="7" stroke-linecap="round"/>
+  <path d="M310 176v46l10-8 10 8v-46z" fill="#e8664a"/>
+  <!-- compass medallion for paths ahead -->
+  <g transform="translate(274 134)">
+    <circle r="40" fill="#f5c542" stroke="#b57d24" stroke-width="5"/>
+    <circle r="28" fill="#fffaf0"/>
+    <path d="M0-22 8 0 0 22-8 0z" fill="#2c5fae"/>
+    <path d="M0-22 8 0 0 0-8 0z" fill="#c25b3f"/>
+    <circle r="4" fill="#2e4034"/>
+  </g>
+  <!-- warm coin stack in foreground -->
+  <ellipse cx="114" cy="342" rx="34" ry="11" fill="#d99f3f"/>
+  <rect x="80" y="324" width="68" height="18" fill="#d99f3f"/>
+  <ellipse cx="114" cy="324" rx="34" ry="11" fill="#f5c542" stroke="#b57d24" stroke-width="3"/>
+  <rect x="80" y="306" width="68" height="18" fill="#d99f3f"/>
+  <ellipse cx="114" cy="306" rx="34" ry="11" fill="#f5c542" stroke="#b57d24" stroke-width="3"/>
+</svg>

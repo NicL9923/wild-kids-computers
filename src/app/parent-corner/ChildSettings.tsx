@@ -6,14 +6,17 @@ import { Button } from '../../components/ui/Button.tsx';
 import { SegmentedChoice } from '../../components/ui/SegmentedChoice.tsx';
 import { Slider } from '../../components/ui/Slider.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
+import { visualBand } from '../../core/bands.ts';
 import { getActiveLocale, t } from '../../core/strings/defineStrings.ts';
 import { LOCALE_TAGS } from '../../core/strings/locale.ts';
 import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { useSessionStore } from '../session/sessionHooks.ts';
 import { usePlatform } from '../shell/shellPlatform.tsx';
 import { GamesVisibilitySection } from './GamesVisibilitySection.tsx';
+import { GrowingUpLessonsSection } from './GrowingUpLessonsSection.tsx';
 import { OneButtonSection } from './OneButtonSection.tsx';
 import { ProfileBadge } from './ProfilesSection.tsx';
+import { ReachSection } from './ReachSection.tsx';
 import { strings } from './strings.ts';
 
 const TEXT_SIZES = ['standard', 'large', 'larger'] as const satisfies readonly Settings['textSize'][];
@@ -130,7 +133,8 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           {/* The child's own band, text size, spacing, and contrast, on this one element. */}
           <p
             className='wk-parent-preview-text'
-            data-band={profile.band}
+            data-band={visualBand(profile.band)}
+            data-age-band={profile.band}
             data-text-size={settings.textSize}
             data-letter-spacing={settings.letterSpacing}
             data-contrast={settings.highContrast ? 'high' : undefined}
@@ -200,6 +204,22 @@ export function ChildSettings({ profile, settings }: { profile: Profile; setting
           onCheckedChange={(outputNeedsParentGate) => updateSettings({ outputNeedsParentGate })}
         />
       </Group>
+
+      {profile.band === 'band-3-5' && (
+        <Group title={t(strings.firstShelf)}>
+          <p className='wk-parent-about'>{t(settings.firstShelf ? strings.firstShelfOn : strings.firstShelfOff)}</p>
+          <Switch
+            label={t(strings.firstShelfShowEverything)}
+            description={t(strings.firstShelfShowEverythingAbout)}
+            checked={!settings.firstShelf}
+            onCheckedChange={(showAll) => updateSettings({ firstShelf: !showAll })}
+          />
+        </Group>
+      )}
+
+      <ReachSection settings={settings} onChange={updateSettings} />
+
+      <GrowingUpLessonsSection profile={profile} settings={settings} onChange={updateSettings} />
 
       <GamesVisibilitySection profile={profile} settings={settings} onChange={updateSettings} />
     </section>

@@ -58,6 +58,9 @@ test('first launch, the home map, and the parent corner with the keyboard alone'
   await expect(page.getByRole('radio', { name: new RegExp(profileStrings['band-band-6-8'].text) })).toBeChecked();
   await press(next);
 
+  await expect(heading(firstLaunch.sessionHeading.text)).toBeVisible();
+  await press(next);
+
   await expect(heading(firstLaunch.soundHeading.text)).toBeVisible();
   await press(page.getByRole('button', { name: firstLaunch.playSound.text }));
   await press(next);

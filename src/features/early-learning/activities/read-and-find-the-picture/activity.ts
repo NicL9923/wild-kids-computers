@@ -9,6 +9,8 @@ export default defineActivity<ReadAndFindThePictureLevel>({
   group: 'letters',
   order: 155,
   bands: ['band-6-8'],
+  follows: ['sight-words'],
+  reading: 'words',
   goal: strings.goal,
   title: strings.title,
   icon: { art: 'tiles/read-and-find-the-picture' },

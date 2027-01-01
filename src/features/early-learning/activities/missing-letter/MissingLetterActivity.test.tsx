@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { strings as emojiNames } from '../../../../core/strings/shared/emoji.ts';
-import { graphemeSound } from '../../reading/phonics.ts';
+import { soundsOfWord } from '../../reading/phonics.ts';
 import { generateLevel, MAX_DIFFICULTY, type MissingLetterLevel } from './level.ts';
 import MissingLetterActivity from './MissingLetterActivity.tsx';
 import { strings } from './strings.ts';
@@ -25,7 +26,7 @@ function everyWord(): MissingLetterLevel[] {
 /** What is said as the word is explained, after two wrong tries. */
 function explained(level: MissingLetterLevel): string[] {
   const fake = createFakeKit();
-  const { container } = render(<MissingLetterActivity level={level} band='band-6-8' kit={fake.kit} />);
+  const { container } = render(<MissingLetterActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
   const wrong = [...container.querySelectorAll<HTMLButtonElement>('[data-tried]')].filter(
     (button) => button.dataset['choice'] !== level.answer,
   );
@@ -39,13 +40,23 @@ function explained(level: MissingLetterLevel): string[] {
 }
 
 describe('sounding a word out', () => {
-  it('sounds out every word sound by sound including digraphs sh, ch, th, and ck', () => {
+  it('sounds out every word sound by sound including digraphs and collapses doubled consonants', () => {
     const digraphWords: string[] = [];
     for (const level of everyWord()) {
-      const digraph = /sh|ch|th|ck/.test(emojiNames[level.word].text);
+      const wordText = emojiNames[level.word].text;
+      const digraph = /sh|ch|th|ck/.test(wordText);
       if (digraph) digraphWords.push(level.word);
-      const spelled = level.letters.map((part) => graphemeSound(part).id);
-      expect(explained(level).join(' '), level.word).toContain([...spelled, emojiNames[level.word].id].join(' '));
+      const spelled = soundsOfWord(wordText).map((sound) => sound.id);
+      const spoken = explained(level);
+      expect(spoken.join(' '), level.word).toContain([...spelled, emojiNames[level.word].id].join(' '));
+    }
+    // Doubled consonants like ll in bell or ss in dress must never be sounded twice in a row.
+    const doubled = everyWord().filter(
+      (level) => level.word === 'bell' || level.word === 'shell' || level.word === 'dress',
+    );
+    for (const level of doubled) {
+      const lastSound = soundsOfWord(emojiNames[level.word].text).at(-1)?.id;
+      expect(explained(level).filter((id) => id === lastSound).length, level.word).toBe(1);
     }
     expect(digraphWords).toContain('ship');
     expect(digraphWords).toContain('chick');
@@ -56,7 +67,7 @@ describe('sounding a word out', () => {
     expect(digraphLevel.word).toBe('shrimp');
     expect(digraphLevel.answer).toBe('sh');
     const fakeDigraph = createFakeKit();
-    render(<MissingLetterActivity level={digraphLevel} band='band-6-8' kit={fakeDigraph.kit} />);
+    render(<MissingLetterActivity level={digraphLevel} band={asLookBand('band-6-8')} kit={fakeDigraph.kit} />);
     const digraphInst = fakeDigraph.calls.find((call) => call.call === 'instruction');
     expect(digraphInst?.ids[0]).toBe(strings.tileInstruction.id);
     cleanup();
@@ -64,7 +75,7 @@ describe('sounding a word out', () => {
     const singleLevel = generateLevel(0, 1, 'band-6-8');
     expect(singleLevel.answer.length).toBe(1);
     const fakeSingle = createFakeKit();
-    render(<MissingLetterActivity level={singleLevel} band='band-6-8' kit={fakeSingle.kit} />);
+    render(<MissingLetterActivity level={singleLevel} band={asLookBand('band-6-8')} kit={fakeSingle.kit} />);
     const singleInst = fakeSingle.calls.find((call) => call.call === 'instruction');
     expect(singleInst?.ids[0]).toBe(strings.instruction.id);
   });

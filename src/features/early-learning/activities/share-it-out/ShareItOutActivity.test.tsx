@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
@@ -27,7 +28,7 @@ describe('the division on screen', () => {
     for (let seed = 0; seed < 40; seed += 1) {
       const level = generateLevel(seed, MAX_SHARE_DIFFICULTY, 'band-9-12');
       const fake = createFakeKit();
-      const { container } = render(<ShareItOutActivity level={level} band='band-9-12' kit={fake.kit} />);
+      const { container } = render(<ShareItOutActivity level={level} band={asLookBand('band-9-12')} kit={fake.kit} />);
       const answer = [...container.querySelectorAll<HTMLButtonElement>('[data-tried]')].find(
         (button) => button.dataset['choice'] === shareKey({ each: level.answer, left: level.left }),
       );
@@ -55,7 +56,9 @@ describe('the division on screen', () => {
   it('tells the child when a wrong sharing left enough to share again, and not for other mistakes', () => {
     const stopped = findShareLevel(true);
     const fakeStopped = createFakeKit();
-    const stoppedView = render(<ShareItOutActivity level={stopped.level} band='band-9-12' kit={fakeStopped.kit} />);
+    const stoppedView = render(
+      <ShareItOutActivity level={stopped.level} band={asLookBand('band-9-12')} kit={fakeStopped.kit} />,
+    );
     const stoppedBtn = stoppedView.container.querySelector<HTMLButtonElement>(
       `[data-choice="${shareKey(stopped.choice)}"]`,
     );
@@ -84,7 +87,9 @@ describe('the division on screen', () => {
 
     const other = findShareLevel(false);
     const fakeOther = createFakeKit();
-    const otherView = render(<ShareItOutActivity level={other.level} band='band-9-12' kit={fakeOther.kit} />);
+    const otherView = render(
+      <ShareItOutActivity level={other.level} band={asLookBand('band-9-12')} kit={fakeOther.kit} />,
+    );
     const otherBtn = otherView.container.querySelector<HTMLButtonElement>(`[data-choice="${shareKey(other.choice)}"]`);
     if (otherBtn === null) throw new Error('Missing wrong button');
     fireEvent.click(otherBtn);

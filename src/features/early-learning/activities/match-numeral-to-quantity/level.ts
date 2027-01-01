@@ -1,4 +1,4 @@
-import type { Band } from '../../../../core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../../../core/bands.ts';
 import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { pickChoices } from '../../math/choices.ts';
@@ -18,11 +18,11 @@ interface Tier {
   readonly gap: number;
 }
 
-/** One entry per difficulty, 1 first. */
+/** One entry per difficulty, 1 first. Levels 2 and 3 introduce zero alongside small amounts. */
 export const TIERS: readonly Tier[] = [
   { min: 1, max: 3, groups: 2, gap: 2 },
-  { min: 1, max: 4, groups: 2, gap: 1 },
-  { min: 1, max: 5, groups: 3, gap: 1 },
+  { min: 0, max: 4, groups: 2, gap: 1 },
+  { min: 0, max: 5, groups: 3, gap: 1 },
   { min: 2, max: 6, groups: 3, gap: 1 },
   { min: 3, max: 8, groups: 3, gap: 1 },
   { min: 4, max: 10, groups: 3, gap: 1 },
@@ -37,11 +37,11 @@ export const MAX_MATCH_DIFFICULTY = TIERS.length;
  * least the band's smallest target wide in a 1280 by 800 window: three groups of up to 17 at
  * band-6-8, and two of up to 10 for the youngest, whose band shows the fewest choices anyway.
  */
-const MOST_GROUPS: Readonly<Record<Band, number>> = { 'band-3-5': 2, 'band-6-8': 3, 'band-9-12': 3 };
+const MOST_GROUPS: Readonly<Record<VisualBand, number>> = { 'band-3-5': 2, 'band-6-8': 3, 'band-9-12': 3 };
 
 /** The number of groups in a round of this tier for this band. */
 export function groupsFor(tier: Tier, band: Band): number {
-  return Math.min(tier.groups, MOST_GROUPS[band]);
+  return Math.min(tier.groups, MOST_GROUPS[visualBand(band)]);
 }
 
 /** How far, at most, a wrong group is from the right one. */
@@ -87,10 +87,11 @@ export function tierFor(difficulty: number): Tier {
   return tier;
 }
 
-/** Wrong counts from `gap` to SPREAD away from the target, at least 1, and at most two past the tier. */
+/** Wrong counts from `gap` to SPREAD away from the target, at least `min` (0 or 1), and at most two past the tier. */
 export function wrongCounts(target: number, tier: Tier): number[] {
+  const lowest = tier.min === 0 ? 0 : 1;
   const found: number[] = [];
-  for (let count = 1; count <= tier.max + 2; count += 1) {
+  for (let count = lowest; count <= tier.max + 2; count += 1) {
     const distance = Math.abs(count - target);
     if (distance >= tier.gap && distance <= SPREAD) found.push(count);
   }

@@ -1,4 +1,4 @@
-import type { Band } from '../core/bands.ts';
+import { servesBand, type Band } from '../core/bands.ts';
 import type { ColoringPage } from '../features/paint-studio/coloringPage.ts';
 
 /**
@@ -16,7 +16,7 @@ export const coloringPages: readonly ColoringPage[] = Object.values(modules)
 
 /** The pages a band sees, in picker order. */
 export function coloringPagesFor(band: Band): readonly ColoringPage[] {
-  return coloringPages.filter((page) => page.bands.includes(band));
+  return coloringPages.filter((page) => servesBand(page.bands, band));
 }
 
 export function coloringPageById(id: string): ColoringPage | undefined {

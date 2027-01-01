@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import activity from '../../src/features/toy-desktop/lessons/is-it-real/activity.ts';
-import { generateLevel, verdictOf } from '../../src/features/toy-desktop/lessons/is-it-real/level.ts';
+import { generateLevel, minCluesFor, verdictOf } from '../../src/features/toy-desktop/lessons/is-it-real/level.ts';
 import { strings } from '../../src/features/toy-desktop/lessons/is-it-real/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { expectInstructionSpoken, forEachBand, openActivity, REVIEW_SIZES, spokenIds } from '../support/activity.ts';
@@ -31,13 +31,18 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
 
     for (const card of level.cards) {
-      await expect(page.locator(`[data-card="${card}"]`)).toBeVisible();
+      // The next picture waits until the reason for the last one has been said.
+      await expect(page.locator(`[data-card="${card}"]`)).toBeVisible({ timeout: 20_000 });
       await clickCenter(page, page.locator('[data-clue="sender"]'));
       await expect(page.locator('[data-clue-text="sender"]')).toBeVisible();
+      if (minCluesFor(card) > 1) {
+        await clickCenter(page, page.locator('[data-clue="elsewhere"]'));
+        await expect(page.locator('[data-clue-text="elsewhere"]')).toBeVisible();
+      }
       await page.locator(`[data-verdict="${verdictOf(card)}"]`).click();
     }
 
-    await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
+    await expect.poll(() => spokenIds(page), { timeout: 20_000 }).toContain(feedback.youDidIt.id);
   });
 
   test('fits the picture, clues, and choices at both review sizes', async () => {

@@ -6,7 +6,7 @@ import type { ActivityProps } from '../activityShell/kit.ts';
 import { createFakeKit } from '../activityShell/testing/fakeKit.ts';
 import { nextDifficulty, type DifficultyRange } from '../core/activityKit/difficulty.ts';
 import { createRandom } from '../core/activityKit/random.ts';
-import type { Band } from '../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../core/bands.ts';
 import type { RoundOutcome } from '../core/storage/schemas.ts';
 import { strings as feedback } from '../core/strings/shared/feedback.ts';
 import { triesBeforeHint } from '../features/early-learning/choice/rules.ts';
@@ -54,7 +54,7 @@ const buttons = (container: HTMLElement) => [...container.querySelectorAll<HTMLB
 function playRound(Game: Game, level: unknown, setting: Setting): number | null {
   const { Component, defaults } = Game;
   const fake = createFakeKit({ state: { value: defaults, loaded: true, update: () => undefined } });
-  const { container, unmount } = render(<Component level={level} band={setting.band} kit={fake.kit} />);
+  const { container, unmount } = render(<Component level={level} band={asLookBand(setting.band)} kit={fake.kit} />);
   const offered = buttons(container).length;
   if (offered === 0) {
     unmount();
@@ -99,7 +99,7 @@ beforeAll(async () => {
       const counts = new Map<number, number>();
       for (let difficulty = range.min; difficulty <= range.max; difficulty += 1) {
         for (const seed of SEEDS) {
-          const level: unknown = definition.generateLevel(seed, difficulty, band);
+          const level: unknown = definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band));
           const offered = playRound(game, level, { band, difficulty });
           // The fewest answers at a difficulty is the easiest to guess, so it is the one to model.
           if (offered !== null) counts.set(difficulty, Math.min(offered, counts.get(difficulty) ?? offered));
@@ -174,8 +174,13 @@ async function saidWhenTriesRunOut(activity: ChoiceActivity): Promise<readonly s
     const fake = createFakeKit({
       state: { value: definition.state?.defaults(), loaded: true, update: () => undefined },
     });
-    const level: unknown = definition.generateLevel(seed, difficulty ?? activity.range.max, activity.band);
-    const view = render(<Component level={level} band={activity.band} kit={fake.kit} />);
+    const level: unknown = definition.generateLevel(
+      seed,
+      difficulty ?? activity.range.max,
+      asContentBand(activity.band),
+      asLookBand(activity.band),
+    );
+    const view = render(<Component level={level} band={asLookBand(activity.band)} kit={fake.kit} />);
     const offered = buttons(view.container).length;
     for (let index = 0; index < offered; index += 1) {
       const button = buttons(view.container)[seed % 2 === 0 ? index : offered - 1 - index];

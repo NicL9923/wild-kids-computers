@@ -91,6 +91,197 @@
   border-radius: var(--wk-radius-card);
 }
 
+/* A wrong choice already tried steps back with a dashed border (never color alone). */
+.fg .fg-tile[data-tried='true'] {
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.72;
+}
+
+/* After the second miss, the right answer stands out with a thick edge, inner accent ring, and gentle swell. */
+.fg .fg-tile[data-hint='true'] {
+  border-style: solid;
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  box-shadow: inset 0 0 0 var(--wk-focus-width) var(--wk-color-accent);
+  animation: fg-choice-hint calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
+}
+
+@keyframes fg-choice-hint {
+  to {
+    scale: calc(1 + 0.03 * var(--wk-motion-scale));
+  }
+}
+
+/* ---- Stepped visuals, warm-up, and projects ---- */
+
+.fg-visuals {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(var(--wk-space-item), 2vw, var(--wk-space-container));
+  width: 100%;
+  max-width: 1180px;
+  min-height: 0;
+}
+
+.fg-visual-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+  flex: 0 1 auto;
+  min-width: clamp(150px, 22vw, 240px);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-item) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-page);
+  color: var(--wk-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fg-visual-card:has(.fg-icon-map) {
+  flex: 1 1 min(100%, 280px);
+  max-width: 540px;
+  padding: var(--wk-space-item);
+}
+
+.fg-visual-card:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fg-visual-card .fg-icon {
+  width: clamp(84px, 22vh, 190px);
+  height: clamp(84px, 22vh, 190px);
+  object-fit: contain;
+}
+
+.fg-visual-card .fg-icon-map {
+  width: 100%;
+  max-width: 500px;
+  height: auto;
+  max-height: clamp(140px, 34vh, 290px);
+  aspect-ratio: 3 / 2;
+}
+
+.fg-visual-label {
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.fg-warmup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  flex-wrap: wrap;
+}
+
+.fg-project-sittings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fg-project-sitting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-page);
+  flex: 1 1 22ch;
+  max-width: 34ch;
+}
+
+.fg-project-sitting[data-done='true'] {
+  border-color: var(--wk-color-success);
+  background: var(--wk-color-selected);
+}
+
+.fg-project-sitting > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.fg-project-sitting[data-current='true'] {
+  border-width: calc(var(--wk-border-width) * 2);
+  border-color: var(--wk-color-primary);
+}
+
+.fg-project-sitting-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-unit);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.fg-project-sitting-btn:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fg-project-improve-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  min-height: var(--wk-target-min);
+  padding: var(--wk-space-unit) var(--wk-space-container);
+  border: var(--wk-border-width) solid var(--wk-color-primary);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fg-project-improve-btn:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fg-tile-kind,
+.fg-practice-tag {
+  margin: 0;
+  padding: calc(var(--wk-space-unit) * 0.5) var(--wk-space-item);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-selected);
+  color: var(--wk-color-primary-base);
+  font-size: var(--wk-text-small);
+  font-weight: var(--wk-font-weight-bold);
+}
+
+.fg-project-works {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+}
+
 .fg-picture {
   display: flex;
   flex: 1;
@@ -153,63 +344,46 @@
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: var(--wk-space-item);
+  gap: clamp(var(--wk-space-item), 2.2vh, var(--wk-space-container));
   min-height: 0;
-  padding: var(--wk-space-item);
+  padding: clamp(var(--wk-space-item), 2.5vh, var(--wk-space-container)) var(--wk-space-container);
   background: var(--wk-color-surface);
   border-radius: var(--wk-radius-card);
   box-shadow: var(--wk-shadow-raised);
   text-align: center;
 }
 
-@media (max-height: 460px) {
-  .fg-center {
-    gap: var(--wk-space-unit);
-    padding: var(--wk-space-unit) var(--wk-space-item);
-  }
-
-  .fg-example {
-    flex: 0 0 auto;
-    min-height: 0;
-    height: 64px;
-  }
-
-  .fg-example .fg-icon {
-    width: 60px;
-    height: 60px;
-  }
-
-  .fg-practice-check {
-    width: 36px;
-    height: 36px;
-  }
-
-  .fg-practice-check svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  .fg-lesson-text {
-    font-size: var(--wk-text-body);
-    max-width: 52ch;
-  }
+.fg-center > .wk-button {
+  padding-inline: var(--wk-space-container);
 }
 
 .fg-example {
   display: grid;
-  flex: 1 1 0;
+  flex: 0 1 auto;
   place-items: center;
   width: 100%;
+  height: clamp(110px, 28vh, 220px);
   min-height: var(--wk-target-min);
   color: var(--wk-color-success);
   container-type: size;
 }
 
+.fg-example:has(.fg-icon-map) {
+  height: clamp(160px, 42vh, 340px);
+}
+
 .fg-example .fg-icon {
-  width: min(90cqh, 60cqw);
-  height: min(90cqh, 60cqw);
+  width: min(92cqh, 75cqw);
+  height: min(92cqh, 75cqw);
   object-fit: contain;
   color: var(--wk-color-primary);
+}
+
+.fg-example .fg-icon-map {
+  width: min(92cqw, calc(96cqh * 1.5), 540px);
+  height: auto;
+  max-height: 96cqh;
+  aspect-ratio: 3 / 2;
 }
 
 .fg-practice-art {
@@ -217,6 +391,23 @@
   align-items: center;
   justify-content: center;
   gap: var(--wk-space-item);
+  height: clamp(68px, 15vh, 128px);
+}
+
+.fg[data-view='practice'] .fg-center {
+  gap: clamp(var(--wk-space-unit), 1.4vh, var(--wk-space-item));
+}
+
+.fg-practice-art .fg-icon {
+  width: min(92cqh, 128px);
+  height: min(92cqh, 128px);
+}
+
+.fg-practice-art .fg-icon-map {
+  width: min(72cqw, calc(92cqh * 1.5), 240px);
+  height: auto;
+  max-height: 92cqh;
+  aspect-ratio: 3 / 2;
 }
 
 .fg-practice-check {
@@ -247,16 +438,23 @@
 
 .fg-lesson-text {
   margin: 0;
-  max-width: 34ch;
-  font-size: var(--wk-text-title);
-  line-height: var(--wk-line-height-tight);
+  width: min(100%, 58ch);
+  max-width: 58ch;
+  font-size: clamp(var(--wk-text-title), 2.2vw, var(--wk-text-display));
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
-.fg-clue {
-  display: block;
-  min-height: calc(var(--wk-text-body) * 2.6);
-  text-align: center;
-  font-weight: var(--wk-font-weight-bold);
+.fg-project-improve-btn .fg-lesson-text {
+  width: auto;
+  font-size: var(--wk-text-body);
+}
+
+.fg-practice-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wk-space-item);
 }
 
 .fg-row {
@@ -265,6 +463,231 @@
   align-items: center;
   justify-content: center;
   gap: var(--wk-space-item);
+}
+
+@media (max-height: 680px) {
+  .fg-center {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-item) var(--wk-space-container);
+  }
+
+  .fg-example {
+    height: clamp(72px, 19vh, 140px);
+  }
+
+  .fg-example:has(.fg-icon-map) {
+    height: clamp(120px, 32vh, 220px);
+  }
+
+  .fg-practice-art {
+    height: clamp(60px, 13vh, 92px);
+  }
+
+  .fg-practice-art .fg-icon {
+    width: min(90cqh, 88px);
+    height: min(90cqh, 88px);
+  }
+
+  .fg-practice-check {
+    width: clamp(44px, 10vh, var(--wk-target-min));
+    height: clamp(44px, 10vh, var(--wk-target-min));
+  }
+
+  .fg-lesson-text {
+    line-height: var(--wk-line-height-tight);
+  }
+
+  .fg[data-view='practice'] .fg-lesson-text {
+    font-size: clamp(var(--wk-text-body), 2.5vw, var(--wk-text-title));
+  }
+
+  .fg-visual-card .fg-icon-map {
+    max-height: clamp(110px, 34vh, 220px);
+  }
+
+  .fg-tile-kind,
+  .fg-practice-tag {
+    padding: 2px var(--wk-space-item);
+  }
+}
+
+@media (max-height: 460px) {
+  .fg .wk-instruction-text,
+  .fg-title {
+    font-size: var(--wk-text-body);
+  }
+
+  .fg-practice-actions {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: var(--wk-space-unit);
+  }
+
+  .fg-practice-actions .fg-row {
+    flex-wrap: nowrap;
+    gap: var(--wk-space-unit);
+  }
+
+  .fg-practice-art {
+    height: 44px;
+  }
+
+  .fg-practice-art .fg-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .fg-center {
+    gap: var(--wk-space-unit);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .fg .wk-button:not([data-shape='icon']) {
+    min-height: 44px;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    font-size: var(--wk-text-small);
+  }
+
+  .fg-example {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: 48px;
+  }
+
+  .fg-example:has(.fg-icon-map) {
+    height: 112px;
+  }
+
+  .fg-example .fg-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .fg-example .fg-icon-map {
+    width: 168px;
+    height: 112px;
+  }
+
+  .fg-practice-check {
+    width: 36px;
+    height: 36px;
+  }
+
+  .fg-practice-check svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .fg-lesson-text,
+  .fg[data-view='practice'] .fg-lesson-text {
+    font-size: var(--wk-text-small);
+    max-width: 64ch;
+  }
+
+  .fg-project-sittings {
+    flex-wrap: nowrap;
+    gap: var(--wk-space-unit);
+  }
+
+  .fg-project-sitting {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 4px;
+    padding: var(--wk-space-unit);
+    font-size: var(--wk-text-small);
+  }
+
+  .fg-visual-card {
+    gap: 4px;
+    padding: 6px var(--wk-space-unit);
+  }
+
+  .fg-visual-card .fg-icon {
+    width: 56px;
+    height: 56px;
+  }
+
+  .fg-visual-card .fg-icon-map {
+    width: auto;
+    height: 88px;
+    max-height: 88px;
+  }
+}
+
+@media (max-width: 600px) {
+  .fg .wk-instruction-text {
+    font-size: var(--wk-text-body);
+  }
+
+  .fg-center {
+    padding: var(--wk-space-item);
+    gap: var(--wk-space-unit);
+  }
+
+  .fg-lesson-text {
+    font-size: var(--wk-text-body);
+    line-height: 1.28;
+  }
+
+  .fg-practice-art {
+    height: 64px;
+  }
+
+  .fg-practice-art .fg-icon {
+    width: 60px;
+    height: 60px;
+  }
+
+  .fg-practice-actions {
+    gap: var(--wk-space-unit);
+    width: 100%;
+  }
+
+  .fg-practice-actions .fg-row {
+    flex-wrap: nowrap;
+    gap: var(--wk-space-unit);
+    width: 100%;
+  }
+
+  .fg-practice-actions .wk-button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--wk-space-unit);
+    font-size: var(--wk-text-small);
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .fg-project-sittings {
+    gap: var(--wk-space-unit);
+  }
+
+  .fg-project-sitting {
+    gap: 4px;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .fg-visual-card:has(.fg-icon-map) {
+    flex: 1 1 100%;
+    max-width: 100%;
+    padding: var(--wk-space-unit) var(--wk-space-item);
+  }
+
+  .fg-visual-card .fg-icon-map {
+    max-height: 168px;
+  }
+
+  .fg-visual-label {
+    font-size: var(--wk-text-small);
+  }
+}
+
+.fg-clue {
+  display: block;
+  min-height: calc(var(--wk-text-body) * 2.6);
+  text-align: center;
+  font-weight: var(--wk-font-weight-bold);
 }
 
 /* ---- Coloring ---- */

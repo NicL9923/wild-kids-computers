@@ -27,7 +27,11 @@ forEachBand(activity.bands, (band) => {
     launched = await openRobot({ activity: activity.id, band });
     const { page } = launched;
     await expect(page.locator('.rc-screen')).toHaveAttribute('data-puzzle', puzzle.id);
-    await expectInstructionSpoken(page, choiceStrings.introIfRock);
+    await expect
+      .poll(() => spokenIds(page))
+      .toEqual(expect.arrayContaining([choiceStrings.introIfRock.id, choiceStrings.instruction.id]));
+    await expect(page.locator('.wk-instruction-text')).toHaveText(choiceStrings.instruction.text);
+    await expectInstructionSpoken(page, choiceStrings.instruction);
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 
@@ -42,5 +46,26 @@ forEachBand(activity.bands, (band) => {
     await expect(page.locator('[data-choice="next"]')).toBeVisible();
     await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
     await saveBandScreenshot(page, band, activity.id, 'solved');
+  });
+
+  test('combines repeat-until and if-else to navigate around rocks on both boards', async () => {
+    const stepIndex = steps.findIndex((each) => each.id === 'untilFlowerAroundRocks');
+    const puzzle = steps[stepIndex];
+    if (puzzle === undefined) throw new Error('Missing untilFlowerAroundRocks');
+    launched = await openRobot({ activity: activity.id, band, step: stepIndex });
+    const { page } = launched;
+    await expect(page.locator('.rc-screen')).toHaveAttribute('data-puzzle', puzzle.id);
+
+    await enterBlocks(page, puzzle.toolbox, buildProgram([]), 'main', toDraft(puzzle.solution).blocks);
+    await saveBandScreenshot(page, band, activity.id, 'until-if-else');
+    await expectAccessible(page);
+
+    await page.locator('[data-control="go"]').click();
+    const maxSteps = Math.max(...puzzle.boards.map((board) => runProgram(puzzle.solution, boardWorld(board)).steps));
+    const pause = stepPause(maxSteps, band);
+    for (let tick = 0; tick < maxSteps + 4; tick++) await kitTime(page).advance(pause);
+
+    await expect(page.locator('.rc-screen')).toHaveAttribute('data-solved', 'true', { timeout: 10_000 });
+    await saveBandScreenshot(page, band, activity.id, 'until-if-else-solved');
   });
 });

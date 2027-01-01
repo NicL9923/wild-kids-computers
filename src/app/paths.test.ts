@@ -19,6 +19,7 @@ describe('home map places', () => {
       'toy-desktop': '/area/toy-desktop',
       'computer-skills': '/area/computer-skills',
       'robot-painter': '/area/robot-painter',
+      'life-prep': '/area/life-prep',
     });
   });
 });

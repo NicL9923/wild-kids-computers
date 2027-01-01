@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -26,7 +27,7 @@ function setup() {
   const fake = createFakeKit();
   const [step] = STEPS;
   if (step === undefined) throw new Error('The workshop has steps');
-  render(<ShortcutWorkshopActivity level={step} band='band-9-12' kit={fake.kit} />);
+  render(<ShortcutWorkshopActivity level={step} band={asLookBand('band-9-12')} kit={fake.kit} />);
   const completions = () => fake.calls.filter((call) => call.call === 'round-complete').length;
   return { fake, completions };
 }
@@ -98,7 +99,7 @@ describe('the shortcut workshop with a finger on a tablet', () => {
   it.each(STEPS)('can finish the $id step with the keys on screen', (step) => {
     pointerIsCoarse();
     const fake = createFakeKit();
-    render(<ShortcutWorkshopActivity level={step} band='band-9-12' kit={fake.kit} />);
+    render(<ShortcutWorkshopActivity level={step} band={asLookBand('band-9-12')} kit={fake.kit} />);
     for (const action of BY_TOUCH[step.id] ?? []) act(action);
     expect(document.querySelector('.sw-stage')?.getAttribute('data-done')).toBe('true');
   });
@@ -106,7 +107,7 @@ describe('the shortcut workshop with a finger on a tablet', () => {
   it('says to tap the keys, never to hold them', () => {
     pointerIsCoarse();
     const fake = createFakeKit();
-    render(<ShortcutWorkshopActivity level={STEPS[0]} band='band-9-12' kit={fake.kit} />);
+    render(<ShortcutWorkshopActivity level={STEPS[0]} band={asLookBand('band-9-12')} kit={fake.kit} />);
     expect(fake.calls.filter((call) => call.call === 'instruction')).toEqual([
       { call: 'instruction', ids: [strings.stepSelectAll.id, strings.selectAllTapCtrl.id], speak: true },
     ]);

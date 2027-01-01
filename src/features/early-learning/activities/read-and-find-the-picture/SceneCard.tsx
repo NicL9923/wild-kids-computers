@@ -44,14 +44,16 @@ function PropBack({ place, prep }: { place: ScenePlace; prep: Scene['prep'] }) {
       return (
         <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
           {/* Bed legs rest squarely on the ground (y=88) with room underneath for "under". */}
-          <rect x='14' y='52' width='6' height='36' rx='2' fill='#7c4d2b' />
-          <rect x='80' y='58' width='6' height='30' rx='2' fill='#7c4d2b' />
-          <rect x='12' y='30' width='8' height='30' rx='3' fill='#8f5b34' />
-          <rect x='80' y='40' width='8' height='20' rx='3' fill='#8f5b34' />
-          <rect x='18' y='46' width='64' height='14' rx='3' fill='#f8f4ec' stroke='#b9afa0' strokeWidth='1.5' />
-          <ellipse cx='30' cy='45' rx='9' ry='5' fill='#ffffff' stroke='#b9afa0' strokeWidth='1.2' />
-          <rect x='14' y='56' width='72' height='5' rx='2' fill='#8f5b34' />
-          {prep !== 'in' && <rect x='40' y='46' width='41' height='12' rx='3' fill='#5b8fd9' />}
+          <g transform={prep === 'next-to' ? 'translate(-12, 22) scale(0.75)' : undefined}>
+            <rect x='14' y='52' width='6' height='36' rx='2' fill='#7c4d2b' />
+            <rect x='80' y='58' width='6' height='30' rx='2' fill='#7c4d2b' />
+            <rect x='12' y='30' width='8' height='30' rx='3' fill='#8f5b34' />
+            <rect x='80' y='40' width='8' height='20' rx='3' fill='#8f5b34' />
+            <rect x='18' y='46' width='64' height='14' rx='3' fill='#f8f4ec' stroke='#b9afa0' strokeWidth='1.5' />
+            <ellipse cx='30' cy='45' rx='9' ry='5' fill='#ffffff' stroke='#b9afa0' strokeWidth='1.2' />
+            <rect x='14' y='56' width='72' height='5' rx='2' fill='#8f5b34' />
+            {prep !== 'in' && <rect x='40' y='46' width='41' height='12' rx='3' fill='#5b8fd9' />}
+          </g>
         </svg>
       );
     case 'box':
@@ -119,18 +121,6 @@ function PropBack({ place, prep }: { place: ScenePlace; prep: Scene['prep'] }) {
           </g>
         </svg>
       );
-    case 'chair':
-      return (
-        <svg viewBox='0 0 100 100' aria-hidden='true' focusable='false'>
-          <g transform={prep === 'next-to' ? 'translate(-18, 0)' : undefined}>
-            <rect x='28' y='20' width='7' height='36' rx='2' fill='#9a6437' />
-            <rect x='30' y='24' width='38' height='8' rx='2' fill='#b67c49' stroke='#6e4320' strokeWidth='1.2' />
-            <rect x='26' y='50' width='48' height='7' rx='2' fill='#b67c49' stroke='#6e4320' strokeWidth='1.5' />
-            <rect x='29' y='57' width='6' height='31' rx='1.5' fill='#85532c' />
-            <rect x='65' y='57' width='6' height='31' rx='1.5' fill='#85532c' />
-          </g>
-        </svg>
-      );
   }
 }
 
@@ -178,7 +168,5 @@ function PropFront({ place }: { place: ScenePlace }) {
           />
         </svg>
       );
-    case 'chair':
-      return null;
   }
 }

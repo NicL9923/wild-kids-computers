@@ -94,7 +94,7 @@ describe('generateLevel', () => {
     },
   );
 
-  it.each([8, 9, 10])('at growing difficulty %i offers unambiguous four-term growing patterns', (difficulty) => {
+  it.each([8, 9, 10, 11])('at growing difficulty %i offers unambiguous four-term growing patterns', (difficulty) => {
     const rules = new Set<string>();
     for (const seed of SEEDS) {
       const level = generateLevel(seed, difficulty, 'band-9-12');
@@ -105,6 +105,14 @@ describe('generateLevel', () => {
       rules.add(level.rule);
     }
     expect(rules.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('never gives trivial +1 counting at the 9-12 floor', () => {
+    for (const seed of SEEDS) {
+      const level = generateLevel(seed, 8, 'band-9-12');
+      if (level.mode !== 'grow') continue;
+      expect((level.shown[1] ?? 0) - (level.shown[0] ?? 0)).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("stays fair at both ends of every band's range", () => {
@@ -158,7 +166,7 @@ describe('generateLevel', () => {
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
-    expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 10, not/);
+    expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 11, not/);
   });
 });
 

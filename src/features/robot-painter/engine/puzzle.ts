@@ -1,5 +1,5 @@
 import type { Band } from '../../../core/bands.ts';
-import { canonicalDrawing, compareDrawings, type WrongColor } from './drawing.ts';
+import { canonicalDrawing, compareDrawings, sameDrawing, type WrongColor } from './drawing.ts';
 import {
   insideCanvas,
   normalizeHeading,
@@ -10,7 +10,7 @@ import {
   type Segment,
 } from './geometry.ts';
 import { runProgram, stepProgram, type RobotState, type RunResult, type RunStep, type World } from './interpreter.ts';
-import type { PenColor } from './program.ts';
+import { toDraft, type BlockDraft, type PenColor } from './program.ts';
 import { checkFit, type ToolboxItem } from './toolbox.ts';
 import type { ValidProgram } from './validate.ts';
 
@@ -28,9 +28,11 @@ export const TIER_BANDS: Readonly<Record<Tier, Band>> = {
  * - `direct`: each arrow the child presses runs at once. The program is the list of presses.
  *   The child reaches the place where the reference ends, and the trail may wander.
  * - `build`: the child builds a program, then runs it. The picture must match.
- * - `fix`: like build, but the puzzle starts with a program that has one wrong block.
+ * - `fix`: like build, but the puzzle starts with a program that has one wrong block (or a pair swapped).
+ * - `order`: scrambled program — all the right blocks are already there in the wrong order.
+ * - `predict`: predict then run — read the program, pick where the robot will stop or which drawing it makes, then press go.
  */
-type PuzzleKind = 'direct' | 'build' | 'fix';
+type PuzzleKind = 'direct' | 'build' | 'fix' | 'order' | 'predict';
 
 export const PUZZLE_INTROS = [
   'repeat',
@@ -42,8 +44,21 @@ export const PUZZLE_INTROS = [
   'nested-repeat',
   'one-step',
   'size',
+  'fix-swapped',
 ] as const;
 export type PuzzleIntro = (typeof PUZZLE_INTROS)[number];
+
+/** Prediction challenge configuration for a `predict` puzzle. */
+type PredictSpec =
+  /** The child taps which spot on the paper the robot will stop at. */
+  | { readonly kind: 'spot'; readonly spots: readonly Point[] }
+  /** The child picks which of two drawings the program will make. */
+  | { readonly kind: 'drawing'; readonly decoy: ValidProgram; readonly correctFirst?: boolean };
+
+/** Computed prediction challenge stored on a `Puzzle`. */
+type PuzzlePredict =
+  | { readonly kind: 'spot'; readonly spots: readonly Point[] }
+  | { readonly kind: 'drawing'; readonly decoyTarget: readonly Segment[]; readonly correctFirst: boolean };
 
 export interface PuzzleSpec {
   /** camelCase, the same as the file name. */
@@ -68,6 +83,8 @@ export interface PuzzleSpec {
   /** One correct program. The target picture is what it draws. */
   readonly solution: ValidProgram;
   readonly startingProgram?: ValidProgram;
+  /** Required when `kind === 'predict'`: spot or two-drawing prediction. */
+  readonly predict?: PredictSpec;
   /** For build and fix: the robot must also finish where the solution finishes. */
   readonly mustEndAtFinish?: boolean;
 }
@@ -78,13 +95,14 @@ type PuzzleGoal =
   /** Solved when the picture matches `target`, and the robot ends at `end` when that is set. */
   | { readonly kind: 'picture'; readonly end: Point | null };
 
-export interface Puzzle extends Omit<PuzzleSpec, 'start' | 'mustEndAtFinish'> {
+export interface Puzzle extends Omit<PuzzleSpec, 'start' | 'mustEndAtFinish' | 'predict'> {
   readonly world: World;
   /** The canonical picture the solution draws. A screen shows it as the faint guide. */
   readonly target: readonly Segment[];
   /** Where the solution finishes. A screen can mark it, such as with a flower to reach. */
   readonly finish: Point;
   readonly goal: PuzzleGoal;
+  readonly predict?: PuzzlePredict;
 }
 
 /**
@@ -97,6 +115,33 @@ const PUZZLE_ID = /^[a-z][a-zA-Z0-9]*$/;
 
 function fail(id: string, problem: string): never {
   throw new Error(`Puzzle "${id}": ${problem}`);
+}
+
+/** Flattens every leaf/container block signature in a draft list so two multisets can be compared. */
+function blockSignatures(blocks: readonly BlockDraft[]): string[] {
+  const out: string[] = [];
+  const walk = (list: readonly BlockDraft[]) => {
+    for (const block of list) {
+      if (block.kind === 'repeat') {
+        out.push(`repeat:${String(block.count)}`);
+        walk(block.body);
+      } else if (block.kind === 'repeat-until') {
+        out.push(`repeat-until:${block.condition}`);
+        walk(block.body);
+      } else if (block.kind === 'if') {
+        out.push(`if:${block.condition}`);
+        walk(block.body);
+      } else if (block.kind === 'if-else') {
+        out.push(`if-else:${block.condition}`);
+        walk(block.body);
+        walk(block.elseBody);
+      } else {
+        out.push(JSON.stringify(block));
+      }
+    }
+  };
+  walk(blocks);
+  return out.toSorted((a, b) => a.localeCompare(b));
 }
 
 /**
@@ -130,6 +175,20 @@ export function definePuzzle(spec: PuzzleSpec): Puzzle {
     if (issues.length > 0) fail(id, `the ${name} does not fit: ${JSON.stringify(issues)}`);
   }
   if (spec.kind === 'fix' && spec.startingProgram === undefined) fail(id, 'a fix puzzle needs a starting program');
+  if (spec.kind === 'order') {
+    if (spec.startingProgram === undefined) fail(id, 'an order puzzle needs a starting program');
+    const solSig = blockSignatures(toDraft(spec.solution).blocks);
+    const startSig = blockSignatures(toDraft(spec.startingProgram).blocks);
+    if (JSON.stringify(solSig) !== JSON.stringify(startSig)) {
+      fail(id, 'an order puzzle starting program must hold the exact same blocks as its solution');
+    }
+  }
+  if (spec.kind === 'predict' && spec.predict === undefined) {
+    fail(id, 'a predict puzzle needs a predict configuration');
+  }
+  if (spec.kind !== 'predict' && spec.predict !== undefined) {
+    fail(id, 'only predict puzzles may set predict');
+  }
   if (spec.kind === 'direct') {
     if (spec.startingProgram !== undefined) fail(id, 'a direct puzzle starts empty');
     if (spec.toolbox.some((item) => item.kind !== 'move')) fail(id, 'a direct puzzle offers only arrows');
@@ -143,10 +202,39 @@ export function definePuzzle(spec: PuzzleSpec): Puzzle {
   const target = canonicalDrawing(reference.segments);
   if (target.length === 0) fail(id, 'the solution draws nothing');
 
-  const { start: _start, mustEndAtFinish, ...rest } = spec;
   const finish = { x: reference.robot.x, y: reference.robot.y };
+  let predict: PuzzlePredict | undefined;
+  if (spec.predict !== undefined) {
+    if (spec.predict.kind === 'spot') {
+      const { spots } = spec.predict;
+      if (spots.length < 3) fail(id, 'a spot prediction needs at least 3 spots');
+      for (const [i, spot] of spots.entries()) {
+        if (!insideCanvas(spot, canvas)) fail(id, 'every prediction spot must lie on the canvas');
+        for (let j = i + 1; j < spots.length; j++) {
+          const other = spots[j];
+          if (other !== undefined && samePoint(spot, other)) fail(id, 'prediction spots must be distinct');
+        }
+      }
+      if (!spots.some((spot) => samePoint(spot, finish))) {
+        fail(id, 'prediction spots must include the robot finish point');
+      }
+      predict = { kind: 'spot', spots };
+    } else {
+      const decoyRun = runProgram(spec.predict.decoy, world);
+      if (decoyRun.outcome !== 'finished') fail(id, 'the prediction decoy reaches the step cap');
+      if (decoyRun.bumps.length > 0) fail(id, 'the prediction decoy bumps into an edge');
+      const decoyTarget = canonicalDrawing(decoyRun.segments);
+      if (decoyTarget.length === 0) fail(id, 'the prediction decoy draws nothing');
+      if (sameDrawing(target, decoyTarget)) fail(id, 'the prediction decoy must draw a different picture');
+      predict = { kind: 'drawing', decoyTarget, correctFirst: spec.predict.correctFirst ?? true };
+    }
+  }
+
+  const { start: _start, mustEndAtFinish, predict: _predict, ...rest } = spec;
   return {
     ...rest,
+    ...(spec.kind === 'predict' && spec.startingProgram === undefined ? { startingProgram: spec.solution } : {}),
+    ...(predict !== undefined ? { predict } : {}),
     world,
     target,
     finish,
@@ -187,10 +275,12 @@ export function canReachGoal(puzzle: Puzzle, from: Point): boolean {
  * the child did badly. Geometry is in canvas units so a screen can point at the place.
  */
 export type Hint =
+  /** A repeat-until loop ran too many times without reaching its stop condition. */
+  | { readonly kind: 'until-limit' }
   /** The robot stopped at the step cap with blocks still to run. */
   | { readonly kind: 'step-limit' }
-  /** A move would have left the canvas, so the robot stayed put. */
-  | { readonly kind: 'bumped'; readonly blockIds: readonly string[] }
+  /** A move would have left the canvas or hit a rock, so the robot stayed put. */
+  | { readonly kind: 'bumped'; readonly blockIds: readonly string[]; readonly hit?: 'edge' | 'rock' }
   /** Direct puzzles: the robot has not reached the place yet. */
   | { readonly kind: 'not-there-yet'; readonly at: Point; readonly goal: Point }
   | { readonly kind: 'nothing-drawn' }
@@ -227,12 +317,19 @@ export function whyBlank(
 export function checkRun(puzzle: Puzzle, run: RunResult): CheckResult {
   const at = { x: run.robot.x, y: run.robot.y };
   const hints: Hint[] = [];
-  if (run.outcome === 'step-limit') hints.push({ kind: 'step-limit' });
+  if (run.hitUntilLimit === true) hints.push({ kind: 'until-limit' });
+  else if (run.outcome === 'step-limit') hints.push({ kind: 'step-limit' });
 
   if (puzzle.goal.kind === 'reach') {
     // Each press of a direct puzzle is final, so standing on the place is enough.
     if (samePoint(at, puzzle.goal.at)) return { solved: true };
-    if (run.bumps.length > 0) hints.push({ kind: 'bumped', blockIds: run.bumps.map((bump) => bump.blockId) });
+    if (run.bumps.length > 0) {
+      hints.push({
+        kind: 'bumped',
+        blockIds: run.bumps.map((bump) => bump.blockId),
+        hit: run.bumps.some((bump) => bump.reason === 'rock') ? 'rock' : 'edge',
+      });
+    }
     hints.push({ kind: 'not-there-yet', at, goal: puzzle.goal.at });
     return { solved: false, hints };
   }
@@ -250,6 +347,12 @@ export function checkRun(puzzle: Puzzle, run: RunResult): CheckResult {
     pictureHints.push({ kind: 'wrong-end', at, goal: end });
   }
   if (hints.length === 0 && pictureHints.length === 0) return { solved: true };
-  if (run.bumps.length > 0) hints.push({ kind: 'bumped', blockIds: run.bumps.map((bump) => bump.blockId) });
+  if (run.bumps.length > 0) {
+    hints.push({
+      kind: 'bumped',
+      blockIds: run.bumps.map((bump) => bump.blockId),
+      hit: run.bumps.some((bump) => bump.reason === 'rock') ? 'rock' : 'edge',
+    });
+  }
   return { solved: false, hints: [...hints, ...pictureHints] };
 }

@@ -8,6 +8,7 @@ import { ONE_SHOTS } from '../../../../audio/sfx/oneShots.ts';
 import { FakeAudioContext } from '../../../../audio/testing/fakeAudioContext.ts';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand } from '../../../../core/bands.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { voiceClipName } from '../../../../core/strings/voice.ts';
 import { offerScreenKeys, resetInputKind } from '../../../computer-skills/shared/inputKind.ts';
@@ -29,6 +30,8 @@ function speakingKit(activityId: string) {
   const listeners = new Set<() => void>();
   const hints: (string | null)[] = [];
   const kit = createKit<never>({
+    lookBand: asLookBand('band-6-8'),
+    contentBand: asContentBand('band-6-8'),
     scope: createScope(scheduler),
     tally: createTally(),
     state: null,
@@ -107,6 +110,8 @@ function realAudioKit(mode: 'sound' | 'muted' | 'no-clip') {
   });
   const tally = createTally();
   const kit = createKit<never>({
+    lookBand: asLookBand('band-6-8'),
+    contentBand: asContentBand('band-6-8'),
     scope: createScope(scheduler),
     tally,
     state: null,
@@ -163,7 +168,7 @@ describe('useStallHint speech and solved-step guards (F19 defect 6)', () => {
   it('disarms the stall hint in In and out once the warmup is solved', () => {
     const level = inOutLevel(1, 1, 'band-6-8');
     const made = speakingKit('in-and-out');
-    const view = render(<InAndOutActivity level={level} band='band-6-8' kit={made.kit} />);
+    const view = render(<InAndOutActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
     act(() => made.scheduler.advance(STALL_HINT_MS - 1_300));
     const choice = view.container.querySelector<HTMLButtonElement>(`[data-warmup-choice="${level.warmup.answer}"]`);
     if (choice === null) throw new Error('missing warmup answer');
@@ -176,7 +181,7 @@ describe('useStallHint speech and solved-step guards (F19 defect 6)', () => {
     offerScreenKeys();
     const level = wakeLevel(1, 2, 'band-6-8');
     const made = speakingKit('wake-charge-sleep');
-    const view = render(<WakeChargeSleepActivity level={level} band='band-6-8' kit={made.kit} />);
+    const view = render(<WakeChargeSleepActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
     const wakeBtn = view.container.querySelector<HTMLButtonElement>('[data-wake-button]');
     if (wakeBtn === null) throw new Error('missing wake button');
     fireEvent.click(wakeBtn);
@@ -196,7 +201,7 @@ describe('useStallHint speech and solved-step guards (F19 defect 6)', () => {
     async (mode) => {
       const made = realAudioKit(mode);
       const level = inOutLevel(1, 1, 'band-6-8');
-      const view = render(<InAndOutActivity level={level} band='band-6-8' kit={made.kit} />);
+      const view = render(<InAndOutActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
       const choice = view.container.querySelector<HTMLButtonElement>(`[data-warmup-choice="${level.warmup.answer}"]`);
       if (choice === null) throw new Error('missing warmup answer');
       fireEvent.click(choice);
@@ -277,7 +282,7 @@ describe('useStallHint speech and solved-step guards (F19 defect 6)', () => {
   it('keeps the highlight and counts the hint without talking over the second wrong explanation (F25 finding 5)', async () => {
     const made = realAudioKit('sound');
     const level = inOutLevel(1, 1, 'band-6-8');
-    const view = render(<InAndOutActivity level={level} band='band-6-8' kit={made.kit} />);
+    const view = render(<InAndOutActivity level={level} band={asLookBand('band-6-8')} kit={made.kit} />);
     const choice = view.container.querySelector<HTMLButtonElement>(`[data-warmup-choice="${level.warmup.answer}"]`);
     if (choice === null) throw new Error('missing warmup answer');
     fireEvent.click(choice);

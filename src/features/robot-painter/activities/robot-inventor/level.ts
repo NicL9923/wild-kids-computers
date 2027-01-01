@@ -17,6 +17,10 @@ import squareSpiral from '../../puzzles/tier-3/squareSpiral.ts';
 import biggerSteps from '../../puzzles/tier-3/biggerSteps.ts';
 import triangleSpiral from '../../puzzles/tier-3/triangleSpiral.ts';
 import growingFence from '../../puzzles/tier-3/growingFence.ts';
+import orderTurtleFlag from '../../puzzles/tier-3/orderTurtleFlag.ts';
+import orderGrowingSteps from '../../puzzles/tier-3/orderGrowingSteps.ts';
+import predictNestedDrawing from '../../puzzles/tier-3/predictNestedDrawing.ts';
+import predictSpiralDrawing from '../../puzzles/tier-3/predictSpiralDrawing.ts';
 import { puzzleAt } from '../../puzzleLevel.ts';
 
 /** The tier-3 puzzles, easiest first. Each one is a step of this activity. */
@@ -39,6 +43,10 @@ export const steps: readonly Puzzle[] = [
   biggerSteps,
   triangleSpiral,
   growingFence,
+  orderTurtleFlag,
+  orderGrowingSteps,
+  predictNestedDrawing,
+  predictSpiralDrawing,
 ];
 
 /** The puzzle of a step. The seed and band change nothing: every child meets the same puzzles. */

@@ -21,7 +21,7 @@ export interface ChoiceBoard {
 export interface ChoicePuzzleSpec {
   readonly id: string;
   readonly order: number;
-  readonly intro?: 'if-rock' | 'if-tile';
+  readonly intro?: 'if-rock' | 'if-tile' | 'if-else' | 'repeat-until';
   readonly boards: readonly ChoiceBoard[];
   readonly toolbox: readonly ToolboxItem[];
   readonly blockLimit: number;
@@ -36,6 +36,7 @@ export function boardWorld(board: ChoiceBoard): World {
     start: board.start,
     rocks: board.rocks,
     redTiles: board.redTiles,
+    finish: board.finish,
   };
 }
 
@@ -63,6 +64,7 @@ interface BoardRunResult {
   readonly run: RunResult;
   readonly reached: boolean;
   readonly bumped: boolean;
+  readonly bumpedRock: boolean;
   readonly segments: readonly Segment[];
 }
 
@@ -81,6 +83,7 @@ export function runChoicePuzzle(puzzle: ChoicePuzzle, program: ValidProgram): Ch
       run,
       reached,
       bumped: run.bumps.length > 0,
+      bumpedRock: run.bumps.some((bump) => bump.reason === 'rock'),
       segments: run.segments,
     };
   });

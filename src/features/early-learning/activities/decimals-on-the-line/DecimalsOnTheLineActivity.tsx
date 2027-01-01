@@ -10,7 +10,16 @@ import { LineArt, percentAlong, spacingOf } from '../../math/LineArt.tsx';
 import '../../math/math.css';
 import { strings as math } from '../../math/strings.ts';
 import { strings as line } from '../number-line/strings.ts';
-import { decimalDigits, MARKS, walkTo, type DecimalLevel, type Mark } from './level.ts';
+import './decimalsOnTheLine.css';
+import {
+  decimalDigits,
+  MARKS,
+  walkTo,
+  type CompareData,
+  type CompareDecimal,
+  type DecimalLevel,
+  type Mark,
+} from './level.ts';
 import { strings } from './strings.ts';
 
 /** A number said digit by digit after the point: "zero point four seven". */
@@ -21,12 +30,103 @@ function speech(value: number, places: 1 | 2): SpokenHandle[] {
 
 const written = (value: number, places: 1 | 2) => speech(value, places).map(t).join('');
 
-/**
- * A number line in tenths or hundredths. The child names the number the arrow points to, or
- * clicks the mark for a number. After two wrong tries the marks are counted from the nearest
- * written one.
- */
-export default function DecimalsOnTheLineActivity({ level, kit }: ActivityProps<DecimalLevel>) {
+function compareSpeech(item: CompareDecimal): SpokenHandle[] {
+  const value = item.places === 1 ? item.hundredths / 10 : item.hundredths;
+  return speech(value, item.places);
+}
+
+function compareWritten(item: CompareDecimal): string {
+  const value = item.places === 1 ? item.hundredths / 10 : item.hundredths;
+  return written(value, item.places);
+}
+
+function CompareRound({
+  level,
+  compare,
+  kit,
+}: {
+  level: DecimalLevel;
+  compare: CompareData;
+  kit: ActivityProps<DecimalLevel>['kit'];
+}) {
+  const answerItem = compare.items.find((item) => item.hundredths === level.answer) ?? compare.items[0];
+  const answerSpeech = answerItem === undefined ? [] : compareSpeech(answerItem);
+  const answerPlaces = answerItem?.places ?? 1;
+
+  const round = useChoiceRound<number>(kit, {
+    choices: compare.items.length,
+    answer: level.answer,
+    onRight: [...answerSpeech, feedback.thatsIt],
+    onWrong: (picked) => {
+      const item = compare.items.find((each) => each.hundredths === picked);
+      return item === undefined ? [] : compareSpeech(item);
+    },
+    whyOnWrong: (picked) => {
+      const item = compare.items.find((each) => each.hundredths === picked);
+      if (item !== undefined && item.places > answerPlaces) return strings.whyLengthTrap;
+      return strings.whyTenthsOrder;
+    },
+    explain: [[strings.whyLengthTrap], answerSpeech],
+  });
+
+  useEffect(() => {
+    kit.setInstruction(strings.whichGreater);
+  }, [kit]);
+
+  // Marks stay hidden until the child answers or gets a hint, so the line never gives the answer away.
+  const revealLine = round.answered || round.hinted;
+
+  return (
+    <div className='math-stage line-stage dol-compare-stage' data-mode='compare' data-revealed={revealLine}>
+      <div className='math-board'>
+        <div className='line-area'>
+          <div className='line-board'>
+            <LineArt count={MARKS} litIndex={null} />
+            {level.marks.map((mark) => {
+              if (!mark.labeled) return null;
+              return (
+                <span key={mark.index} className='line-label' style={{ left: percentAlong(mark.index, MARKS) }}>
+                  {written(mark.value, 1)}
+                </span>
+              );
+            })}
+            {revealLine &&
+              compare.items.map((item) => {
+                const offsetPercent = ((item.hundredths - compare.lineStart) / 100) * 88 + 6;
+                const isAnswer = item.hundredths === level.answer;
+                return (
+                  <span
+                    key={item.hundredths}
+                    className='dol-pin'
+                    data-winner={isAnswer}
+                    style={{ left: `${String(offsetPercent)}%` }}
+                  >
+                    <span className='dol-pin-tag'>{compareWritten(item)}</span>
+                    <span className='dol-pin-dot' aria-hidden='true' />
+                  </span>
+                );
+              })}
+          </div>
+          {!revealLine && <p className='dol-hidden-note'>{t(strings.lineHiddenHint)}</p>}
+        </div>
+      </div>
+      <ChoiceRow
+        kind='number'
+        label={t(math.numbers)}
+        items={compare.items.map((item) => ({
+          key: item.hundredths,
+          content: compareWritten(item),
+          say: compareSpeech(item),
+          why: item.places > answerPlaces ? strings.whyLengthTrap : strings.whyTenthsOrder,
+        }))}
+        round={round}
+        kit={kit}
+      />
+    </div>
+  );
+}
+
+function LineRound({ level, kit }: { level: DecimalLevel; kit: ActivityProps<DecimalLevel>['kit'] }) {
   const { mode, places, marks, target, answer } = level;
   const reading = mode === 'read';
 
@@ -48,10 +148,8 @@ export default function DecimalsOnTheLineActivity({ level, kit }: ActivityProps<
     kit.setInstruction(reading ? [strings.atArrow] : [strings.findMark, ...speech(answer, places)]);
   }, [kit, reading, answer, places]);
 
-  // The first step says what a mark is worth; the rest count the marks.
   const litIndex = round.explaining === null ? null : (walk[round.explaining - 1]?.index ?? null);
 
-  /** "3 marks after 0.2": where a mark is, without its own number. */
   const placeName = (mark: Mark) => {
     const [from] = marks
       .filter((other) => other.labeled)
@@ -129,4 +227,15 @@ export default function DecimalsOnTheLineActivity({ level, kit }: ActivityProps<
       )}
     </div>
   );
+}
+
+/**
+ * A number line in tenths or hundredths, or a decimal comparison where marks stay hidden until
+ * after the child answers.
+ */
+export default function DecimalsOnTheLineActivity({ level, kit }: ActivityProps<DecimalLevel>) {
+  if (level.mode === 'compare' && level.compare !== undefined) {
+    return <CompareRound level={level} compare={level.compare} kit={kit} />;
+  }
+  return <LineRound level={level} kit={kit} />;
 }

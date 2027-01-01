@@ -1,5 +1,6 @@
 import type { AudioEngine, VolumeSettings } from '../../audio/audioEngine.ts';
 import { withDeadline } from '../../core/activityKit/deadline.ts';
+import type { MissedQuestion } from '../../core/activityKit/review.ts';
 import { type Cancel, systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
 import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
 import {
@@ -48,6 +49,7 @@ import {
   type PlayDocument,
   type Settings,
   type RoundOutcome,
+  type SecuredLevel,
 } from '../../core/storage/schemas.ts';
 import type { ThemeSettings } from '../theme/theme.ts';
 import { createSerialQueues } from './serialQueues.ts';
@@ -229,17 +231,22 @@ export interface SessionStoreOptions {
 /** What one child's activities write. See `SessionStore.writesFor`. */
 export interface ProfileWrites {
   /**
-   * Records a finished round. `difficulty` is the next level, from the activity kit, and `missed`
-   * the questions to bring back, for an activity that reviews.
+   * Records a finished round. `difficulty` is the next level, from the activity kit, `missed` the
+   * questions to bring back with their miss and clean days, and `secured` the highest level the
+   * child has proved.
    */
   readonly recordRound: (
     activityId: string,
     outcome: Omit<RoundOutcome, 'at'>,
     difficulty?: number,
-    missed?: readonly string[],
+    missed?: readonly MissedQuestion[],
+    secured?: SecuredLevel,
   ) => void;
-  /** Records that the child reached a step of a sequence activity. */
-  readonly recordStep: (activityId: string, reachedStep: number) => void;
+  /**
+   * Records that the child reached a step of a sequence activity. Pass `solvedLastStepBand` only
+   * when the child actually solved the final step.
+   */
+  readonly recordStep: (activityId: string, reachedStep: number, solvedLastStepBand?: Band) => void;
   /** Marks the day practiced without recording a round, level, or furthest step. */
   readonly recordPracticeDay: (activityId: string) => void;
   readonly updateActivityState: <S>(
@@ -1381,13 +1388,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       change(held?.progress ?? openCell(documentNames.progress(profileId), progressDocumentForBand(band)), apply);
     }
     return {
-      recordRound(activityId, outcome, difficulty, missed) {
+      recordRound(activityId, outcome, difficulty, missed, secured) {
         const finishedAt = new Date(clock.now());
-        changeProgress((current) => recordRound(current, activityId, outcome, finishedAt, difficulty, missed));
+        changeProgress((current) => recordRound(current, activityId, outcome, finishedAt, difficulty, missed, secured));
       },
-      recordStep(activityId, reachedStep) {
+      recordStep(activityId, reachedStep, solvedLastStepBand) {
         const finishedAt = new Date(clock.now());
-        changeProgress((current) => recordStep(current, activityId, reachedStep, finishedAt));
+        changeProgress((current) => recordStep(current, activityId, reachedStep, finishedAt, solvedLastStepBand));
       },
       recordPracticeDay(activityId) {
         const practicedAt = new Date(clock.now());
@@ -1474,8 +1481,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   /** In a queue of its own, so quitting and a search for lost pictures wait for it. */
   function restoreFamilyBackup(bytes: Uint8Array): Promise<RestoreResult> {
     const { documents, pictures } = options.bridge;
-    return queues.run('restore', () =>
-      restoreBackup(
+    return queues.run('restore', async () => {
+      const { allActivityModules } = await import('../../registry/activities.ts');
+      return restoreBackup(
         {
           documents: {
             write: (name, text) => documents.write(name, text),
@@ -1485,9 +1493,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
           works: { save: (profileId, kind, input) => options.bridge.works.save(profileId, kind, input) },
         },
         bytes,
-        { profileCount: profiles.value.profiles.length, addProfile },
-      ),
-    );
+        {
+          profileCount: profiles.value.profiles.length,
+          addProfile,
+          activities: allActivityModules.map((module) => module.definition),
+        },
+      );
+    });
   }
 
   function findOrphans(): Promise<BridgeResult<OrphanedFolder[]>> {

@@ -12,5 +12,7 @@ export const strings = defineStrings('home', {
   'place-toy-desktop': { text: 'Toy computer' },
   'place-computer-skills': { text: 'Computer skills' },
   'place-robot-painter': { text: 'Robot painter' },
+  'place-life-prep': { text: 'Life prep' },
+  askGrownUp: { text: 'Ask a grown-up to open a place to play.' },
   changePlayer: { text: 'Change player' },
 });

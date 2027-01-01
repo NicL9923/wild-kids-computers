@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { emojiNames } from '../../../../core/strings/shared/index.ts';
@@ -25,7 +26,7 @@ function placeAt(element: Element | null, left: number, top: number, width: numb
 describe('trackpad moves when scrolls come faster than the screen draws', () => {
   it('sparkles and says to tap once when the find scrolls into view', () => {
     const fake = createFakeKit();
-    const view = render(<TrackpadMovesActivity level={LEVEL} band='band-6-8' kit={fake.kit} />);
+    const view = render(<TrackpadMovesActivity level={LEVEL} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const scene = view.container.querySelector('.trackpad-window');
     placeAt(scene, 0, 0, 1000, 600);
     // The find is now well inside the window, as after a scroll.
@@ -49,7 +50,7 @@ describe('trackpad moves when scrolls come faster than the screen draws', () => 
 describe('trackpad moves live scroll direction guidance', () => {
   it('flips direction upward when the child overshoots past a target', () => {
     const fake = createFakeKit();
-    const view = render(<TrackpadMovesActivity level={LEVEL} band='band-6-8' kit={fake.kit} />);
+    const view = render(<TrackpadMovesActivity level={LEVEL} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const scene = view.container.querySelector('.trackpad-window');
     const target = view.container.querySelector(`[data-thing="${LEVEL.finds[0]?.id ?? ''}"]`);
     if (scene === null || target === null) throw new Error('Missing scene or target');
@@ -78,7 +79,7 @@ describe('trackpad moves live scroll direction guidance', () => {
     const first = gridLevel.finds[0];
     if (first === undefined) throw new Error('Missing first find');
     const fake = createFakeKit();
-    const view = render(<TrackpadMovesActivity level={gridLevel} band='band-6-8' kit={fake.kit} />);
+    const view = render(<TrackpadMovesActivity level={gridLevel} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const scene = view.container.querySelector('.trackpad-window');
     const target = view.container.querySelector(`[data-thing="${first.id}"]`);
     if (scene === null || target === null) throw new Error('Missing scene or target');
@@ -111,7 +112,7 @@ describe('trackpad moves live scroll direction guidance', () => {
     if (first === undefined) throw new Error('Expected first find');
     expect(first.direction).toBe('down');
     const fake = createFakeKit();
-    const view = render(<TrackpadMovesActivity level={level} band='band-6-8' kit={fake.kit} />);
+    const view = render(<TrackpadMovesActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const scene = view.container.querySelector('.trackpad-window');
     const target = view.container.querySelector(`[data-thing="${first.id}"]`);
     if (scene === null || target === null) throw new Error('Expected scene and target');
@@ -158,7 +159,7 @@ describe('trackpad moves on a touch screen', () => {
     const find = LEVEL.finds[0];
     if (find === undefined) throw new Error('No find');
     const fake = createFakeKit();
-    const view = render(<TrackpadMovesActivity level={LEVEL} band='band-6-8' kit={fake.kit} />);
+    const view = render(<TrackpadMovesActivity level={LEVEL} band={asLookBand('band-6-8')} kit={fake.kit} />);
     expect(fake.calls).toContainEqual({
       call: 'instruction',
       ids: [SWIPE[find.direction], emojiNames[find.kind].id],

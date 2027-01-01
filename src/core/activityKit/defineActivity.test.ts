@@ -13,6 +13,8 @@ const strings = defineStrings('kit-fixture', {
   title: { text: 'Fixture' },
   goal: { text: 'Click a thing.', silent: 'parent' },
   instruction: { text: 'Click it.' },
+  finish: { text: 'You finished it.' },
+  together: { text: 'Try this together.' },
   quiet: { text: 'Quiet.', silent: 'decorative' },
 });
 
@@ -131,10 +133,32 @@ describe('defineActivity', () => {
       /range for band-9-12, which it does not serve/,
     ],
     [
-      'a range above 10',
-      { difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 11 } } },
-      /difficulty for band-6-8 must stay within 1 to 10/,
+      'a range above 20',
+      { difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 21 } } },
+      /difficulty for band-6-8 must stay within 1 to 20/,
     ],
+    [
+      'past on a younger band',
+      { difficulty: { 'band-3-5': { min: 1, max: 4, past: 6 }, 'band-6-8': { min: 3, max: 8 } } },
+      /difficulty\.past is valid only on the oldest band \(band-6-8\), not band-3-5/,
+    ],
+    [
+      'past not above max',
+      { difficulty: { 'band-3-5': { min: 1, max: 4 }, 'band-6-8': { min: 3, max: 8, past: 8 } } },
+      /past limit must be above max \(8\) and at most 20, not 8/,
+    ],
+    ['unknown scales value', { scales: 'jumps' }, /scales must be one of continuous, per-band/],
+    ['unknown restrictedTo band', { restrictedTo: 'band-1-2' }, /restrictedTo must be a known band/],
+    [
+      'bands younger than restrictedTo',
+      { bands: ['band-3-5', 'band-6-8'], restrictedTo: 'band-6-8' },
+      /restrictedTo is band-6-8, so bands cannot include band-3-5/,
+    ],
+    ['a silent finishLine', { finishLine: strings.quiet }, /finishLine must be a spoken string handle/],
+    ['a silent togetherLine', { togetherLine: strings.quiet }, /togetherLine must be a spoken string handle/],
+    ['follows with an invalid id', { follows: ['Bad_Id'] }, /follows has an invalid activity id/],
+    ['follows with a duplicate id', { follows: ['other-game', 'other-game'] }, /follows lists an activity id twice/],
+    ['follows with its own id', { follows: ['kit-fixture'] }, /follows cannot include the activity itself/],
     [
       'an upside-down range',
       { difficulty: { 'band-3-5': { min: 4, max: 1 }, 'band-6-8': { min: 3, max: 8 } } },
@@ -146,8 +170,22 @@ describe('defineActivity', () => {
     expect(() => defineActivity(rounds(change))).toThrow(reason);
   });
 
-  it('accepts order 0 and an art icon', () => {
-    expect(() => defineActivity(rounds({ order: 0, icon: { art: 'kit-fixture/picture' } }))).not.toThrow();
+  it('accepts order 0, an art icon, and the new definition contracts', () => {
+    expect(() =>
+      defineActivity(
+        rounds({
+          order: 0,
+          icon: { art: 'kit-fixture/picture' },
+          bands: ['band-9-12', 'band-13-17'],
+          restrictedTo: 'band-9-12',
+          finishLine: strings.finish,
+          togetherLine: strings.together,
+          follows: ['other-game'],
+          scales: 'per-band',
+          difficulty: { 'band-9-12': { min: 1, max: 10 }, 'band-13-17': { min: 8, max: 15, past: 20 } },
+        }),
+      ),
+    ).not.toThrow();
   });
 
   it('names a non-text id as it was given', () => {

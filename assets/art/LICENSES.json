@@ -4,6 +4,7 @@
       "home/computer-skills.svg",
       "home/early-learning.svg",
       "home/early-learning-older.svg",
+      "home/life-prep.svg",
       "home/meadow.svg",
       "home/paint-studio.svg",
       "home/robot-painter.svg",
@@ -149,6 +150,7 @@
     "files": [
       "places/computer-skills.svg",
       "places/early-learning.svg",
+      "places/life-prep.svg",
       "places/robot-painter.svg",
       "places/toy-desk.svg",
       "places/toy-desktop.svg",
@@ -175,8 +177,37 @@
     "license": "MIT"
   },
   {
+    "files": [
+      "field-guide/world-map.svg",
+      "field-guide/world-map-equator.svg",
+      "field-guide/world-map-poles.svg",
+      "field-guide/world-map-oceans.svg"
+    ],
+    "source": "Original SVG drawn for this repository: simple world map illustrations for Field Guide geography lessons",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
     "files": ["scenes/meadow.svg", "scenes/pond.svg"],
     "source": "Original SVG drawn for this repository: meadow and pond backgrounds for sticker scenes",
+    "author": "Wild Flowers Tech",
+    "license": "MIT"
+  },
+  {
+    "files": [
+      "activities/life-cycles/butterfly-eggs.svg",
+      "activities/life-cycles/chrysalis.svg",
+      "activities/life-cycles/frog-eggs.svg",
+      "activities/life-cycles/froglet.svg",
+      "activities/life-cycles/ladybug-eggs.svg",
+      "activities/life-cycles/ladybug-larva.svg",
+      "activities/life-cycles/ladybug-pupa.svg",
+      "activities/life-cycles/leafy-stem.svg",
+      "activities/life-cycles/seed-pod.svg",
+      "activities/life-cycles/seeds.svg",
+      "activities/life-cycles/tadpole.svg"
+    ],
+    "source": "Original SVG drawn for this repository: life cycle stage pictures for Life cycles",
     "author": "Wild Flowers Tech",
     "license": "MIT"
   }

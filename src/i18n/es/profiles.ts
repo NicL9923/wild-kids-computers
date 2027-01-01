@@ -28,4 +28,6 @@ export const translations = defineTranslations('es', strings, {
   'about-band-6-8': { text: 'Palabras cortas con voz y más herramientas.' },
   'band-band-9-12': { text: 'De 9 a 12 años' },
   'about-band-9-12': { text: 'Un estilo más sencillo, todas las herramientas e instrucciones escritas.' },
+  'band-band-13-17': { text: 'De 13 a 17 años' },
+  'about-band-13-17': { text: 'Un estilo más sencillo, todas las herramientas y preparación para la vida.' },
 });

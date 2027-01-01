@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Band } from '../../src/core/bands.ts';
+import type { Band, VisualBand } from '../../src/core/bands.ts';
 import { PAINT_MOVING_PICTURES_PATH, PAINT_STUDIO_PATH } from '../../src/features/paint-studio/paths.ts';
 import { strings } from '../../src/features/paint-studio/moving/strings.ts';
 import { strings as paintStrings } from '../../src/features/paint-studio/strings.ts';
@@ -47,7 +47,7 @@ async function openMovingAs(page: Page, band: Band, reducedMotion: 'system' | 'o
   await expect(page.locator('.wk-moving-screen[data-ready="true"]')).toBeVisible();
 }
 
-const BAND_MIN_TARGET: Readonly<Record<Band, number>> = {
+const BAND_MIN_TARGET: Readonly<Record<VisualBand, number>> = {
   'band-3-5': 72,
   'band-6-8': 56,
   'band-9-12': 44,

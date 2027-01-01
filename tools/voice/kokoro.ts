@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { sayable } from './sayable.ts';
 
 const runFile = promisify(execFile);
 
@@ -265,7 +266,8 @@ async function phonemesForPiece(piece: string, phonemize: Phonemize, lang: 'en' 
 }
 
 /**
- * The phonemes Kokoro reads for a speech, lead-in included. Text is phonemized piece by piece
+ * The phonemes Kokoro reads for a speech, lead-in included. English amounts, years, and emergency
+ * numbers are first written the way a person says them (sayable.ts). Text is phonemized piece by piece
  * with its punctuation kept, as kokoro-js does, then mapped to Kokoro's alphabet. A speech in
  * slashes is already phonemes and is used as written. A speech without end punctuation gets a
  * period: without one Kokoro clips the last sound of a short word, and a recognizer hears "bed"
@@ -281,7 +283,8 @@ export async function synthesisInput(
   const given = phonemesOf(speech);
   let body: string;
   if (given === undefined) {
-    const pieces = speech.trim().split(PUNCTUATION);
+    const words = lang === 'en' ? sayable(speech) : speech;
+    const pieces = words.trim().split(PUNCTUATION);
     const converted = await Promise.all(
       pieces.map(async (piece, index) =>
         index % 2 === 1 || piece.trim() === '' ? piece : phonemesForPiece(piece, phonemize, lang),

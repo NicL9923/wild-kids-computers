@@ -66,5 +66,5 @@ test('an activity option opens that activity route', async () => {
 });
 
 test('a bad option fails before the app starts', async () => {
-  await expect(launchApp({ difficulty: 11 })).rejects.toThrow(/difficulty/);
+  await expect(launchApp({ difficulty: 21 })).rejects.toThrow(/difficulty/);
 });

@@ -51,7 +51,7 @@ export interface RobotStageProps {
 const PEN_FROM_TOP = 0.58;
 
 /** Sizes in canvas units, so a small paper gets a robot that fits a step, a big one a visible robot. */
-function sizes(canvas: Canvas) {
+export function stageSizes(canvas: Canvas) {
   const robot = Math.max(0.84, canvas.width / 9);
   const line = Math.max(0.1, canvas.width / 110);
   return { robot, line, margin: robot * 0.62, flower: Math.max(0.8, canvas.width / 12) };
@@ -232,6 +232,7 @@ function HintMarks({ hints, line, canvas }: { hints: readonly Hint[]; line: numb
           case 'nothing-drawn':
           case 'pen-up':
           case 'step-limit':
+          case 'until-limit':
             return null;
         }
       })}
@@ -241,7 +242,7 @@ function HintMarks({ hints, line, canvas }: { hints: readonly Hint[]; line: numb
 
 export function RobotStage(props: RobotStageProps) {
   const { canvas, robot, drawing, target, finish, rocks, redTiles, hints, bump, tweenMs } = props;
-  const size = sizes(canvas);
+  const size = stageSizes(canvas);
   const angle = useContinuousHeading(robot.heading);
   const animateNewest = useAnimateNewest(drawing.length, robot.x, robot.y, robot.heading);
   const { pose, progress } = useGlide(props.scope, props.clock, { x: robot.x, y: robot.y, angle }, tweenMs);

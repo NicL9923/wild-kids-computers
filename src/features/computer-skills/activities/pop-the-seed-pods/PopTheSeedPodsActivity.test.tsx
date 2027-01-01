@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { resetInputKind } from '../../shared/inputKind.ts';
@@ -18,7 +19,9 @@ afterEach(() => {
 function show(round?: number) {
   const level = generateLevel(1, 1, 'band-3-5');
   const fake = createFakeKit();
-  const view = render(<PopTheSeedPodsActivity level={level} band='band-3-5' kit={fake.kit} round={round} />);
+  const view = render(
+    <PopTheSeedPodsActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} round={round} />,
+  );
   const pods = () => [...view.container.querySelectorAll<HTMLButtonElement>('.pods-pod')];
   const left = () => view.container.querySelector('.pods-board')?.getAttribute('data-pods-left');
   return { level, fake, view, pods, left };
@@ -29,7 +32,12 @@ describe('seed pods with a finger', () => {
 
   it('says tap', () => {
     const { fake } = show();
-    expect(fake.calls).toContainEqual({ call: 'instruction', ids: [strings.tapInstruction.id], speak: true });
+    expect(fake.calls).toContainEqual({
+      call: 'instruction',
+      ids: [strings.tapInstruction.id],
+      shown: [strings.tapInstruction.id],
+      speak: true,
+    });
   });
 
   it('pops every pod with taps that wobble, which a browser does not turn into clicks', () => {
@@ -68,6 +76,7 @@ describe('seed pods with a mouse', () => {
     expect(first.fake.calls).toContainEqual({
       call: 'instruction',
       ids: [strings.instruction.id, strings.clickHow.id],
+      shown: [strings.instruction.id],
       speak: true,
     });
     cleanup();

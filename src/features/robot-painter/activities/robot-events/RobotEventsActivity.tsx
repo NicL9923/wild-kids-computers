@@ -4,7 +4,7 @@ import robotArt from '../../../../../assets/art/activities/robot-painter/robot.s
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { ACTIVITY_PATH, AREA_PATH } from '../../../../activityShell/paths.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
-import type { Band } from '../../../../core/bands.ts';
+import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { strings as freeDrawStrings } from '../robot-free-draw/strings.ts';
@@ -74,7 +74,7 @@ function EventsScreen({
   const navigate = useNavigate();
   const touch = useIsCoarsePointer();
   const freeDrawVisible = useFreeDrawVisible(band);
-  const useSpace = band === 'band-6-8';
+  const useSpace = isBandAtLeast(band, 'band-6-8');
   const stepIndex = steps.findIndex((step) => step.id === puzzle.id);
   const isLast = stepIndex < 0 || stepIndex >= steps.length - 1;
   const keys = eventKeys(puzzle.id);

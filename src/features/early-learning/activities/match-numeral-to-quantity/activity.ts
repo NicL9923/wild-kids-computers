@@ -12,6 +12,7 @@ export default defineActivity<MatchLevel>({
   title: strings.title,
   icon: { emoji: 'ladybug' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-3-5': { min: 1, max: 5 },
@@ -20,6 +21,7 @@ export default defineActivity<MatchLevel>({
   roundsPerSession: 4,
   generateLevel,
   questionKey: (level) => String(level.target),
+  review: true,
   instruction: strings.instruction,
   load: () => import('./MatchNumeralToQuantityActivity.tsx'),
 });

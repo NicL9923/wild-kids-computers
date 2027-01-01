@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawRound, questionOf } from '../core/activityKit/roundDraw.ts';
+import { asContentBand, asLookBand } from '../core/bands.ts';
 import { allActivityModules } from './activities.ts';
 
 /**
@@ -24,7 +25,7 @@ describe('every rounds activity', () => {
         for (let difficulty = range.min; difficulty <= range.max; difficulty += 1) {
           const keys = new Set<string>();
           for (const seed of SEEDS) {
-            const level: unknown = definition.generateLevel(seed, difficulty, band);
+            const level: unknown = definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band));
             keys.add(questionOf(definition, level));
             if (keys.size >= least) break;
           }
@@ -42,7 +43,7 @@ describe('every rounds activity', () => {
       return definition.bands.flatMap((band) => {
         const range = definition.difficulty[band];
         if (range === undefined) return [];
-        const level: unknown = definition.generateLevel(1, range.max, band);
+        const level: unknown = definition.generateLevel(1, range.max, asContentBand(band), asLookBand(band));
         const key = definition.questionKey?.(level) ?? '';
         return key.length > 0 && key.length <= 100 ? [] : [`${definition.id} ${band}: "${key}"`];
       });
@@ -63,14 +64,17 @@ describe('every rounds activity', () => {
         for (const difficulty of sampled) {
           const bank = new Set<string>();
           for (const seed of SEEDS) {
-            bank.add(questionOf(definition, definition.generateLevel(seed, difficulty, band)));
+            bank.add(
+              questionOf(definition, definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band))),
+            );
           }
           const asked: string[] = [];
           for (let round = 0; round < definition.roundsPerSession; round += 1) {
             const drawn = drawRound({
               sessionSeed: 42,
               round,
-              generate: (seed): unknown => definition.generateLevel(seed, difficulty, band),
+              generate: (seed): unknown =>
+                definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band)),
               keyOf: (level) => questionOf(definition, level),
               asked,
             });

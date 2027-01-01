@@ -23,16 +23,49 @@ function boardAsGarden(board: ChoiceBoard): Garden {
 function stripIfs(list: readonly BlockDraft[]): BlockDraft[] {
   return list.flatMap((block): BlockDraft[] => {
     if (block.kind === 'if') return [];
-    if (block.kind === 'repeat') return [{ ...block, body: stripIfs(block.body) }];
+    if (block.kind === 'if-else') return stripIfs(block.elseBody);
+    if (block.kind === 'repeat' || block.kind === 'repeat-until') return [{ ...block, body: stripIfs(block.body) }];
     return [block];
   });
 }
 
 function inlineIfBodies(list: readonly BlockDraft[]): BlockDraft[] {
   return list.flatMap((block): BlockDraft[] => {
-    if (block.kind === 'if') return inlineIfBodies(block.body);
-    if (block.kind === 'repeat') return [{ ...block, body: inlineIfBodies(block.body) }];
+    if (block.kind === 'if' || block.kind === 'if-else') return inlineIfBodies(block.body);
+    if (block.kind === 'repeat' || block.kind === 'repeat-until') {
+      return [{ ...block, body: inlineIfBodies(block.body) }];
+    }
     return [block];
+  });
+}
+
+function replaceUntilWithCount(list: readonly BlockDraft[], count: number): BlockDraft[] {
+  return list.flatMap((block): BlockDraft[] => {
+    if (block.kind === 'repeat-until')
+      return [{ kind: 'repeat', count, body: replaceUntilWithCount(block.body, count) }];
+    if (block.kind === 'repeat') return [{ ...block, body: replaceUntilWithCount(block.body, count) }];
+    if (block.kind === 'if') return [{ ...block, body: replaceUntilWithCount(block.body, count) }];
+    if (block.kind === 'if-else') {
+      return [
+        {
+          ...block,
+          body: replaceUntilWithCount(block.body, count),
+          elseBody: replaceUntilWithCount(block.elseBody, count),
+        },
+      ];
+    }
+    return [block];
+  });
+}
+
+function hasBlockKind(list: readonly BlockDraft[], kind: BlockDraft['kind']): boolean {
+  return list.some((block) => {
+    if (block.kind === kind) return true;
+    if (block.kind === 'repeat' || block.kind === 'repeat-until' || block.kind === 'if') {
+      return hasBlockKind(block.body, kind);
+    }
+    if (block.kind === 'if-else') return hasBlockKind(block.body, kind) || hasBlockKind(block.elseBody, kind);
+    return false;
   });
 }
 
@@ -56,16 +89,32 @@ describe('robot choice puzzles', () => {
     },
   );
 
-  it.each(steps.map((puzzle) => [puzzle.id, puzzle] as const))(
-    '%s actually needs its if block (dropping or always running the body fails)',
-    (_id, puzzle) => {
-      const draft = toDraft(puzzle.solution);
-      const dropped = buildProgram(stripIfs(draft.blocks));
-      const always = buildProgram(inlineIfBodies(draft.blocks));
-      expect(runChoicePuzzle(puzzle, dropped).solved).toBe(false);
-      expect(runChoicePuzzle(puzzle, always).solved).toBe(false);
-    },
-  );
+  it.each(
+    steps
+      .filter((puzzle) => {
+        const blocks = toDraft(puzzle.solution).blocks;
+        return hasBlockKind(blocks, 'if') || hasBlockKind(blocks, 'if-else');
+      })
+      .map((puzzle) => [puzzle.id, puzzle] as const),
+  )('%s actually needs its if/if-else block (running only one branch fails)', (_id, puzzle) => {
+    const draft = toDraft(puzzle.solution);
+    const dropped = buildProgram(stripIfs(draft.blocks));
+    const always = buildProgram(inlineIfBodies(draft.blocks));
+    expect(runChoicePuzzle(puzzle, dropped).solved).toBe(false);
+    expect(runChoicePuzzle(puzzle, always).solved).toBe(false);
+  });
+
+  it.each(
+    steps
+      .filter((puzzle) => hasBlockKind(toDraft(puzzle.solution).blocks, 'repeat-until'))
+      .map((puzzle) => [puzzle.id, puzzle] as const),
+  )('%s actually needs repeat-until (no single fixed repeat count solves every board)', (_id, puzzle) => {
+    const draft = toDraft(puzzle.solution);
+    for (let count = 0; count <= 10; count++) {
+      const fixed = buildProgram(replaceUntilWithCount(draft.blocks, count));
+      expect(runChoicePuzzle(puzzle, fixed).solved).toBe(false);
+    }
+  });
 
   it('requires both if-rock-ahead and if-tile-red on rockAndRed', () => {
     const puzzle = steps.find((each) => each.id === 'rockAndRed');

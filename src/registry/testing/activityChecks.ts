@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import { parseSync, Visitor } from 'vite';
 import type { ActivityDefinition } from '../../core/activityKit/defineActivity.ts';
+import { asContentBand, asLookBand, BANDS } from '../../core/bands.ts';
 import { hasPlacementTest, type ListedSpec } from './clickToPlace.ts';
 
 /**
@@ -186,13 +187,22 @@ function levelIsPure(definition: ActivityDefinition): boolean {
       if (definition.kind === 'rounds') {
         const range = definition.difficulty[band];
         if (range === undefined) continue;
-        calls.push(() => definition.generateLevel(seed, range.min, band));
-        calls.push(() => definition.generateLevel(seed, range.max, band));
+        const contentBand = asContentBand(band);
+        const lookBand = asLookBand(band);
+        calls.push(() => definition.generateLevel(seed, range.min, contentBand, lookBand));
+        calls.push(() => definition.generateLevel(seed, range.max, contentBand, lookBand));
+        if (range.past !== undefined) {
+          for (let level = range.max + 1; level <= range.past; level += 1) {
+            calls.push(() => definition.generateLevel(seed, level, contentBand, lookBand));
+          }
+        }
       } else if (definition.kind === 'sequence') {
-        calls.push(() => definition.generateLevel(seed, 0, band));
-        calls.push(() => definition.generateLevel(seed, definition.steps.length - 1, band));
+        const contentBand = asContentBand(band);
+        const lookBand = asLookBand(band);
+        calls.push(() => definition.generateLevel(seed, 0, contentBand, lookBand));
+        calls.push(() => definition.generateLevel(seed, definition.steps.length - 1, contentBand, lookBand));
       } else {
-        calls.push(() => definition.generateLevel(seed, band));
+        calls.push(() => definition.generateLevel(seed, asContentBand(band), asLookBand(band)));
       }
     }
   }
@@ -343,6 +353,69 @@ export function findTaughtPointerHandlers(files: readonly SourceText[]): string[
     .filter((file) => !POINTER_TEACHING_ACTIVITIES.some((id) => file.path.includes(`/activities/${id}/`)))
     .filter((file) => TAUGHT_POINTER.some((pattern) => pattern.test(file.text)))
     .map((file) => file.path);
+}
+
+/**
+ * Checks every activity's `follows` list:
+ * - every referenced activity id exists
+ * - the `follows` graph has no cycles
+ * - no activity follows one separated by more than one age band
+ */
+export function checkActivityFollows(
+  activities: readonly Pick<ActivityDefinition, 'id' | 'bands' | 'follows'>[],
+): string[] {
+  const byId = new Map(activities.map((activity) => [activity.id, activity]));
+  const problems: string[] = [];
+
+  for (const activity of activities) {
+    if (activity.follows === undefined) continue;
+    const minIndex = BANDS.indexOf(activity.bands[0] ?? BANDS[0]);
+    const maxIndex = BANDS.indexOf(activity.bands.at(-1) ?? BANDS[0]);
+    for (const targetId of activity.follows) {
+      const target = byId.get(targetId);
+      if (target === undefined) {
+        problems.push(`${activity.id}: follows unknown activity "${targetId}".`);
+        continue;
+      }
+      const targetMin = BANDS.indexOf(target.bands[0] ?? BANDS[0]);
+      const targetMax = BANDS.indexOf(target.bands.at(-1) ?? BANDS[0]);
+      if (minIndex - targetMax > 1 || targetMin - maxIndex > 1) {
+        problems.push(
+          `${activity.id}: follows "${targetId}", which is more than one band away (${activity.bands.join(', ')} vs ${target.bands.join(', ')}).`,
+        );
+      }
+    }
+  }
+
+  const state = new Map<string, 'visiting' | 'visited'>();
+  const stack: string[] = [];
+  const reportedCycles = new Set<string>();
+
+  function visit(id: string): void {
+    const current = state.get(id);
+    if (current === 'visited') return;
+    if (current === 'visiting') {
+      const start = stack.indexOf(id);
+      const cycle = [...stack.slice(start), id];
+      const key = cycle.slice(0, -1).toSorted().join(',');
+      if (!reportedCycles.has(key)) {
+        reportedCycles.add(key);
+        problems.push(`follows cycle: ${cycle.join(' -> ')}.`);
+      }
+      return;
+    }
+    state.set(id, 'visiting');
+    stack.push(id);
+    const activity = byId.get(id);
+    for (const targetId of activity?.follows ?? []) {
+      if (byId.has(targetId)) visit(targetId);
+    }
+    stack.pop();
+    state.set(id, 'visited');
+  }
+
+  for (const activity of activities) visit(activity.id);
+  return problems;
 }
 
 /** Spec files in e2e/activities/ whose name matches no activity id. */

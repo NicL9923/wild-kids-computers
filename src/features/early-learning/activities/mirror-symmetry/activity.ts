@@ -8,6 +8,7 @@ export default defineActivity<MirrorLevel>({
   group: 'shapes-and-body',
   order: 340,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['shape-builder'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'butterfly' },

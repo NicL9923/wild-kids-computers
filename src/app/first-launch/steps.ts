@@ -3,7 +3,7 @@ import type { ProfileColorId } from '../../components/ui/profileColors.ts';
 import type { Band } from '../../core/bands.ts';
 import type { NewProfile } from '../session/sessionStore.ts';
 
-export type FirstLaunchStep = 'language' | 'animal' | 'color' | 'band' | 'sound' | 'kiosk';
+export type FirstLaunchStep = 'language' | 'animal' | 'color' | 'band' | 'session' | 'sound' | 'kiosk';
 
 /**
  * The steps of first launch. Language comes first, before anything is spoken. The profile is saved
@@ -12,7 +12,9 @@ export type FirstLaunchStep = 'language' | 'animal' | 'color' | 'band' | 'sound'
  * asks for another one.
  */
 export function firstLaunchSteps(profilesExist: boolean): readonly FirstLaunchStep[] {
-  return profilesExist ? ['language', 'sound', 'kiosk'] : ['language', 'animal', 'color', 'band', 'sound', 'kiosk'];
+  return profilesExist
+    ? ['language', 'sound', 'kiosk']
+    : ['language', 'animal', 'color', 'band', 'session', 'sound', 'kiosk'];
 }
 
 export interface ProfileDraft {

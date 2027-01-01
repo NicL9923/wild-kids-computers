@@ -40,7 +40,7 @@ describe('recordRound', () => {
   it('keeps difficulty, counts a day once, and drops the oldest round past the limit', () => {
     const rounds = Array.from({ length: RECENT_ROUNDS }, (_, index) => ({ mistakes: 0, hintsUsed: 0, at: index }));
     const before: ProgressDocument = {
-      version: 2,
+      version: 3,
       activities: { 'pop-the-seed-pods': { difficulty: 4, recentRounds: rounds, daysPracticed: ['2026-11-13'] } },
     };
     const next = recordRound(before, 'pop-the-seed-pods', { mistakes: 1, hintsUsed: 0 }, finishedAt);
@@ -109,7 +109,38 @@ describe('recordRound', () => {
     expect(activity?.hadCleanRound).toBe(true);
   });
 
-  it.each([0, 11, 2.5])('rejects difficulty %s outside the 1 to 10 scale', (difficulty) => {
+  it('accepts difficulty 20 on the 1 to 20 scale', () => {
+    const next = recordRound(
+      progressDocument.defaults(),
+      'find-the-key',
+      { mistakes: 0, hintsUsed: 0 },
+      finishedAt,
+      20,
+    );
+    expect(next.activities['find-the-key']?.difficulty).toBe(20);
+  });
+
+  it('saves lookBand on each round, the level proved, and missed questions with days', () => {
+    const next = recordRound(
+      progressDocument.defaults(),
+      'add-and-subtract',
+      { mistakes: 0, hintsUsed: 0, level: 4, lookBand: 'band-3-5' },
+      finishedAt,
+      5,
+      [{ key: 'add 2 3', missedOn: '2026-11-12', cleanDays: ['2026-11-13'] }],
+      { lookBand: 'band-3-5', level: 4 },
+    );
+    expect(next.activities['add-and-subtract']).toEqual({
+      difficulty: 5,
+      hadCleanRound: true,
+      secured: { lookBand: 'band-3-5', level: 4 },
+      missed: [{ key: 'add 2 3', missedOn: '2026-11-12', cleanDays: ['2026-11-13'] }],
+      recentRounds: [{ mistakes: 0, hintsUsed: 0, level: 4, lookBand: 'band-3-5', at: finishedAt.getTime() }],
+      daysPracticed: ['2026-11-13'],
+    });
+  });
+
+  it.each([0, 21, 2.5])('rejects difficulty %s outside the 1 to 20 scale', (difficulty) => {
     expect(() =>
       recordRound(progressDocument.defaults(), 'find-the-key', { mistakes: 0, hintsUsed: 0 }, finishedAt, difficulty),
     ).toThrow(/difficulty/);
@@ -134,6 +165,17 @@ describe('recordStep', () => {
     expect(replayed.activities['typing-course']?.furthestStep).toBe(5);
     expect(replayed.activities['typing-course']?.daysPracticed).toEqual(['2026-11-13', '2026-11-14']);
     expect(recordStep(ahead, 'typing-course', 6, finishedAt).activities['typing-course']?.furthestStep).toBe(6);
+  });
+
+  it('records lastStepSolved tied to its content band only when explicitly passed', () => {
+    const reachedLast = recordStep(progressDocument.defaults(), 'robot-first-steps', 9, finishedAt);
+    expect(reachedLast.activities['robot-first-steps']?.lastStepSolved).toBeUndefined();
+
+    const solvedYoung = recordStep(reachedLast, 'robot-first-steps', 9, finishedAt, 'band-3-5');
+    expect(solvedYoung.activities['robot-first-steps']?.lastStepSolved).toEqual(['band-3-5']);
+
+    const solvedMid = recordStep(solvedYoung, 'robot-first-steps', 9, finishedAt, 'band-6-8');
+    expect(solvedMid.activities['robot-first-steps']?.lastStepSolved).toEqual(['band-3-5', 'band-6-8']);
   });
 
   it('rejects a negative step instead of saving it', () => {

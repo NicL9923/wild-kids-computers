@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -13,7 +14,7 @@ describe('ShapeBuilderActivity target accessibility', () => {
   it('labels missing shape outlines and announces them when keyboard arrows move a carried tile', () => {
     const level = generateLevel(1, 1, 'band-3-5');
     const fake = createFakeKit();
-    const { container } = render(<ShapeBuilderActivity level={level} band='band-3-5' kit={fake.kit} />);
+    const { container } = render(<ShapeBuilderActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const expectedShapes = level.missing.map((pieceIndex) => {
       const piece = level.picture.pieces[pieceIndex];
       if (piece === undefined) throw new Error(`Missing piece ${String(pieceIndex)}`);

@@ -18,7 +18,7 @@ export interface Spot {
 }
 
 export interface SpotPicture {
-  readonly name: 'heart' | 'cup' | 'crown' | 'tree' | 'house' | 'boat' | 'arrow' | 'smile' | 'star' | 'flower';
+  readonly name: 'flag' | 'heart' | 'cup' | 'crown' | 'tree' | 'house' | 'boat' | 'arrow' | 'smile' | 'star' | 'flower';
   readonly size: 4 | 5 | 6;
   readonly paint: SpotPaint;
   /** Rows top to bottom (`#` filled). */
@@ -28,10 +28,11 @@ export interface SpotPicture {
 export const SPOT_PICTURES: Readonly<Record<4 | 5 | 6, readonly SpotPicture[]>> = {
   4: [
     { name: 'cup', size: 4, paint: 'orange', rows: ['#..#', '####', '.##.', '.##.'] },
-    { name: 'heart', size: 4, paint: 'red', rows: ['.##.', '####', '.##.', '....'] },
+    { name: 'flag', size: 4, paint: 'red', rows: ['####', '####', '#...', '#...'] },
     { name: 'boat', size: 4, paint: 'blue', rows: ['.#..', '.##.', '####', '.##.'] },
   ],
   5: [
+    { name: 'heart', size: 5, paint: 'red', rows: ['.#.#.', '#####', '#####', '.###.', '..#..'] },
     { name: 'crown', size: 5, paint: 'orange', rows: ['#.#.#', '#####', '#####', '.....', '.....'] },
     { name: 'tree', size: 5, paint: 'green', rows: ['..#..', '.###.', '.###.', '#####', '..#..'] },
     { name: 'arrow', size: 5, paint: 'purple', rows: ['..#..', '.###.', '#####', '..#..', '..#..'] },

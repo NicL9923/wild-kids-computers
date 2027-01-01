@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -14,7 +15,7 @@ const LEVEL: KeyLevel = { letters: ['a', 'm', 's'], help: 'row' };
 
 function show() {
   const fake = createFakeKit();
-  const view = render(<FindTheKeyActivity level={LEVEL} band='band-3-5' kit={fake.kit} />);
+  const view = render(<FindTheKeyActivity level={LEVEL} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const stage = view.container.querySelector<HTMLElement>('.findkey-stage');
   if (stage === null) throw new Error('No find-the-key stage');
   const calls = (kind: 'correct' | 'wrong' | 'hint') => fake.calls.filter((call) => call.call === kind);

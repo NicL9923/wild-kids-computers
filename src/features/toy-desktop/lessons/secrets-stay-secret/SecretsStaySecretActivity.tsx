@@ -6,6 +6,7 @@ import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts'
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { useDeviceInstruction } from '../../../computer-skills/shared/instruction.ts';
 import { afterSpeech } from '../harness/afterSpeech.ts';
+import { isTalkative } from '../harness/talkative.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { binOf, FACTS, strengthOf, type Bin, type FactId, type SecretsLevel, type Strength } from './level.ts';
 import { strings } from './strings.ts';
@@ -69,7 +70,7 @@ export default function SecretsStaySecretActivity({ level, band, kit }: Activity
 
   const password = used.map((id) => level.pieces.find((piece) => piece.id === id)?.text ?? '').join('');
   const strength = strengthOf(password);
-  const talkative = band !== 'band-9-12';
+  const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

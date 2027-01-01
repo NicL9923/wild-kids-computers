@@ -4,7 +4,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { ACTIVITY_PATH, AREA_PATH } from '../../src/activityShell/paths.ts';
 import type { ActivityDefinition } from '../../src/core/activityKit/defineActivity.ts';
 import { strings as stories } from '../../src/features/early-learning/activities/read-and-find-out/strings.ts';
-import { BANDS, type Band } from '../../src/core/bands.ts';
+import { asContentBand, asLookBand, BANDS, type Band } from '../../src/core/bands.ts';
 import { roundSeed } from '../../src/core/activityKit/random.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import type { ActivityProgress, Settings } from '../../src/core/storage/schemas.ts';
@@ -270,7 +270,8 @@ function roundsOf(area: string, band: Band): Round[] {
     const range = definition.difficulty[band];
     if (range === undefined) return [];
     const difficulties = Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index);
-    const generate = (seed: number, difficulty: number) => definition.generateLevel(seed, difficulty, band);
+    const generate = (seed: number, difficulty: number) =>
+      definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band));
     return [{ id: definition.id, band, difficulties, generate }];
   });
 }

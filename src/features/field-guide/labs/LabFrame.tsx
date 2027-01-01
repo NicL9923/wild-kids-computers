@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, type ReactNode } from 'react';
 import { useScope } from '../../../activityShell/useScope.ts';
+import { visualBand } from '../../../core/bands.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { LabProps } from './Lab.tsx';
 import { useCheckpoint } from '../useCheckpoint.ts';
@@ -19,7 +20,8 @@ export function LabFrame({ band, prompt, children, muted, speak, show, checkpoin
   // The host can pass a fresh callback when its navigation or progress changes.
   const scope = useScope();
   const announce = useEffectEvent(speak);
-  useEffect(() => show(prompt), [show, prompt]);
+  // Sync before paint so the header instruction always matches the open tab and question.
+  useLayoutEffect(() => show(prompt), [show, prompt]);
   useEffect(() => {
     // The host clears its previous speech in its own effect, after child effects.
     if (!muted) return scope.setTimeout(() => announce(prompt), 0);
@@ -27,7 +29,7 @@ export function LabFrame({ band, prompt, children, muted, speak, show, checkpoin
   }, [prompt, muted, scope]);
 
   return (
-    <div className='wk-lab' data-band={band}>
+    <div className='wk-lab' data-band={visualBand(band)} data-age-band={band}>
       {children}
     </div>
   );

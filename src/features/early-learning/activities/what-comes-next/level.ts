@@ -6,19 +6,14 @@ import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * What comes next: repeating patterns of pictures or shapes for ages 3 to 8, and growing number
- * and block patterns for ages 9 to 12.
- *
- * Repeating rows always show the unit at least twice in full, starting from its first item.
- * Growing rows always show at least four terms, name their rule when answered, and reject any
- * round where a second simple rule fits the shown terms and predicts a wrong choice.
+ * and block patterns for ages 9 to 12 (starting above trivial +1 sequences, with two-step and
+ * Fibonacci-style rules in `past`).
  */
 
-/** Shapes, each in its own color, so a shape is never told apart by color alone. */
 export const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'diamond'] as const;
 
 export type ShapeId = (typeof SHAPES)[number];
 
-/** Each shape keeps one color, so the shape and the color both tell it apart. */
 export const SHAPE_COLORS = {
   circle: 'red',
   square: 'blue',
@@ -29,30 +24,29 @@ export const SHAPE_COLORS = {
 } as const satisfies Readonly<Record<ShapeId, keyof typeof colors>>;
 
 type PatternKind = 'pictures' | 'shapes';
-
-/** A pattern unit written as letters, one letter per kind of item: "aab" is two of one, then one of another. */
 type Unit = string;
 
 interface RepeatTier {
   readonly mode: 'repeat';
   readonly units: readonly Unit[];
-  /** The fewest and most items the row shows before the empty box. */
   readonly shown: readonly [min: number, max: number];
-  /** Choices offered, the answer included. */
   readonly choices: number;
 }
 
 export type GrowRuleId =
-  | 'add-1'
-  | 'add-2'
   | 'add-3'
   | 'add-4'
   | 'add-5'
+  | 'add-6'
+  | 'add-7'
+  | 'add-9'
   | 'double'
   | 'times-3'
   | 'staircase'
   | 'squares'
-  | 'growing-step';
+  | 'growing-step'
+  | 'double-plus-one'
+  | 'sum-last-two';
 
 export type GrowVisual = 'squares' | 'staircase' | 'grid' | 'doubling';
 
@@ -70,19 +64,17 @@ interface GrowTier {
 
 type Tier = RepeatTier | GrowTier;
 
+/** Arithmetic steps starting at +3 so ages 9 to 12 never drop to counting by ones or twos. */
 const ADD_SPECS: readonly GrowSpec[] = [
-  { rule: 'add-1', visual: 'squares', terms: [2, 3, 4, 5, 6] },
-  { rule: 'add-1', visual: 'squares', terms: [4, 5, 6, 7, 8] },
-  { rule: 'add-2', visual: 'squares', terms: [1, 3, 5, 7, 9] },
-  { rule: 'add-2', visual: 'squares', terms: [2, 4, 6, 8, 10] },
-  { rule: 'add-2', visual: 'squares', terms: [3, 5, 7, 9, 11] },
-  { rule: 'add-2', visual: 'squares', terms: [4, 6, 8, 10, 12] },
   { rule: 'add-3', visual: 'squares', terms: [1, 4, 7, 10, 13] },
   { rule: 'add-3', visual: 'squares', terms: [2, 5, 8, 11, 14] },
-  { rule: 'add-3', visual: 'squares', terms: [3, 6, 9, 12, 15] },
+  { rule: 'add-3', visual: 'squares', terms: [5, 8, 11, 14, 17] },
   { rule: 'add-4', visual: 'squares', terms: [1, 5, 9, 13, 17] },
-  { rule: 'add-4', visual: 'squares', terms: [2, 6, 10, 14, 18] },
+  { rule: 'add-4', visual: 'squares', terms: [3, 7, 11, 15, 19] },
   { rule: 'add-5', visual: 'squares', terms: [2, 7, 12, 17, 22] },
+  { rule: 'add-6', visual: 'squares', terms: [2, 8, 14, 20, 26] },
+  { rule: 'add-7', visual: 'squares', terms: [3, 10, 17, 24, 31] },
+  { rule: 'add-9', visual: 'squares', terms: [4, 13, 22, 31, 40] },
 ];
 
 const STAIR_SPECS: readonly GrowSpec[] = [
@@ -104,7 +96,17 @@ const MULTIPLY_SPECS: readonly GrowSpec[] = [
   { rule: 'times-3', visual: 'doubling', terms: [1, 3, 9, 27, 81] },
 ];
 
-/** One entry per difficulty, 1 first. Levels 1 to 7 repeat; levels 8 to 10 grow by a rule. */
+/** Harder growing rules for `past`: two-step doubling and sum-of-previous-two sequences. */
+const ADVANCED_SPECS: readonly GrowSpec[] = [
+  { rule: 'double-plus-one', visual: 'doubling', terms: [1, 3, 7, 15, 31] },
+  { rule: 'double-plus-one', visual: 'doubling', terms: [2, 5, 11, 23, 47] },
+  { rule: 'double-plus-one', visual: 'doubling', terms: [3, 7, 15, 31, 63] },
+  { rule: 'sum-last-two', visual: 'doubling', terms: [1, 3, 4, 7, 11] },
+  { rule: 'sum-last-two', visual: 'doubling', terms: [2, 5, 7, 12, 19] },
+  { rule: 'sum-last-two', visual: 'doubling', terms: [3, 5, 8, 13, 21] },
+];
+
+/** One entry per difficulty, 1 first. Levels 1 to 7 repeat; levels 8 to 11 grow by a rule. */
 const TIERS: readonly Tier[] = [
   { mode: 'repeat', units: ['ab'], shown: [4, 5], choices: 3 },
   { mode: 'repeat', units: ['ab'], shown: [4, 7], choices: 3 },
@@ -116,6 +118,7 @@ const TIERS: readonly Tier[] = [
   { mode: 'grow', specs: ADD_SPECS, choices: 4 },
   { mode: 'grow', specs: STAIR_SPECS, choices: 4 },
   { mode: 'grow', specs: MULTIPLY_SPECS, choices: 4 },
+  { mode: 'grow', specs: ADVANCED_SPECS, choices: 4 },
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
@@ -127,12 +130,9 @@ export const isShape = (item: PatternItem): item is ShapeId => (SHAPES as readon
 export interface RepeatLevel {
   readonly mode: 'repeat';
   readonly kind: PatternKind;
-  /** The repeating unit as letters, such as "aab". */
   readonly unit: Unit;
-  /** The row before the empty box. */
   readonly shown: readonly PatternItem[];
   readonly answer: PatternItem;
-  /** In screen order. The answer is one of them, and every item of the unit is too. */
   readonly choices: readonly PatternItem[];
 }
 
@@ -140,10 +140,8 @@ export interface GrowLevel {
   readonly mode: 'grow';
   readonly rule: GrowRuleId;
   readonly visual: GrowVisual;
-  /** The terms shown before the empty box (always at least four). */
   readonly shown: readonly number[];
   readonly answer: number;
-  /** In screen order, smallest first or shuffled without ambiguity. */
   readonly choices: readonly number[];
 }
 
@@ -157,7 +155,6 @@ function tierFor(difficulty: number): Tier {
   return tier;
 }
 
-/** The item at `index`. Throws past the end, which is a mistake in this file's tables. */
 function at<T>(items: readonly T[], index: number): T {
   const item = items[index];
   if (item === undefined) throw new RangeError(`No item at ${String(index)} of ${String(items.length)}.`);
@@ -227,7 +224,6 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Wh
     const shown = spec.terms.slice(0, 4);
     const answer = at(spec.terms, 4);
     const rulePredictions = new Set(simpleRulePredictions(shown));
-    // Every shown sequence must match exactly one simple rule, the one that yields `answer`.
     if (rulePredictions.size !== 1 || !rulePredictions.has(answer)) {
       throw new Error(`Growing pattern ${shown.join(',')} is ambiguous: ${[...rulePredictions].join(',')}`);
     }
@@ -240,11 +236,8 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Wh
   const unit = random.pick(tier.units);
   const kind: PatternKind = random.pick(['pictures', 'shapes'] as const);
   const pool: readonly PatternItem[] = kind === 'pictures' ? ALL_PICTURES : SHAPES;
-  // One item per letter, in order of first appearance, and the distractors after them. They come
-  // from one draw, so none repeats.
   const kinds = [...new Set(unit.split(''))];
   const drawn = random.sample(pool, Math.max(kinds.length, tier.choices));
-  // Every tier's shortest row holds its longest unit twice; the level test checks it.
   const length = random.int(tier.shown[0], tier.shown[1]);
   const sequence = Array.from({ length: length + 1 }, (_, index) =>
     at(drawn, kinds.indexOf(at(unit.split(''), index % unit.length))),

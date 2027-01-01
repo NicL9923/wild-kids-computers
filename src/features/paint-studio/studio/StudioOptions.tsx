@@ -27,7 +27,7 @@ import type { TextTool } from './useTextTool.ts';
 import type { StampChoice } from './useToolDriver.ts';
 
 /** A panel that opens over the paper or beside the colors. */
-export type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | 'ideas' | ColorPanel;
+export type Panel = 'stamps' | 'effects' | 'pages' | 'tips' | 'shapes' | 'ideas' | 'paint-lab' | ColorPanel;
 
 interface StudioOptionsProps {
   readonly tool: StudioToolId;

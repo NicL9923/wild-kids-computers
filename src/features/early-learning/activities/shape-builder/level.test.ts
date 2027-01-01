@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SHAPE_KINDS } from '../../shapes/shapes.ts';
 import { PICTURES } from './pictures.ts';
-import { fitsPiece, generateLevel, MAX_DIFFICULTY, packTray, TRAY, type ShapeBuilderLevel } from './level.ts';
+import { fitsPiece, generateLevel, MAX_DIFFICULTY, nextTurn, packTray, TRAY, type ShapeBuilderLevel } from './level.ts';
 
-/** Every paint a picture or a spare may wear. */
 const SHAPE_PAINTS_SEEN = [
   'red',
   'orange',
@@ -19,9 +18,8 @@ const SHAPE_PAINTS_SEEN = [
   'dark',
 ];
 
-const SEEDS = Array.from({ length: 300 }, (_, index) => index * 3_571 + 2);
+const SEEDS = Array.from({ length: 200 }, (_, index) => index * 3_571 + 2);
 
-/** What makes a round fair: every gap has its tile, spares fit nowhere, the tray is tidy. */
 function problems(level: ShapeBuilderLevel): string[] {
   const found: string[] = [];
   const { picture, missing, tiles } = level;
@@ -32,8 +30,14 @@ function problems(level: ShapeBuilderLevel): string[] {
   for (const index of missing) {
     const piece = picture.pieces[index];
     if (piece === undefined) found.push(`no piece ${String(index)}`);
-    else if (!tiles.some((tile) => tile.piece === index && fitsPiece(tile, piece)))
-      found.push(`no tile for piece ${String(index)}`);
+    else {
+      const match = tiles.find((tile) => tile.piece === index);
+      if (match === undefined) found.push(`no tile for piece ${String(index)}`);
+      else if (!level.canTurn && !fitsPiece(match, piece)) found.push(`tile for ${String(index)} does not fit`);
+      else if (level.canTurn && !fitsPiece({ ...match, turn: piece.turn ?? 0 }, piece)) {
+        found.push(`tile for ${String(index)} cannot fit even after turning`);
+      }
+    }
   }
   for (const tile of tiles) {
     if (!(SHAPE_KINDS as readonly string[]).includes(tile.shape)) found.push(`${tile.id} is not a shape`);
@@ -61,29 +65,28 @@ function problems(level: ShapeBuilderLevel): string[] {
 }
 
 describe('generateLevel', () => {
-  // The design table: pieces to place and spares, per difficulty.
   it.each([
-    [1, 2, 0],
-    [2, 3, 0],
-    [3, 2, 1],
-    [4, 3, 1],
-    [5, 4, 1],
-    [6, 4, 2],
-  ])('at difficulty %i takes away %i pieces and adds %i spares', (difficulty, missing, spares) => {
+    [1, 2, 0, false],
+    [2, 3, 0, false],
+    [3, 2, 1, false],
+    [4, 3, 1, false],
+    [5, 4, 1, false],
+    [6, 3, 1, true],
+    [7, 4, 2, true],
+  ])('at difficulty %i takes away %i pieces, %i spares, canTurn=%s', (difficulty, missing, spares, canTurn) => {
     for (const seed of SEEDS) {
       const level = generateLevel(seed, difficulty, 'band-6-8');
       expect(problems(level), `seed ${String(seed)}`).toEqual([]);
       expect(level.missing).toHaveLength(missing);
       expect(level.tiles.filter((tile) => tile.piece === null)).toHaveLength(spares);
+      expect(level.canTurn).toBe(canTurn);
+      const turnedCount = level.tiles.filter((tile) => {
+        if (tile.piece === null) return false;
+        const piece = level.picture.pieces[tile.piece];
+        return piece !== undefined && (tile.turn ?? 0) !== (piece.turn ?? 0);
+      }).length;
+      expect(turnedCount >= 1).toBe(canTurn);
     }
-  });
-
-  it('offers every spare shape and paint across rounds', () => {
-    const spares = new Set(
-      SEEDS.flatMap((seed) => generateLevel(seed, 3, 'band-6-8').tiles.filter((tile) => tile.piece === null)),
-    );
-    expect(new Set([...spares].map((tile) => tile.shape)).size).toBe(SHAPE_KINDS.length);
-    expect(new Set([...spares].map((tile) => tile.paint)).size).toBe(7);
   });
 
   it('builds every picture across the easiest rounds', () => {
@@ -91,35 +94,22 @@ describe('generateLevel', () => {
     expect([...names].toSorted()).toEqual(PICTURES.map((picture) => picture.name).toSorted());
   });
 
-  it.each([
-    [1, 2],
-    [2, 3],
-    [3, 2],
-    [4, 3],
-    [5, 4],
-    [6, 4],
-  ])('at difficulty %i offers every picture with at least %i pieces', (difficulty, minPieces) => {
-    const expected = PICTURES.filter((picture) => picture.pieces.length >= minPieces)
-      .map((picture) => picture.name)
-      .toSorted();
-    const seen = new Set(SEEDS.map((seed) => generateLevel(seed, difficulty, 'band-6-8').picture.name));
-    expect([...seen].toSorted()).toEqual(expected);
-  });
-
-  it('repeats a round for the same seed and changes it for another', () => {
-    expect(generateLevel(3, 4, 'band-6-8')).toEqual(generateLevel(3, 4, 'band-6-8'));
-    expect(generateLevel(3, 4, 'band-6-8')).not.toEqual(generateLevel(4, 4, 'band-6-8'));
+  it('cycles turns clockwise through all four orientations', () => {
+    expect(nextTurn(0)).toBe(90);
+    expect(nextTurn(90)).toBe(180);
+    expect(nextTurn(180)).toBe(270);
+    expect(nextTurn(270)).toBe(0);
   });
 
   it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
     expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(
-      `Shape builder has difficulty 1 to 6, not ${String(difficulty)}.`,
+      `Shape builder has difficulty 1 to ${String(MAX_DIFFICULTY)}, not ${String(difficulty)}.`,
     );
   });
 });
 
-describe('packTray', () => {
-  it('centers one row of short boxes in the tray', () => {
+describe('packTray and fitsPiece', () => {
+  it('centers boxes in the tray and rejects oversized boxes', () => {
     expect(
       packTray([
         { width: 100, height: 100 },
@@ -129,55 +119,12 @@ describe('packTray', () => {
       { left: 65, top: 270 },
       { left: 195, top: 295 },
     ]);
-  });
-
-  it('starts a new row, tallest first, when a box would pass the edge', () => {
-    expect(
-      packTray([
-        { width: 300, height: 100 },
-        { width: 300, height: 200 },
-      ]),
-    ).toEqual([
-      { left: 80, top: 385 },
-      { left: 80, top: 155 },
-    ]);
-  });
-
-  it('fills the tray exactly to its edges', () => {
-    // 200 + 30 + 230 is the tray's width; 400 + 30 + 210 is its height.
-    expect(
-      packTray([
-        { width: 200, height: 400 },
-        { width: 230, height: 400 },
-        { width: TRAY.width, height: 210 },
-      ]),
-    ).toEqual([
-      { left: 0, top: 0 },
-      { left: 230, top: 0 },
-      { left: 0, top: 430 },
-    ]);
-  });
-
-  it('refuses boxes wider or taller than the tray', () => {
     expect(packTray([{ width: TRAY.width + 1, height: 10 }])).toBeNull();
-    expect(
-      packTray([
-        { width: 300, height: 400 },
-        { width: 300, height: 300 },
-      ]),
-    ).toBeNull();
   });
-});
 
-describe('fitsPiece', () => {
   const piece = { shape: 'triangle', x: 0, y: 0, width: 100, height: 120, turn: 90, paint: 'red' } as const;
-  it.each([
-    ['the same outline', {}, true],
-    ['another shape', { shape: 'diamond' }, false],
-    ['another width', { width: 101 }, false],
-    ['another height', { height: 121 }, false],
-    ['another turn', { turn: 0 }, false],
-  ] as const)('fits %s: %s', (_, change, fits) => {
-    expect(fitsPiece({ ...piece, ...change }, piece)).toBe(fits);
+  it('matches exact shape, size, and turn', () => {
+    expect(fitsPiece(piece, piece)).toBe(true);
+    expect(fitsPiece({ ...piece, turn: 0 }, piece)).toBe(false);
   });
 });

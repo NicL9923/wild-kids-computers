@@ -2,7 +2,7 @@ import { Check, RotateCcw, Shuffle } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useCarry, type Point } from '../../../activityShell/carry/useCarry.ts';
 import { createRandom } from '../../../core/activityKit/random.ts';
-import type { Band } from '../../../core/bands.ts';
+import { visualBand, type Band, type VisualBand } from '../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { useGuideCarryKit, type GuideCarryKit } from '../useGuideCarryKit.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
@@ -26,7 +26,7 @@ interface GoalTemplate {
 }
 
 // Count quarters from twelve so the short hand advances with the long one.
-const GOAL_TEMPLATES: Readonly<Record<Band, readonly GoalTemplate[]>> = {
+const GOAL_TEMPLATES: Readonly<Record<VisualBand, readonly GoalTemplate[]>> = {
   'band-3-5': [
     { starts: [0, 44, 40], target: 4, prompt: strings.oneHour },
     { starts: [4, 0, 44], target: 8, prompt: strings.twoHour },
@@ -60,7 +60,7 @@ const STEP_KEYS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowDown: 
 /** Build a seeded order of clock challenges for a band, with valid starting times. */
 export function buildClockGoals(band: Band, seed: number): readonly ClockGoal[] {
   const random = createRandom(seed);
-  const templates = random.shuffle(GOAL_TEMPLATES[band]);
+  const templates = random.shuffle(GOAL_TEMPLATES[visualBand(band)]);
   return templates.map((template) => {
     const start = random.pick(template.starts);
     return { start, target: template.target, prompt: template.prompt };

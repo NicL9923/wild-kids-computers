@@ -8,6 +8,7 @@ export default defineActivity<FractionLevel>({
   group: 'numbers',
   order: 280,
   bands: ['band-6-8', 'band-9-12'],
+  follows: ['share-it-out'],
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'pizza' },

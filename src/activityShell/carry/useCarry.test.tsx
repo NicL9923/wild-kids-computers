@@ -6,6 +6,7 @@ import type { SfxName } from '../../audio/sfx/sfxNames.ts';
 import { createRandom, type Random } from '../../core/activityKit/random.ts';
 import { createManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createScope, type OwnedScope } from '../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand } from '../../core/bands.ts';
 import { createKit, createRestGate, createTally } from '../kit.ts';
 import { useCarry, type Point } from './useCarry.ts';
 
@@ -640,6 +641,8 @@ describe('useCarry with drop targets', () => {
     const scope = createScope(createManualScheduler({ wall: 0 }));
     const rest = createRestGate();
     const realKit = createKit({
+      lookBand: asLookBand('band-3-5'),
+      contentBand: asContentBand('band-3-5'),
       scope,
       tally: createTally(),
       rest,

@@ -30,10 +30,13 @@ interface WarmupQuestion {
 }
 
 export interface InOutLevel {
+  readonly mode: 'sort' | 'find-every';
   readonly warmup: WarmupQuestion;
   readonly cards: readonly IoCard[];
-  /** True only on the top level, when the touch screen joins with a "Does both" bin. */
+  /** True only on level 5, when the touch screen joins with a "Does both" bin. */
   readonly includeBoth: boolean;
+  /** Direction to find on past levels 6 to 7 (`find-every` mode). */
+  readonly targetDirection: 'in' | 'out';
 }
 
 const WARMUP_ANSWER: Readonly<Record<WarmupKind, 'screen' | 'speaker' | 'printer'>> = {
@@ -47,11 +50,12 @@ const CORE_OUT: readonly IoPartId[] = ['screen', 'speaker', 'printer'];
 
 /**
  * Generates a warm-up cause-and-effect question followed by a balanced set of parts to sort into
- * Goes in, Comes out, and (at difficulty 5 only) Does both.
+ * Goes in, Comes out, and (at difficulty 5 only) Does both. Past levels 6 and 7 use Find every
+ * way over unambiguous in/out parts so no wrong choice is ever true.
  */
 export function generateLevel(seed: number, difficulty: number, _band: Band): InOutLevel {
   const random = createRandom(seed);
-  const level = Math.min(Math.max(difficulty, 1), 5);
+  const level = Math.min(Math.max(difficulty, 1), 7);
 
   const warmupKind: WarmupKind = level <= 2 ? 'key' : random.pick(['key', 'song', 'print']);
   const choices = random.shuffle(['screen', 'speaker', 'printer'] as const);
@@ -60,6 +64,18 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): In
     answer: WARMUP_ANSWER[warmupKind],
     choices,
   };
+
+  if (level >= 6) {
+    const targetDirection: 'in' | 'out' = random.pick(['in', 'out'] as const);
+    const pool: IoPartId[] =
+      level === 6
+        ? targetDirection === 'in'
+          ? [...random.sample(CORE_IN, 3), ...random.sample(CORE_OUT, 2)]
+          : [...random.sample(CORE_IN, 2), ...CORE_OUT]
+        : [...CORE_IN, ...CORE_OUT];
+    const cards = random.shuffle(pool).map((id) => ({ id, answer: PART_DIRECTION[id] }));
+    return { mode: 'find-every', warmup, cards, includeBoth: false, targetDirection };
+  }
 
   const includeBoth = level >= 5;
   let pool: IoPartId[];
@@ -76,5 +92,5 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): In
   }
 
   const cards = random.shuffle(pool).map((id) => ({ id, answer: PART_DIRECTION[id] }));
-  return { warmup, cards, includeBoth };
+  return { mode: 'sort', warmup, cards, includeBoth, targetDirection: 'in' };
 }

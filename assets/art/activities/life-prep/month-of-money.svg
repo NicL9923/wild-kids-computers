@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- A month of money: four-week calendar page beside a stack of warm coins. -->
+  <rect x="20" y="34" width="128" height="132" rx="14" fill="#fffaf0" stroke="#2d3b45" stroke-width="6"/>
+  <path d="M20 68h128" stroke="#2d3b45" stroke-width="5"/>
+  <path d="M26 34h116a8 8 0 0 1 6 8v26H20V42a8 8 0 0 1 6-8z" fill="#2e6e5e"/>
+  <rect x="46" y="22" width="12" height="24" rx="5" fill="#2d3b45"/>
+  <rect x="110" y="22" width="12" height="24" rx="5" fill="#2d3b45"/>
+  <g fill="#dce8e2" stroke="#5f7d72" stroke-width="3">
+    <rect x="34" y="80" width="22" height="20" rx="4"/>
+    <rect x="64" y="80" width="22" height="20" rx="4"/>
+    <rect x="94" y="80" width="22" height="20" rx="4"/>
+    <rect x="34" y="108" width="22" height="20" rx="4"/>
+    <rect x="64" y="108" width="22" height="20" rx="4"/>
+    <rect x="94" y="108" width="22" height="20" rx="4"/>
+    <rect x="34" y="136" width="22" height="18" rx="4"/>
+    <rect x="64" y="136" width="22" height="18" rx="4"/>
+  </g>
+  <rect x="34" y="80" width="22" height="20" rx="4" fill="#5aa469"/>
+  <rect x="34" y="136" width="22" height="18" rx="4" fill="#5aa469"/>
+  <!-- Coin stack on bottom right -->
+  <ellipse cx="152" cy="156" rx="28" ry="10" fill="#d99f3f" stroke="#2d3b45" stroke-width="4"/>
+  <rect x="124" y="138" width="56" height="18" fill="#d99f3f" stroke="#2d3b45" stroke-width="4"/>
+  <ellipse cx="152" cy="138" rx="28" ry="10" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+  <rect x="124" y="120" width="56" height="18" fill="#d99f3f" stroke="#2d3b45" stroke-width="4"/>
+  <ellipse cx="152" cy="120" rx="28" ry="10" fill="#f5c542" stroke="#2d3b45" stroke-width="4"/>
+</svg>

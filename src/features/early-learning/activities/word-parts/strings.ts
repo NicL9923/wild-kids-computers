@@ -1,16 +1,20 @@
 import { defineStrings, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 
 /**
- * Affixes and word-part clues for ages 9 to 12. Each affix has a phonetic speech override so the
- * voice reads the word part cleanly instead of spelling it letter by letter.
+ * Affixes, roots, split long words, and meaning clues for ages 6 to 12. Each affix/root has a
+ * clean phonetic speech override where needed so the voice reads the part instead of spelling it.
  */
 export const strings = defineStrings('word-parts', {
   title: { text: 'Word parts' },
-  goal: { text: 'Uses a prefix or suffix to build a word that matches its meaning.', silent: 'parent' },
+  goal: { text: 'Builds words with prefixes, suffixes, long-word parts, and Greek and Latin roots.', silent: 'parent' },
   instruction: { text: 'Pick the word part that makes this meaning.' },
+  splitInstruction: { text: 'Break the long word into its three parts in order.' },
+  rootInstruction: { text: 'Pick the Greek or Latin root that fits this meaning.' },
   slot: { text: 'Word part box' },
+  splitSlots: { text: 'Word part boxes', silent: 'decorative' },
   tiles: { text: 'Word parts to choose from', silent: 'decorative' },
   meaningHint: { text: 'Check the meaning and try another part.' },
+  splitHint: { text: 'Check the order of the word parts and try again.' },
   // Affix tile clips.
   'affix-re': { text: 're', speech: '/ɹˈiː/' },
   'affix-un': { text: 'un', speech: '/ˈʌnn/' },
@@ -20,12 +24,64 @@ export const strings = defineStrings('word-parts', {
   'affix-up': { text: 'up', speech: 'up' },
   'affix-down': { text: 'down', speech: 'down' },
   'affix-er': { text: 'er' },
+  'affix-s': { text: 'ending s', speech: '/sːː/' },
+  'affix-ing': { text: 'ing', speech: '/ˈɪŋ/' },
+  'affix-ed': { text: 'ending ed', speech: '/ɛd/' },
   'affix-ful': { text: 'ful', speech: '/fˈʊl/' },
   'affix-less': { text: 'less', speech: '/lˈɛs/' },
   'affix-ness': { text: 'ness', speech: '/nˈɛs/' },
+  'affix-ment': { text: 'ment', speech: '/mɛnt/' },
   'affix-ly': { text: 'ly', speech: '/lˈiː/' },
   'affix-able': { text: 'able', speech: '/ˈAbəl/' },
-  // Word clues and completed words (computer words first, then everyday words).
+  // Greek and Latin roots.
+  'affix-tele': { text: 'tele', speech: '/tˈɛlə/' },
+  'affix-graph': { text: 'graph' },
+  'affix-port': { text: 'port' },
+  'affix-bio': { text: 'bio', speech: '/bˈIˌO/' },
+  'affix-geo': { text: 'geo', speech: '/ʤˈiːO/' },
+  'affix-micro': { text: 'micro' },
+  'affix-auto': { text: 'auto' },
+  'affix-photo': { text: 'photo' },
+  'affix-therm': { text: 'therm', speech: '/θˈɜɹm/' },
+  'affix-spect': { text: 'spect', speech: '/spˈɛkt/' },
+  'affix-dict': { text: 'dict', speech: '/dˈɪkt/' },
+  'affix-rupt': { text: 'rupt', speech: '/ɹˈʌpt/' },
+  'affix-struct': { text: 'struct', speech: '/stɹˈʌkt/' },
+  'affix-aud': { text: 'aud', speech: '/ˈɔd/' },
+  'affix-vis': { text: 'vis', speech: '/vˈɪz/' },
+  'affix-phone': { text: 'root phone', speech: 'phone' },
+  'affix-scope': { text: 'scope' },
+  'affix-meter': { text: 'meter' },
+  // 6-8 inflectional & suffix clues/words.
+  'clue-cats': { text: 'More than one cat' },
+  'word-cats': { text: 'cats' },
+  'clue-frogs': { text: 'More than one frog' },
+  'word-frogs': { text: 'frogs' },
+  'clue-books': { text: 'More than one book' },
+  'word-books': { text: 'books' },
+  'clue-jumping': { text: 'Doing a jump right now' },
+  'word-jumping': { text: 'jumping' },
+  'clue-playing': { text: 'Having fun right now' },
+  'word-playing': { text: 'playing' },
+  'clue-helping': { text: 'Lending a hand right now' },
+  'word-helping': { text: 'helping' },
+  'clue-reading': { text: 'Looking at a book right now' },
+  'word-reading': { text: 'reading' },
+  'clue-jumped': { text: 'Did a jump earlier' },
+  'word-jumped': { text: 'jumped' },
+  'clue-played': { text: 'Had a game earlier' },
+  'word-played': { text: 'played' },
+  'clue-helped': { text: 'Lent a hand earlier' },
+  'word-helped': { text: 'helped' },
+  'clue-packed': { text: 'Put things in a bag earlier' },
+  'word-packed': { text: 'packed' },
+  'clue-helpless': { text: 'Without help' },
+  'word-helpless': { text: 'helpless' },
+  'clue-playful': { text: 'Full of play' },
+  'word-playful': { text: 'playful' },
+  'clue-hopeful': { text: 'Full of hope' },
+  'word-hopeful': { text: 'hopeful' },
+  // Computer & everyday words.
   'clue-undo': { text: 'Take back what you did' },
   'word-undo': { text: 'undo' },
   'clue-redo': { text: 'Do it again' },
@@ -102,6 +158,50 @@ export const strings = defineStrings('word-parts', {
   'word-readable': { text: 'readable' },
   'clue-washable': { text: 'Safe to wash' },
   'word-washable': { text: 'washable' },
+  // 9-12 split long words.
+  'word-unhelpful': { text: 'unhelpful' },
+  'word-replaying': { text: 'replaying' },
+  'word-carelessness': { text: 'carelessness' },
+  'word-previewing': { text: 'previewing' },
+  'word-unkindness': { text: 'unkindness' },
+  'word-rebuilding': { text: 'rebuilding' },
+  'word-disagreement': { text: 'disagreement' },
+  'word-misreading': { text: 'misreading' },
+  'word-unpacked': { text: 'unpacked' },
+  'word-helpfulness': { text: 'helpfulness' },
+  'word-repainted': { text: 'repainted' },
+  'word-unlocking': { text: 'unlocking' },
+  'word-unreadable': { text: 'unreadable' },
+  'word-fearlessly': { text: 'fearlessly' },
+  // 9-12 Greek and Latin roots.
+  'clue-telephone': { text: 'Sends sound from far away' },
+  'word-telephone': { text: 'telephone' },
+  'clue-telegraph': { text: 'Sends written messages far away' },
+  'word-telegraph': { text: 'telegraph' },
+  'clue-autograph': { text: 'Your own written signature' },
+  'word-autograph': { text: 'autograph' },
+  'clue-photograph': { text: 'A picture written with light' },
+  'word-photograph': { text: 'photograph' },
+  'clue-transport': { text: 'Carry people or goods across a distance' },
+  'word-transport': { text: 'transport' },
+  'clue-portable': { text: 'Easy to carry from place to place' },
+  'word-portable': { text: 'portable' },
+  'clue-biology': { text: 'The study of living things' },
+  'word-biology': { text: 'biology' },
+  'clue-geography': { text: 'Writing about Earth and its maps' },
+  'word-geography': { text: 'geography' },
+  'clue-microscope': { text: 'A tool to look at very small things' },
+  'word-microscope': { text: 'microscope' },
+  'clue-inspect': { text: 'Look closely into something' },
+  'word-inspect': { text: 'inspect' },
+  'clue-predict': { text: 'Say what will happen before it does' },
+  'word-predict': { text: 'predict' },
+  'clue-construct': { text: 'Build something together' },
+  'word-construct': { text: 'construct' },
+  'clue-audible': { text: 'Loud enough to hear' },
+  'word-audible': { text: 'audible' },
+  'clue-visible': { text: 'Able to be seen' },
+  'word-visible': { text: 'visible' },
 });
 
 const BY_KEY: Readonly<Record<string, StringHandle>> = strings;
@@ -117,3 +217,7 @@ function lookup(key: string): SpokenHandle {
 export const affixHandle = (affix: string): SpokenHandle => lookup(`affix-${affix}`);
 export const clueHandle = (word: string): SpokenHandle => lookup(`clue-${word}`);
 export const wordHandle = (word: string): SpokenHandle => lookup(`word-${word}`);
+export const optionalAffixHandle = (affix: string): SpokenHandle | null => {
+  const handle = BY_KEY[`affix-${affix}`];
+  return handle?.kind === 'spoken' ? handle : null;
+};

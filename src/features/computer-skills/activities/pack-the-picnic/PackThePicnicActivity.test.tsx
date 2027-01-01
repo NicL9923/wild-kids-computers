@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asContentBand, asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { resetInputKind } from '../../shared/inputKind.ts';
@@ -17,9 +18,9 @@ afterEach(() => {
 });
 
 function setup(difficulty: number) {
-  const level = generateLevel(1, difficulty, 'band-3-5');
+  const level = generateLevel(1, difficulty, asContentBand('band-3-5'), asLookBand('band-3-5'));
   const fake = createFakeKit();
-  const view = render(<PackThePicnicActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const view = render(<PackThePicnicActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const piece = view.container.querySelector<HTMLButtonElement>('[data-piece]');
   const basket = view.container.querySelector<HTMLElement>('[data-place]');
   if (piece === null || basket === null) throw new Error('Missing piece or place');

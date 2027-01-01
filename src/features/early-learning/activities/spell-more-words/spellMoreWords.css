@@ -1,0 +1,16 @@
+/*
+ * Extended grapheme and two-syllable tile spelling. Builds on reading.css while giving trigraphs
+ * like `igh` and two-syllable tiles generous horizontal breathing room.
+ */
+
+.smw-stage .smw-slot[data-look='letter'],
+.smw-stage .smw-tile[data-look='letter'] {
+  min-width: max(var(--wk-target-min), 3.2rem);
+  padding-inline: var(--wk-space-unit);
+}
+
+.smw-stage .smw-slot[data-look='word'],
+.smw-stage .smw-tile[data-look='word'] {
+  min-width: max(var(--wk-target-min), 5.5rem);
+  padding-inline: var(--wk-space-item);
+}

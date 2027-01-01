@@ -1,9 +1,17 @@
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { Download, Printer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useActiveProfile, useBand, usePictures, useSessionStatus } from '../../../app/session/sessionHooks.ts';
+import { HOME_PATH, START_PATH } from '../../../app/paths.ts';
+import {
+  useActiveProfile,
+  useBand,
+  usePictures,
+  useSessionStatus,
+  useSettings,
+} from '../../../app/session/sessionHooks.ts';
 import type { ProfilePictures } from '../../../app/session/sessionStore.ts';
 import { PICTURE_CALL_DEADLINE_MS, useBoundedPictures } from '../boundedPictures.ts';
+import { visualBand } from '../../../core/bands.ts';
 import { comparePictureSummaries, type PictureSummary } from '../../../core/platform/bridge.ts';
 import { newPictureId } from '../../../core/storage/ids.ts';
 import { useAudio } from '../../../audio/AudioProvider.tsx';
@@ -24,7 +32,9 @@ import { strings as stickerStrings } from '../stickers/strings.ts';
 import { strings } from '../strings.ts';
 import { createScope } from '../../../core/activityKit/scope.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
+import { strings as lookStrings } from '../look/strings.ts';
 import { EmojiPicture } from '../studio/controls.tsx';
+import { PictureLookDialog } from './PictureLookDialog.tsx';
 import { PictureThumbnail } from './PictureThumbnail.tsx';
 import { TrashUndo, type TrashOffer } from './trashUndo.ts';
 import '../paintStudio.css';
@@ -46,8 +56,10 @@ function includePicture(current: readonly PictureSummary[] | null, added: Pictur
 export default function PaintGallery() {
   const status = useSessionStatus();
   const active = useActiveProfile();
+  const { settings } = useSettings();
   if (status === 'loading') return null;
-  if (status !== 'ready') return <Navigate to='/' replace />;
+  if (status !== 'ready') return <Navigate to={START_PATH} replace />;
+  if (settings.hiddenModules.places.includes('paint-studio')) return <Navigate to={HOME_PATH} replace />;
   return <GalleryScreen key={active?.id} />;
 }
 
@@ -85,6 +97,7 @@ function GalleryScreen() {
   const mounted = useRef(true);
   const outputBusyRef = useRef(false);
   const [outputBusy, setOutputBusy] = useState(false);
+  const [lookingAt, setLookingAt] = useState<PictureSummary | null>(null);
 
   // Give slow writes feedback without abandoning their eventual answer.
   const waiting = items === null || busy.size > 0 || offer?.restoring === true;
@@ -283,7 +296,7 @@ function GalleryScreen() {
           </>
         }
       >
-        <div className='wk-paint-gallery' data-band={band}>
+        <div className='wk-paint-gallery' data-band={visualBand(band)} data-age-band={band}>
           {/* Notices lie over the top of the screen, so none of them moves a picture. */}
           <div className='wk-paint-notices'>
             {offer !== null && (
@@ -339,6 +352,12 @@ function GalleryScreen() {
                     </button>
                     <div className='wk-paint-card-actions'>
                       <IconButton
+                        label={t(lookStrings.buttonLabel)}
+                        icon={<EmojiPicture id='eye' />}
+                        disabled={busy.has(item.id)}
+                        onClick={() => setLookingAt(item)}
+                      />
+                      <IconButton
                         label={t(strings.copyPicture)}
                         icon={<EmojiPicture id='clipboard' />}
                         disabled={busy.has(item.id)}
@@ -369,6 +388,19 @@ function GalleryScreen() {
                 );
               })}
             </ul>
+          )}
+          {lookingAt !== null && (
+            <PictureLookDialog
+              band={band}
+              pictures={pictures}
+              summary={lookingAt}
+              onOpenPaint={(id) => {
+                setLookingAt(null);
+                open(id);
+              }}
+              onClose={() => setLookingAt(null)}
+              say={(handle) => void audio.speak(handle)}
+            />
           )}
         </div>
       </Screen>

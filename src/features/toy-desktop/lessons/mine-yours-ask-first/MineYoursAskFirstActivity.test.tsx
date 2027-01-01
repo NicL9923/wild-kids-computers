@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { screenKit } from '../harness/screenKit.ts';
 import { kindOf, type MineYoursLevel } from './level.ts';
@@ -18,7 +19,7 @@ describe('MineYoursAskFirstActivity', () => {
   it('blocks sharing someone else drawing and hints after two unsafe tries', () => {
     const level: MineYoursLevel = { cards: ['sam-drawing'], showCopyStep: false };
     const { kit, heard } = screenKit('mine-yours-ask-first');
-    const view = render(<MineYoursAskFirstActivity level={level} band='band-6-8' kit={kit} />);
+    const view = render(<MineYoursAskFirstActivity level={level} band={asLookBand('band-6-8')} kit={kit} />);
 
     click(view.container, '[data-choice="share"]');
     click(view.container, '[data-choice="share"]');
@@ -29,7 +30,7 @@ describe('MineYoursAskFirstActivity', () => {
   it('shows the two-screen copy lesson at band-9-12 after sorting cards', async () => {
     const level: MineYoursLevel = { cards: ['fox-painting', 'house-number-photo'], showCopyStep: true };
     const { kit, heard, scheduler } = screenKit('mine-yours-ask-first');
-    const view = render(<MineYoursAskFirstActivity level={level} band='band-9-12' kit={kit} />);
+    const view = render(<MineYoursAskFirstActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
 
     for (const card of level.cards) {
       click(view.container, `[data-choice="${kindOf(card)}"]`);

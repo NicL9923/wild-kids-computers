@@ -1,0 +1,222 @@
+/*
+ * Points on axes: quiet meadow map coordinate plane, sized generously to the stage.
+ */
+
+.pa-stage[data-mode='place'],
+.pa-stage[data-mode='reflect'] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pa-board {
+  padding-inline: var(--wk-space-item);
+}
+
+.pa-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(var(--wk-space-container), 3cqw, var(--wk-space-section));
+  width: 100%;
+  height: 100%;
+}
+
+.pa-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+  min-width: clamp(140px, 18cqw, 240px);
+  min-height: var(--wk-target-large);
+  padding: clamp(10px, 2cqh, 22px) clamp(18px, 2.5cqw, 34px);
+  border: calc(var(--wk-border-width) * 1.25) solid var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pa-badge:hover {
+  background: var(--wk-color-selected);
+}
+
+.pa-badge-title {
+  font-size: clamp(var(--wk-text-body), min(2cqw, 4cqh), 28px);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-text-muted);
+}
+
+.pa-badge-coords {
+  font-size: clamp(var(--wk-text-title), min(4cqw, 8cqh), 56px);
+  font-weight: var(--wk-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.pa-plane {
+  position: relative;
+  width: min(92cqw, 98cqh, 700px);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  background: var(--wk-color-surface);
+  border: calc(var(--wk-border-width) * 1.25) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  box-shadow: var(--wk-shadow-raised);
+}
+
+.pa-stage[data-mode='place'] .pa-plane,
+.pa-stage[data-mode='reflect'] .pa-plane {
+  width: min(68cqw, 99cqh, 740px);
+}
+
+.pa-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Quiet meadow map artwork beneath the coordinate grid */
+.pa-meadow-fill {
+  fill: #f3f8ec;
+}
+
+.pa-meadow-hill {
+  fill: #e3f0d4;
+}
+
+.pa-meadow-brook {
+  fill: #cfe7f5;
+  opacity: 0.72;
+}
+
+.pa-meadow-pond {
+  fill: #cfe7f5;
+  opacity: 0.75;
+}
+
+.pa-meadow-tree {
+  fill: #98bf85;
+  opacity: 0.5;
+}
+
+.pa-meadow-bloom {
+  fill: #e8b85c;
+  opacity: 0.65;
+}
+
+.pa-compass-north {
+  fill: var(--wk-color-primary);
+}
+
+.pa-compass-south {
+  fill: var(--wk-color-divider);
+}
+
+[data-contrast='high'] .pa-meadow-art {
+  opacity: 0;
+}
+
+.pa-gridline {
+  stroke: #b5c7b2;
+  stroke-width: 2;
+}
+
+[data-contrast='high'] .pa-gridline {
+  stroke: var(--wk-color-divider);
+}
+
+.pa-axis {
+  stroke: var(--wk-color-text);
+  stroke-width: 4;
+}
+
+.pa-axis-arrow {
+  fill: var(--wk-color-text);
+}
+
+.pa-axis[data-mirror='true'] {
+  stroke: var(--wk-color-primary);
+  stroke-width: 6;
+  stroke-dasharray: 9 6;
+}
+
+.pa-axis-label {
+  fill: var(--wk-color-text);
+  font-family: var(--wk-font-family);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.pa-origin-dot {
+  fill: var(--wk-color-text);
+}
+
+.pa-target-halo {
+  fill: color-mix(in srgb, var(--wk-color-danger) 24%, transparent);
+}
+
+.pa-target-dot {
+  fill: var(--wk-color-danger);
+  stroke: var(--wk-color-surface);
+  stroke-width: 3.5;
+}
+
+.pa-source-dot {
+  fill: var(--wk-color-primary);
+  stroke: var(--wk-color-surface);
+  stroke-width: 3.5;
+}
+
+.pa-point-btn {
+  position: absolute;
+  width: var(--wk-target-min);
+  height: var(--wk-target-min);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--wk-radius-round);
+  background: transparent;
+  cursor: pointer;
+}
+
+.pa-point-btn:hover:not(:disabled),
+.pa-point-btn:focus-visible {
+  border-color: var(--wk-color-primary);
+  background: color-mix(in srgb, var(--wk-color-selected) 70%, transparent);
+}
+
+.pa-point-btn[data-tried='true'] {
+  border: 2px dashed var(--wk-color-border);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pa-point-btn[data-hint='true'] {
+  border: 3px solid var(--wk-color-accent);
+  background: color-mix(in srgb, var(--wk-color-accent) 35%, transparent);
+}
+
+.pa-point-btn[data-answer='true'] {
+  border: 3px solid var(--wk-color-success);
+  background: color-mix(in srgb, var(--wk-color-success) 20%, transparent);
+}
+
+.pa-point-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--wk-radius-round);
+  background: transparent;
+}
+
+.pa-point-btn:hover:not(:disabled) .pa-point-pip,
+.pa-point-pip[data-shown='true'] {
+  width: 18px;
+  height: 18px;
+  background: var(--wk-color-success);
+}

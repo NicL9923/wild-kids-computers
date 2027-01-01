@@ -2,7 +2,14 @@ import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { colors, emojiNames, numberHandle } from '../../../core/strings/shared/index.ts';
 import type { EmojiId } from '../../../core/strings/shared/emoji.ts';
 import type { Hint, PuzzleIntro } from '../engine/puzzle.ts';
-import type { BlockDraft, DefinitionName, PenColor, TurnAngle } from '../engine/program.ts';
+import type {
+  BlockDraft,
+  DefinitionName,
+  IfCondition,
+  PenColor,
+  TurnAngle,
+  UntilCondition,
+} from '../engine/program.ts';
 import { strings } from '../strings.ts';
 
 /**
@@ -58,6 +65,28 @@ function colorSpeech(color: PenColor): SpokenHandle {
   return colors[color];
 }
 
+function ifConditionSpeech(condition: IfCondition, withElse: boolean): SpokenHandle {
+  switch (condition) {
+    case 'rock-ahead':
+      return withElse ? strings.ifElseRockAhead : strings.ifRockAhead;
+    case 'tile-red':
+      return withElse ? strings.ifElseTileRed : strings.ifTileRed;
+    case 'edge-ahead':
+      return withElse ? strings.ifElseEdgeAhead : strings.ifEdgeAhead;
+  }
+}
+
+function untilConditionSpeech(condition: UntilCondition): SpokenHandle {
+  switch (condition) {
+    case 'at-flower':
+      return strings.repeatUntilFlower;
+    case 'edge-ahead':
+      return strings.repeatUntilEdge;
+    case 'rock-ahead':
+      return strings.repeatUntilRock;
+  }
+}
+
 /** What a block says when the pointer comes onto it or it gets focus, such as "forward, four". */
 export function blockSpeech(block: BlockDraft): readonly SpokenHandle[] {
   switch (block.kind) {
@@ -77,8 +106,12 @@ export function blockSpeech(block: BlockDraft): readonly SpokenHandle[] {
       return [block.direction === 'left' ? strings.turnLeft : strings.turnRight, ANGLES[block.angle]];
     case 'repeat':
       return [strings.repeat, numberHandle(block.count)];
+    case 'repeat-until':
+      return [untilConditionSpeech(block.condition)];
     case 'if':
-      return [block.condition === 'rock-ahead' ? strings.ifRockAhead : strings.ifTileRed];
+      return [ifConditionSpeech(block.condition, false)];
+    case 'if-else':
+      return [ifConditionSpeech(block.condition, true)];
     case 'pen-up':
       return [strings.penUp];
     case 'pen-down':
@@ -93,10 +126,12 @@ export function blockSpeech(block: BlockDraft): readonly SpokenHandle[] {
 /** The neutral words for a hint. */
 export function hintSpeech(hint: Hint): SpokenHandle {
   switch (hint.kind) {
+    case 'until-limit':
+      return strings.hintUntilLimit;
     case 'step-limit':
       return strings.hintStepLimit;
     case 'bumped':
-      return strings.hintBumped;
+      return hint.hit === 'rock' ? strings.hintBumpedRock : strings.hintBumped;
     case 'not-there-yet':
       return strings.hintNotThereYet;
     case 'nothing-drawn':
@@ -139,5 +174,7 @@ export function introSpeech(intro: PuzzleIntro): SpokenHandle {
       return strings.introOneStep;
     case 'size':
       return strings.introSize;
+    case 'fix-swapped':
+      return strings.introFixSwapped;
   }
 }

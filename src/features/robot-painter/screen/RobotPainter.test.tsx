@@ -24,14 +24,21 @@ import type { Puzzle } from '../engine/puzzle.ts';
 import { buildProgram } from '../engine/validate.ts';
 import pickTheArrow from '../puzzles/tier-1/pickTheArrow.ts';
 import firstStep from '../puzzles/tier-1/firstStep.ts';
+import fixSwappedArrows from '../puzzles/tier-1/fixSwappedArrows.ts';
 import keepGoing from '../puzzles/tier-1/keepGoing.ts';
+import orderTwoArrows from '../puzzles/tier-1/orderTwoArrows.ts';
 import planTwoSteps from '../puzzles/tier-1/planTwoSteps.ts';
+import predictSpotTwo from '../puzzles/tier-1/predictSpotTwo.ts';
 import bigStairs from '../puzzles/tier-2/bigStairs.ts';
 import dashedLine from '../puzzles/tier-2/dashedLine.ts';
 import fixTheSlide from '../puzzles/tier-2/fixTheSlide.ts';
 import longLine from '../puzzles/tier-2/longLine.ts';
+import orderColorSteps from '../puzzles/tier-2/orderColorSteps.ts';
+import predictRepeatDrawing from '../puzzles/tier-2/predictRepeatDrawing.ts';
 import repeatStairs from '../puzzles/tier-2/repeatStairs.ts';
 import twoColorBox from '../puzzles/tier-2/twoColorBox.ts';
+import fixTriangleTurn from '../puzzles/tier-3/fixTriangleTurn.ts';
+import growingLines from '../puzzles/tier-3/growingLines.ts';
 import rowOfSquares from '../puzzles/tier-3/rowOfSquares.ts';
 import triangle from '../puzzles/tier-3/triangle.ts';
 import turtleSquare from '../puzzles/tier-3/turtleSquare.ts';
@@ -465,18 +472,25 @@ describe('robot free draw and the session length', () => {
   });
 
   it.each([
-    [longLine, 'band-6-8', strings.introRepeat],
-    [repeatStairs, 'band-6-8', strings.introRepeatPair],
-    [dashedLine, 'band-6-8', strings.introPen],
-    [twoColorBox, 'band-6-8', strings.introColor],
-    [turtleSquare, 'band-9-12', strings.introTurtle],
-    [triangle, 'band-9-12', strings.introOutsideCorner],
-    [rowOfSquares, 'band-9-12', strings.introNestedRepeat],
-  ] as const)('sets the first-time block introduction as the instruction on %s', async (puzzle, band, expected) => {
-    const { fake } = await renderScreen({ kind: 'puzzle', puzzle }, band);
-    const instructions = fake.calls.flatMap((call) => (call.call === 'instruction' ? call.ids : []));
-    expect(instructions).toContain(expected.id);
-  });
+    [longLine, 'band-6-8', strings.introRepeat, strings.doBuild],
+    [repeatStairs, 'band-6-8', strings.introRepeatPair, strings.doBuild],
+    [dashedLine, 'band-6-8', strings.introPen, strings.doBuild],
+    [twoColorBox, 'band-6-8', strings.introColor, strings.doBuild],
+    [turtleSquare, 'band-9-12', strings.introTurtle, strings.doBuild],
+    [triangle, 'band-9-12', strings.introOutsideCorner, strings.doBuild],
+    [rowOfSquares, 'band-9-12', strings.introNestedRepeat, strings.doBuild],
+    [fixTriangleTurn, 'band-9-12', strings.introOneStep, strings.doFix],
+    [growingLines, 'band-9-12', strings.introSize, strings.doBuild],
+  ] as const)(
+    'speaks the block introduction then the goal on %s, and shows only the goal',
+    async (puzzle, band, expectedIntro, expectedGoal) => {
+      const { fake } = await renderScreen({ kind: 'puzzle', puzzle }, band);
+      const instructionCalls = fake.calls.filter((call) => call.call === 'instruction');
+      expect(instructionCalls).toEqual([
+        { call: 'instruction', ids: [expectedIntro.id, expectedGoal.id], shown: [expectedGoal.id] },
+      ]);
+    },
+  );
 
   it('says both problems and shows dotted lines on the first try in band-3-5', async () => {
     const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: planTwoSteps }, 'band-3-5');
@@ -552,5 +566,152 @@ describe('robot free draw and the session length', () => {
       },
     });
     expect(view.container.querySelectorAll('.rp-plan-block')).toHaveLength(0);
+  });
+
+  it('gives fixSwappedArrows its own swapped-arrows instruction instead of single-wrong-block wording', async () => {
+    const { fake } = await renderScreen({ kind: 'puzzle', puzzle: fixSwappedArrows }, 'band-3-5');
+    const instructions = fake.calls.flatMap((call) => (call.call === 'instruction' ? call.ids : []));
+    expect(instructions).toContain(strings.introFixSwapped.id);
+    expect(instructions).not.toContain(strings.doFix.id);
+  });
+
+  it('solves a band-3-5 scrambled puzzle by swapping arrows via click-to-place and hides extra arrows', async () => {
+    const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: orderTwoArrows }, 'band-3-5');
+    const { container } = view;
+    expect(container.querySelector('.rp-pad')).toBeNull();
+    expect(container.querySelectorAll('.rp-plan-block')).toHaveLength(2);
+
+    // Pick up the first arrow by keyboard carry and drop it onto the second slot to swap them.
+    const firstArrow = pick(container, '[data-order-slot="0"] .rp-plan-block');
+    fireEvent.keyDown(firstArrow, { key: 'Enter' });
+    fireEvent.keyDown(firstArrow, { key: 'Enter' });
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    const pause = stepPause(2, 'band-3-5');
+    await act(async () => {
+      fake.scheduler.advance(pause * 4);
+    });
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
+  });
+
+  it('hides the toolbox and take-out on an older-band scrambled puzzle', async () => {
+    const { view } = await renderScreen({ kind: 'puzzle', puzzle: orderColorSteps }, 'band-6-8');
+    expect(view.container.querySelector('.rp-toolbox')).toBeNull();
+    expect(view.container.querySelector('.rp-take-out')).toBeNull();
+    expect(view.container.querySelectorAll('[data-list="main"] > li > .rp-block')).toHaveLength(6);
+  });
+
+  it('runs on a wrong spot prediction, lights up the answer after two misses, and solves on the right spot', async () => {
+    const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: predictSpotTwo }, 'band-3-5');
+    const { container } = view;
+    // Pressing Go before picking a guess nudges gently.
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    expect(fake.calls.filter((c) => c.call === 'say').flatMap((c) => c.ids)).toContain(strings.predictPickFirst.id);
+
+    const wrongSpot = pick(container, '[data-predict-correct="false"]');
+    const rightSpot = pick(container, '[data-predict-correct="true"]');
+    const pause = stepPause(3, 'band-3-5');
+
+    // Two wrong guesses run the robot and then highlight the right answer.
+    for (let miss = 0; miss < 2; miss++) {
+      fireEvent.click(wrongSpot);
+      fireEvent.click(pick(container, '[data-control="go"]'));
+      await act(async () => {
+        fake.scheduler.advance(pause * 5 + RESULT_PAUSE_MS);
+      });
+    }
+    expect(rightSpot.getAttribute('data-reveal')).toBe('true');
+
+    // Picking the right spot and pressing Go solves it.
+    fireEvent.click(rightSpot);
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    await act(async () => {
+      fake.scheduler.advance(pause * 5);
+    });
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
+  });
+
+  it('solves a two-drawing prediction puzzle when the child picks the matching drawing and presses Go', async () => {
+    const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: predictRepeatDrawing }, 'band-6-8');
+    const { container } = view;
+    expect(container.querySelector('.rp-toolbox')).toBeNull();
+    expect(container.querySelectorAll('.rp-predict-card')).toHaveLength(2);
+
+    fireEvent.click(pick(container, '.rp-predict-card[data-predict-correct="true"]'));
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    const pause = stepPause(6, 'band-6-8');
+    await act(async () => {
+      fake.scheduler.advance(pause * 8);
+    });
+    expect(pick(container, '.rp-screen').getAttribute('data-solved')).toBe('true');
+  });
+
+  it('supports adding and firing an event trigger and speaks a gentle repeat-until limit message in free draw', async () => {
+    const band = 'band-9-12';
+    const { fake, view } = await renderFree(band);
+    const { container } = view;
+
+    // Add a press trigger in free draw and put forward(2) inside it, then fire it.
+    fireEvent.click(pick(container, '[data-tool="event-trigger"]'));
+    expect(container.querySelector('[data-event-section]')).not.toBeNull();
+    fireEvent.keyDown(pick(container, '[data-tool="forward"]'), { key: 'Enter' });
+    fireEvent.click(pick(container, '[data-control="fire-event"]'));
+    await act(async () => {
+      fake.scheduler.advance(stepPause(2, band) * 4);
+    });
+    expect(Number(pick(container, '.rp-paper').getAttribute('data-lines'))).toBeGreaterThanOrEqual(1);
+
+    // Build an endless repeat-until loop in main and verify the gentle step-limit message is spoken.
+    fireEvent.click(pick(container, '[data-end-slot="main"]'));
+    fireEvent.keyDown(pick(container, '[data-tool="repeat-until-edge-ahead"]'), { key: 'Enter' });
+    fireEvent.keyDown(pick(container, '[data-tool="turn-right"]'), { key: 'Enter' });
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    await act(async () => {
+      fake.scheduler.advance(20_000);
+    });
+    const spoken = fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
+    expect(spoken).toContain(strings.hintUntilLimit.id);
+  });
+
+  it('keeps the drawing on Stop during a trigger run and runs the main program on the next Go', async () => {
+    const band = 'band-9-12';
+    const mode = generateLevel(0, band);
+    const mainBlocks = [d.forward(2)];
+    const triggerBlocks = [d.turnRight(90), d.color('red'), d.forward(3)];
+    const { fake, view } = await renderScreen({ kind: 'free' }, band, {
+      work: {
+        programs: {
+          'free:band-9-12': buildProgram(mainBlocks, [], triggerBlocks),
+        },
+        walks: {},
+      },
+    });
+    const { container } = view;
+
+    // 1. Draw with Go so the robot moves 2 units up from start.
+    const mainRun = runProgram(buildProgram(mainBlocks), mode.world);
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    await act(async () => {
+      fake.scheduler.advance(stepPause(mainRun.steps, band) * 3);
+    });
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('1');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-y')).toBe(mainRun.robot.y.toFixed(3));
+
+    // 2. Start the trigger, then press Stop after its first step (before forward(3) runs).
+    fireEvent.click(pick(container, '[data-control="fire-event"]'));
+    expect(pick(container, '[data-control="go"]').getAttribute('aria-label')).toBe(strings.stop.text);
+    fireEvent.click(pick(container, '[data-control="go"]'), { detail: 1 });
+
+    // Stopping a trigger run keeps the existing drawing and marks the run ended (Go is ready).
+    expect(pick(container, '[data-control="go"]').getAttribute('aria-label')).toBe(strings.go.text);
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('1');
+
+    // 3. Pressing Go now runs the main program from start instead of finishing the halted trigger.
+    fireEvent.click(pick(container, '[data-control="go"]'), { detail: 1 });
+    await act(async () => {
+      fake.scheduler.advance(stepPause(mainRun.steps, band) * 6);
+    });
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('1');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe(mainRun.robot.x.toFixed(3));
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-y')).toBe(mainRun.robot.y.toFixed(3));
   });
 });

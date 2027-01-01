@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { asLookBand } from '../../../../core/bands.ts';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDesktop, picture } from '../../model/build.ts';
@@ -23,7 +24,7 @@ function placeAt(element: Element, left: number, top: number): void {
 function showExplorer() {
   const fake = fakeLessonKit();
   const view = render(
-    <LessonDesktop level={{ desktop }} band='band-9-12' kit={fake.kit} steps={[{ done: () => false }]} />,
+    <LessonDesktop level={{ desktop }} band={asLookBand('band-9-12')} kit={fake.kit} steps={[{ done: () => false }]} />,
   );
   const get = (selector: string) => {
     const found = view.container.querySelector<HTMLElement>(selector);
@@ -146,7 +147,12 @@ function showWithFolder() {
     windows: [{ app: 'file-explorer', folder: '' }],
   });
   const view = render(
-    <LessonDesktop level={{ desktop: withFolder }} band='band-6-8' kit={fake.kit} steps={[{ done: () => false }]} />,
+    <LessonDesktop
+      level={{ desktop: withFolder }}
+      band={asLookBand('band-6-8')}
+      kit={fake.kit}
+      steps={[{ done: () => false }]}
+    />,
   );
   const get = (selector: string) => {
     const found = view.container.querySelector<HTMLElement>(selector);

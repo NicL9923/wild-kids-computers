@@ -8,24 +8,27 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { usePictures, useProgress, useSessionLength, useTestInfo } from '../app/session/sessionHooks.ts';
+import { usePictures, useProgress, useSessionLength, useSettings, useTestInfo } from '../app/session/sessionHooks.ts';
 import { useReducedMotion } from '../app/theme/ThemeRoot.tsx';
 import { useAudio } from '../audio/AudioProvider.tsx';
-import type { Band } from '../core/bands.ts';
+import type { ContentBand, LookBand } from '../core/bands.ts';
 import type { TestInfo } from '../core/platform/testInfo.ts';
 import { withDeadline } from '../core/activityKit/deadline.ts';
 import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { isExemptFromExtraClicks, supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
-import { clampDifficulty, nextDifficulty, startingDifficulty } from '../core/activityKit/difficulty.ts';
+import { clampDifficulty, nextDifficulty } from '../core/activityKit/difficulty.ts';
+import { contentBandAt, levelWindow, securedAfter, subjectForActivity } from '../core/activityKit/reach.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
 import type { Scope } from '../core/activityKit/scope.ts';
+import { localDateKey } from '../core/storage/progress.ts';
 import { t, type SpokenHandle, type StringHandle } from '../core/strings/defineStrings.ts';
 import { Screen } from '../components/ui/Screen.tsx';
 import { FeedbackLayer, defaultFeedbackText, type FeedbackMark } from './FeedbackLayer.tsx';
@@ -58,7 +61,12 @@ import { ActivityNotOpened } from './ActivityNotOpened.tsx';
 import { ScreenHeading } from '../components/ui/ScreenHeading.tsx';
 import { strings as controls } from '../core/strings/shared/controls.ts';
 
-type LoadedComponent = ComponentType<{ level: unknown; band: Band; kit: ActivityKit<unknown> }>;
+type LoadedComponent = ComponentType<{
+  level: unknown;
+  band: LookBand;
+  contentBand: ContentBand;
+  kit: ActivityKit<unknown>;
+}>;
 
 function isComponent(value: unknown): value is LoadedComponent {
   return typeof value === 'function';
@@ -162,10 +170,26 @@ function sessionSeedFor(testInfo: TestInfo | null, activityId: string): number {
 }
 
 /** Runs one activity for the active profile: the frame, the instruction, feedback, rounds or steps. */
-export function ActivityRun({ definition, band }: { definition: ActivityDefinition; band: Band }) {
+export function ActivityRun({
+  definition,
+  lookBand,
+  contentBand,
+}: {
+  definition: ActivityDefinition;
+  lookBand: LookBand;
+  contentBand?: ContentBand;
+}) {
+  const initialContentBand = contentBand ?? contentBandAt(definition, lookBand, 0);
   return (
     <WithActivityState definition={definition}>
-      {(state) => <ActivityRunWithState definition={definition} band={band} state={state} />}
+      {(state) => (
+        <ActivityRunWithState
+          definition={definition}
+          lookBand={lookBand}
+          contentBand={initialContentBand}
+          state={state}
+        />
+      )}
     </WithActivityState>
   );
 }
@@ -180,6 +204,8 @@ interface Instruction {
 interface Player {
   readonly instruction: Instruction;
   readonly marks: readonly FeedbackMark[];
+  /** Clears every active feedback mark on the stage, such as when moving to a new step. */
+  readonly clearMarks: () => void;
   /** A callback ref for the stage, which feedback marks are placed in. */
   readonly attachStage: (element: HTMLDivElement | null) => void;
   /** Stable for the whole visit. */
@@ -203,11 +229,13 @@ interface Player {
 
 function ActivityRunWithState({
   definition,
-  band,
+  lookBand,
+  contentBand,
   state,
 }: {
   definition: ActivityDefinition;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   state: KitState<unknown> | null;
 }) {
   const audio = useAudio();
@@ -220,6 +248,14 @@ function ActivityRunWithState({
     shown: [mainInstruction],
   }));
   const [marks, setMarks] = useState<readonly FeedbackMark[]>([]);
+  const clearMarks = useCallback(() => {
+    setMarks((current) => (current.length === 0 ? current : []));
+  }, []);
+  // The newest mark the child has had a chance to see.
+  const paintedMarkId = useRef(-1);
+  useEffect(() => {
+    paintedMarkId.current = marks.at(-1)?.id ?? paintedMarkId.current;
+  }, [marks]);
   const stage = useRef<HTMLDivElement | null>(null);
   const attachStage = useCallback((element: HTMLDivElement | null) => {
     stage.current = element;
@@ -269,7 +305,19 @@ function ActivityRunWithState({
       clock: kitScheduler,
       activityId: definition.id,
       onInstruction(handles, speak, shown) {
+        const changed =
+          handles.length !== live.current.spoken.length ||
+          handles.some((handle, index) => handle.id !== live.current.spoken[index]?.id);
         updateInstruction({ spoken: handles, shown });
+        if (speak && changed) {
+          // A new step makes old marks stale. A wrong try that earns a hint also changes the
+          // instruction, in the same turn, and its own mark must still show.
+          const painted = paintedMarkId.current;
+          setMarks((current) => {
+            const kept = current.filter((mark) => mark.kind === 'wrong' && mark.id > painted);
+            return kept.length === current.length ? current : kept;
+          });
+        }
         if (speak) void audio.speakSequence(handles, { caption: shown });
       },
       onFeedback(kind, options) {
@@ -288,9 +336,10 @@ function ActivityRunWithState({
   );
   const speakMainInstruction = useCallback(() => void audio.speakSequence([mainInstruction]), [audio, mainInstruction]);
   const startInstruction = useCallback(() => {
+    clearMarks();
     updateInstruction({ spoken: [mainInstruction], shown: [mainInstruction] });
     void audio.speakSequence([mainInstruction]);
-  }, [audio, mainInstruction, updateInstruction]);
+  }, [audio, clearMarks, mainInstruction, updateInstruction]);
   const afterRest = useCallback(
     (next: () => void) => {
       const goOn = async (): Promise<void> => {
@@ -305,6 +354,7 @@ function ActivityRunWithState({
     () => ({
       instruction,
       marks,
+      clearMarks,
       attachStage,
       host,
       state,
@@ -319,6 +369,7 @@ function ActivityRunWithState({
     [
       afterRest,
       attachStage,
+      clearMarks,
       host,
       instruction,
       marks,
@@ -336,9 +387,13 @@ function ActivityRunWithState({
   useEffect(() => () => audio.cancelSpeech(), [audio]);
 
   let runner: ReactNode;
-  if (definition.kind === 'rounds') runner = <RoundsRun definition={definition} band={band} player={player} />;
-  else if (definition.kind === 'sequence') runner = <SequenceRun definition={definition} band={band} player={player} />;
-  else runner = <FreeRun definition={definition} band={band} player={player} />;
+  if (definition.kind === 'rounds') {
+    runner = <RoundsRun definition={definition} lookBand={lookBand} player={player} />;
+  } else if (definition.kind === 'sequence') {
+    runner = <SequenceRun definition={definition} lookBand={lookBand} contentBand={contentBand} player={player} />;
+  } else {
+    runner = <FreeRun definition={definition} lookBand={lookBand} contentBand={contentBand} player={player} />;
+  }
   return (
     <LoadBoundary key={definition.id} definition={definition}>
       {runner}
@@ -384,7 +439,16 @@ function Frame({
       >
         <ScreenHeading className='wk-visually-hidden'>{t(definition.title)}</ScreenHeading>
         {/* While resting between rounds the stage takes no input, so a stray click counts for nothing. */}
-        <div ref={attachStage} className='wk-activity-stage' inert={resting} data-resting={resting}>
+        <div
+          ref={attachStage}
+          className='wk-activity-stage'
+          inert={resting}
+          data-resting={resting}
+          onPointerDownCapture={player.clearMarks}
+          onKeyDownCapture={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') player.clearMarks();
+          }}
+        >
           <Suspense fallback={<p className='wk-visually-hidden'>{t(strings.loading)}</p>}>{children}</Suspense>
           <FeedbackLayer marks={player.marks} />
         </div>
@@ -473,7 +537,8 @@ function buildRoundKit(
  */
 function Round({
   definition,
-  band,
+  lookBand,
+  contentBand,
   level,
   player,
   onRoundComplete,
@@ -484,7 +549,8 @@ function Round({
   round,
 }: {
   definition: ActivityDefinition;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   level: unknown;
   player: Player;
   onRoundComplete: RoundCompleteHandler;
@@ -502,7 +568,7 @@ function Round({
   const [tally] = useState(createTally);
   const [defaultRest] = useState(createRestGate);
   const rest = providedRest ?? defaultRest;
-  const { host, startInstruction, speakMainInstruction, state, reducedMotion, pictures } = player;
+  const { host, clearMarks, startInstruction, speakMainInstruction, state, reducedMotion, pictures } = player;
   const [liveValues] = useState(() => createLiveKitValues({ state, reducedMotion, pictures }));
   liveValues.sync({ state, reducedMotion, pictures });
   // Tracks whether the round component already set or spoke its own instruction during mount,
@@ -526,6 +592,8 @@ function Round({
     () =>
       buildRoundKit(
         {
+          lookBand,
+          contentBand,
           scope,
           host: roundHost,
           tally,
@@ -538,7 +606,20 @@ function Round({
         },
         liveValues.read,
       ),
-    [scope, roundHost, tally, rest, onRoundComplete, stepSolved, checkpoint, hold, onRecordPractice, liveValues.read],
+    [
+      lookBand,
+      contentBand,
+      scope,
+      roundHost,
+      tally,
+      rest,
+      onRoundComplete,
+      stepSolved,
+      checkpoint,
+      hold,
+      onRecordPractice,
+      liveValues.read,
+    ],
   );
 
   useEffect(() => {
@@ -546,11 +627,21 @@ function Round({
     if (!instructionState.isChanged()) startInstruction();
     else if (!instructionState.isSpoken()) speakMainInstruction();
     return () => {
+      clearMarks();
       instructionState.reset();
     };
-  }, [scope, host, instructionState, startInstruction, speakMainInstruction]);
+  }, [scope, host, clearMarks, instructionState, startInstruction, speakMainInstruction]);
 
-  return <RoundComponent definition={definition} level={level} band={band} kit={kit} round={round} />;
+  return (
+    <RoundComponent
+      definition={definition}
+      level={level}
+      lookBand={lookBand}
+      contentBand={contentBand}
+      kit={kit}
+      round={round}
+    />
+  );
 }
 
 /** The stepSolved handler of an activity that is not a sequence. */
@@ -580,17 +671,25 @@ function betweenRoundsOnly(activityId: string): FreeSession {
 function RoundComponent({
   definition,
   level,
-  band,
+  lookBand,
+  contentBand,
   kit,
   round,
 }: {
   definition: ActivityDefinition;
   level: unknown;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   kit: ActivityKit<unknown>;
   round?: number | undefined;
 }) {
-  return createElement(componentOf(definition), { level, band, kit, ...(round === undefined ? {} : { round }) });
+  return createElement(componentOf(definition), {
+    level,
+    band: lookBand,
+    contentBand,
+    kit,
+    ...(round === undefined ? {} : { round }),
+  });
 }
 
 /** Runs `next` unless the session limit is reached, in which case it goes to the closing screen. */
@@ -627,36 +726,64 @@ type RoundsPhase = RoundsAt &
 
 function RoundsRun({
   definition,
-  band,
+  lookBand,
   player,
 }: {
   definition: Extract<ActivityDefinition, { kind: 'rounds' }>;
-  band: Band;
+  lookBand: LookBand;
   player: Player;
 }) {
   const testInfo = useTestInfo();
-  const progress = useProgress();
+  const { progressOf, recordRound, recordPracticeDay } = useProgress();
+  const { settings } = useSettings();
   const continueOrClose = useLimitOrContinue();
-  const range = definition.difficulty[band];
-  if (range === undefined) throw new Error(`Activity ${definition.id} has no difficulty for ${band}.`);
+  const { session: limitSession, closing, rest: closingRest } = useSessionCheckpoint(player, { idleCheck: false });
+  const reach = settings.reach[subjectForActivity(definition)];
   const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
-  const [phase, setPhase] = useState<RoundsPhase>(() => ({
-    kind: 'playing',
-    round: 0,
-    difficulty:
-      testInfo?.difficulty === undefined
-        ? startingDifficulty(progress.progressOf(definition.id), range, band)
-        : clampDifficulty(testInfo.difficulty, range),
-    asked: [],
-    review: startReview(definition.review === true ? (progress.progressOf(definition.id)?.missed ?? []) : []),
-  }));
+  const [phase, setPhase] = useState<RoundsPhase>(() => {
+    const saved = progressOf(definition.id);
+    const window = levelWindow(definition, lookBand, reach, saved);
+    const today = localDateKey(new Date(kitScheduler.now()));
+    return {
+      kind: 'playing',
+      round: 0,
+      difficulty:
+        testInfo?.difficulty === undefined
+          ? window.start
+          : clampDifficulty(testInfo.difficulty, { min: window.min, max: window.max }),
+      asked: [],
+      review: startReview(definition.review === true ? (saved?.missed ?? []) : [], today),
+    };
+  });
+
+  const phaseKindRef = useRef(phase.kind);
+  useLayoutEffect(() => {
+    phaseKindRef.current = phase.kind;
+  });
+
+  const roundsSession = useMemo<FreeSession>(
+    () => ({
+      checkpoint() {
+        // When a round is already resting or finished, the normal round transition checks the limit.
+        if (phaseKindRef.current !== 'playing') return;
+        limitSession.checkpoint();
+      },
+      hold: limitSession.hold,
+    }),
+    [limitSession],
+  );
+  const onRecordPractice = useCallback(() => {
+    recordPracticeDay(definition.id);
+  }, [definition.id, recordPracticeDay]);
+
+  const contentBand = contentBandAt(definition, lookBand, phase.difficulty);
 
   const { level, key, unreached } = useMemo(
     () =>
       drawRound({
         sessionSeed,
         round: phase.round,
-        generate: (seed) => definition.generateLevel(seed, phase.difficulty, band),
+        generate: (seed) => definition.generateLevel(seed, phase.difficulty, contentBand, lookBand),
         keyOf: (each) => questionOf(definition, each),
         asked: phase.asked,
         wanted: wantedKeys(phase.review, phase.round, phase.difficulty),
@@ -665,7 +792,17 @@ function RoundsRun({
             canFollow: (each) => definition.canFollow?.(phase.previousLevel, each) ?? true,
           }),
       }),
-    [definition, sessionSeed, phase.round, phase.difficulty, phase.asked, phase.previousLevel, phase.review, band],
+    [
+      definition,
+      sessionSeed,
+      phase.round,
+      phase.difficulty,
+      phase.asked,
+      phase.previousLevel,
+      phase.review,
+      contentBand,
+      lookBand,
+    ],
   );
 
   // Stable, so the round's kit is made once. The effect below does the work.
@@ -676,9 +813,27 @@ function RoundsRun({
   const onRoundEnded = useEffectEvent((outcome: RoundResult) => {
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
-    const saved = progress.progressOf(definition.id);
+    const saved = progressOf(definition.id);
+    const nowMs = kitScheduler.now();
+    const today = localDateKey(new Date(nowMs));
     const history = saved?.recentRounds ?? [];
-    const next = nextDifficulty(played, [...history, { ...outcome, level: played }], range, band, saved?.hadCleanRound);
+    const updatedRounds = [...history, { ...outcome, level: played, lookBand, at: nowMs }];
+    const candidateProgress = {
+      ...(saved ?? { recentRounds: [], daysPracticed: [] }),
+      recentRounds: updatedRounds,
+    };
+    const secured = securedAfter(candidateProgress, lookBand);
+    const nextWindow = levelWindow(definition, lookBand, reach, {
+      ...candidateProgress,
+      ...(secured === undefined ? {} : { secured }),
+    });
+    const next = nextDifficulty(
+      played,
+      updatedRounds,
+      { min: nextWindow.min, max: nextWindow.max },
+      lookBand,
+      saved?.hadCleanRound,
+    );
     const reviewed =
       definition.review === true
         ? reviewAfter(phase.review, saved?.missed ?? [], {
@@ -687,9 +842,10 @@ function RoundsRun({
             clean: outcome.mistakes === 0 && outcome.hintsUsed === 0,
             difficulty: played,
             unreached,
+            today,
           })
         : null;
-    progress.recordRound(definition.id, { ...outcome, level: played }, next, reviewed?.missed);
+    recordRound(definition.id, { ...outcome, level: played, lookBand }, next, reviewed?.missed, secured);
     const roundsDone = phase.round + 1;
     const after = {
       round: roundsDone,
@@ -715,15 +871,19 @@ function RoundsRun({
     return <FinishScreen definition={definition} onPlayAgain={playAgain} />;
   }
   return (
-    <Frame definition={definition} player={player} resting={phase.kind === 'resting'}>
+    <Frame definition={definition} player={player} resting={phase.kind === 'resting' || closing}>
       <Round
         key={phase.round}
         definition={definition}
-        band={band}
+        lookBand={lookBand}
+        contentBand={contentBand}
         level={level}
         player={player}
         round={phase.round}
         onRoundComplete={onRoundComplete}
+        onRecordPractice={onRecordPractice}
+        session={roundsSession}
+        rest={closingRest}
       />
     </Frame>
   );
@@ -736,11 +896,13 @@ type SequencePhase =
 
 function SequenceRun({
   definition,
-  band,
+  lookBand,
+  contentBand,
   player,
 }: {
   definition: Extract<ActivityDefinition, { kind: 'sequence' }>;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   player: Player;
 }) {
   const testInfo = useTestInfo();
@@ -756,8 +918,8 @@ function SequenceRun({
 
   const step = phase.kind === 'picking' ? null : phase.step;
   const level = useMemo(
-    () => (step === null ? null : definition.generateLevel(roundSeed(sessionSeed, step), step, band)),
-    [definition, sessionSeed, step, band],
+    () => (step === null ? null : definition.generateLevel(roundSeed(sessionSeed, step), step, contentBand, lookBand)),
+    [definition, sessionSeed, step, contentBand, lookBand],
   );
 
   const onRoundComplete = useCallback(() => {
@@ -766,11 +928,13 @@ function SequenceRun({
     );
   }, []);
   // Solving opens the next step at once; the record never moves back, so solving an earlier step
-  // again changes nothing. Depends on the stable `recordStep` so recording progress never rebuilds
-  // the round's kit mid-step.
+  // again changes nothing. Only solving the final step marks `lastStepSolved` for this contentBand.
+  // Depends on the stable `recordStep` so recording progress never rebuilds the round's kit mid-step.
   const onStepSolved = useCallback(() => {
-    if (step !== null) recordStep(definition.id, Math.min(step + 1, lastStep));
-  }, [definition.id, lastStep, recordStep, step]);
+    if (step !== null) {
+      recordStep(definition.id, Math.min(step + 1, lastStep), step === lastStep ? contentBand : undefined);
+    }
+  }, [contentBand, definition.id, lastStep, recordStep, step]);
   const onRecordPractice = useCallback(() => {
     recordPracticeDay(definition.id);
   }, [definition.id, recordPracticeDay]);
@@ -778,7 +942,7 @@ function SequenceRun({
   const onStepRest = useEffectEvent(() => {
     if (phase.kind !== 'resting') return;
     const next = Math.min(phase.step + 1, lastStep);
-    recordStep(definition.id, next);
+    recordStep(definition.id, next, phase.step === lastStep ? contentBand : undefined);
     player.afterRest(() => {
       continueOrClose(() => {
         if (phase.step === lastStep) setPhase({ kind: 'picking' });
@@ -806,7 +970,8 @@ function SequenceRun({
       <Round
         key={`${String(phase.step)}-${String(phase.visit)}`}
         definition={definition}
-        band={band}
+        lookBand={lookBand}
+        contentBand={contentBand}
         level={level}
         player={player}
         onRoundComplete={onRoundComplete}
@@ -819,24 +984,29 @@ function SequenceRun({
 
 function FreeRun({
   definition,
-  band,
+  lookBand,
+  contentBand,
   player,
 }: {
   definition: Extract<ActivityDefinition, { kind: 'free' }>;
-  band: Band;
+  lookBand: LookBand;
+  contentBand: ContentBand;
   player: Player;
 }) {
   const testInfo = useTestInfo();
   const { recordPracticeDay } = useProgress();
   const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
-  const level = useMemo(() => definition.generateLevel(sessionSeed, band), [definition, sessionSeed, band]);
+  const level = useMemo(
+    () => definition.generateLevel(sessionSeed, contentBand, lookBand),
+    [definition, sessionSeed, contentBand, lookBand],
+  );
   const onRoundComplete = useCallback(() => {
     throw new Error(`Activity ${definition.id} is free play, which has no rounds to complete.`);
   }, [definition.id]);
   const onRecordPractice = useCallback(() => {
     recordPracticeDay(definition.id);
   }, [definition.id, recordPracticeDay]);
-  const { session, closing, rest } = useFreeSession(player);
+  const { session, closing, rest } = useSessionCheckpoint(player, { idleCheck: true });
   const freeSession = useMemo<FreeSession>(
     () => ({
       checkpoint() {
@@ -851,7 +1021,8 @@ function FreeRun({
     <Frame definition={definition} player={player} resting={closing}>
       <Round
         definition={definition}
-        band={band}
+        lookBand={lookBand}
+        contentBand={contentBand}
         level={level}
         player={player}
         onRoundComplete={onRoundComplete}
@@ -867,13 +1038,15 @@ function FreeRun({
 const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 /**
- * Free play has no rounds to end, so the session length is checked at calm moments: when the
- * activity calls `kit.checkpoint()`, and after IDLE_CHECK_MS with no input, so an activity that
- * forgets to call it still ends on time. A hold, such as a robot run or a carried item, makes the
- * check wait until the last hold lets go. When the limit is reached the stage rests, as between
- * rounds, and the closing screen follows. Leaving unmounts the activity, which saves its state.
+ * Checks the session length at calm points (`kit.checkpoint()`), and in free play also after
+ * IDLE_CHECK_MS with no input. A hold, such as a robot run or a carried item, makes the check
+ * wait until the last hold lets go. When the limit is reached the stage rests, as between rounds,
+ * and the closing screen follows. Leaving unmounts the activity, which saves its state.
  */
-function useFreeSession(player: Player): { session: FreeSession; closing: boolean; rest: RestGate } {
+function useSessionCheckpoint(
+  player: Player,
+  { idleCheck }: { readonly idleCheck: boolean },
+): { session: FreeSession; closing: boolean; rest: RestGate } {
   const navigate = useNavigate();
   const { isLimitReached } = useSessionLength();
   const { visit, afterRest } = player;
@@ -907,10 +1080,11 @@ function useFreeSession(player: Player): { session: FreeSession; closing: boolea
     };
   }, [checkpoint]);
 
-  // The shell's own check after a while with no input. Each input starts the wait again. No
+  // Free play's own check after a while with no input. Each input starts the wait again. No
   // clock arithmetic: the page clock reads fractions, and a quiet time measured a hair short of
   // the wait once scheduled a wait of a hair that ran again at the same instant forever.
   useEffect(() => {
+    if (!idleCheck) return undefined;
     let cancel = (): void => undefined;
     const wait = (): void => {
       cancel();
@@ -926,7 +1100,7 @@ function useFreeSession(player: Player): { session: FreeSession; closing: boolea
       for (const stop of stops) stop();
       cancel();
     };
-  }, [checkpoint, visit]);
+  }, [checkpoint, idleCheck, visit]);
 
   const session = useMemo(() => ({ checkpoint, hold }), [checkpoint, hold]);
   return { session, closing, rest };

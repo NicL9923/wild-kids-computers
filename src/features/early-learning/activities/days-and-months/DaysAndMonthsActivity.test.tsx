@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -14,7 +15,7 @@ describe('DaysAndMonthsActivity anchored wrap-around order', () => {
     render(
       <DaysAndMonthsActivity
         level={{ mode: 'order', cycle: 'days', run: [5, 6, 0, 1], anchored: true, tiles: [1, 0, 6] }}
-        band='band-6-8'
+        band={asLookBand('band-6-8')}
         kit={fake.kit}
       />,
     );

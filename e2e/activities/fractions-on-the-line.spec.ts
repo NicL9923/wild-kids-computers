@@ -89,7 +89,8 @@ forEachBand(activity.bands, (band) => {
 
   test('fits targets at every review size', async () => {
     const { max } = rangeOf(activity, band);
-    const targetSelector = '[data-choice]';
+    const level = generateLevel(roundSeed(SEED, 0), max, band);
+    const targetSelector = level.mode === 'place' || level.mode === 'jump' ? '.line-spot' : '[data-choice]';
     await expectTargetsFit(
       {
         activity,

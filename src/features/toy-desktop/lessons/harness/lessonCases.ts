@@ -3,7 +3,7 @@
  * over all lessons share. A test in deadEnds.test.ts fails when a lesson is missing here.
  */
 import type { ActivityDefinition, RoundsActivityInput } from '../../../../core/activityKit/defineActivity.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../../../core/bands.ts';
 import controlsActivity from '../controls/activity.ts';
 import { controlSteps } from '../controls/steps.ts';
 import copyPasteActivity from '../copy-and-paste/activity.ts';
@@ -56,7 +56,7 @@ function lesson<L extends LessonLevel>(
   return {
     definition,
     round: (seed, difficulty, band) => {
-      const level = definition.generateLevel(seed, difficulty, band);
+      const level = definition.generateLevel(seed, difficulty, asContentBand(band), asLookBand(band));
       return { level, steps: steps(level), told: told(level) };
     },
   };
@@ -99,6 +99,8 @@ export const NOT_A_DESKTOP = new Set([
   'count-it-and-chart-it',
   'is-it-real',
   'toy-computer-jobs',
+  'pause-and-choose',
+  'how-a-message-travels',
 ]);
 
 /** Each band's easiest and hardest difficulty, with a few seeds each. */

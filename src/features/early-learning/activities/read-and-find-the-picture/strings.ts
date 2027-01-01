@@ -42,9 +42,10 @@ export const strings = defineStrings('read-and-find-the-picture', {
   'subject-normal-owl': { text: 'The owl' },
   'subject-big-owl': { text: 'The big owl' },
   'subject-little-owl': { text: 'The little owl' },
-  // Ending phrases (5 places x 3 physically real prepositions = 15 clips).
+  // Ending phrases (4 decodable places x their physically real prepositions).
   'end-on-bed': { text: 'is on the bed.' },
   'end-in-bed': { text: 'is in the bed.' },
+  'end-next-to-bed': { text: 'is next to the bed.' },
   'end-under-bed': { text: 'is under the bed.' },
   'end-on-van': { text: 'is on the van.' },
   'end-in-van': { text: 'is in the van.' },
@@ -55,9 +56,6 @@ export const strings = defineStrings('read-and-find-the-picture', {
   'end-on-tent': { text: 'is on the tent.' },
   'end-in-tent': { text: 'is in the tent.' },
   'end-next-to-tent': { text: 'is next to the tent.' },
-  'end-on-chair': { text: 'is on the chair.' },
-  'end-under-chair': { text: 'is under the chair.' },
-  'end-next-to-chair': { text: 'is next to the chair.' },
 });
 
 const BY_KEY: Readonly<Record<string, StringHandle>> = strings;

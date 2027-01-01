@@ -21,10 +21,30 @@ const versions = readdirSync(FIXTURES, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
+const legacyActivitiesSchema = z.record(z.string(), z.unknown());
+const legacyActivitySchema = z.looseObject({ missed: z.array(z.string()) });
+
 /** What a saved document holds besides its version, which a migration raises. */
-function savedValue(text: string): Record<string, unknown> {
+function savedValue(text: string, file: string): Record<string, unknown> {
   const { version, ...rest } = z.looseObject({ version: z.int() }).parse(JSON.parse(text));
   expect(version).toBeGreaterThan(0);
+  // Progress v2 -> v3 turns legacy missed key strings into { key, missedOn: null, cleanDays: [] }.
+  if (file.endsWith('/progress.json') && version < 3) {
+    const parsedActivities = legacyActivitiesSchema.safeParse(rest.activities);
+    if (parsedActivities.success) {
+      const activities: Record<string, unknown> = {};
+      for (const [id, entry] of Object.entries(parsedActivities.data)) {
+        const parsedEntry = legacyActivitySchema.safeParse(entry);
+        activities[id] = parsedEntry.success
+          ? {
+              ...parsedEntry.data,
+              missed: parsedEntry.data.missed.map((key) => ({ key, missedOn: null, cleanDays: [] })),
+            }
+          : entry;
+      }
+      return { ...rest, activities };
+    }
+  }
   return rest;
 }
 
@@ -47,7 +67,7 @@ async function install(version: string) {
 
 describe('saved data from earlier releases', () => {
   it('has a folder for every release so far', () => {
-    expect(versions).toEqual(expect.arrayContaining(['0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0']));
+    expect(versions).toEqual(expect.arrayContaining(['0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0', '0.6.0']));
   });
 
   it('holds every kind of document in the folder of the version in package.json', async () => {
@@ -90,7 +110,7 @@ describe('saved data from earlier releases', () => {
       expect(documents.length).toBeGreaterThanOrEqual(6);
       for (const file of documents) {
         const name = requireDocumentName(file.slice(0, -'.json'.length));
-        const saved = savedValue(await readFile(path.join(data, file), 'utf8'));
+        const saved = savedValue(await readFile(path.join(data, file), 'utf8'), file);
         const loaded = await loadDocument(store.documents, name, specFor(name));
         // A migration may add to a document. What was saved must still be there.
         expect(['loaded', 'migrated'], file).toContain(loaded.status);

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../activityShell/testing/fakeKit.ts';
+import { asContentBand, asLookBand } from '../../core/bands.ts';
 import { clearLocaleOverlay, setActiveLocale, setLocaleOverlay } from '../../core/strings/defineStrings.ts';
 import { spanishOverlay } from '../../registry/spanishBundle.ts';
 import controlsActivity from '../../features/toy-desktop/lessons/controls/activity.ts';
@@ -43,13 +44,13 @@ describe('Spanish rendered cards and step checks', () => {
       if (range === undefined) continue;
       for (let d = range.min; d <= range.max; d += 1) {
         for (const seed of seeds) {
-          const level = controlsActivity.generateLevel(seed, d, band);
+          const level = controlsActivity.generateLevel(seed, d, asContentBand(band), asLookBand(band));
           const textTarget = level.targets.find((target) => target.kind === 'text');
           if (textTarget === undefined) continue;
           textCardsChecked += 1;
 
           const { kit } = createFakeKit();
-          const { unmount } = render(<ControlsActivity level={level} band={band} kit={kit} />);
+          const { unmount } = render(<ControlsActivity level={level} band={asLookBand(band)} kit={kit} />);
           const row = document.querySelector('[data-target="text"] .ctl-typed');
           const shownOnCard = row?.textContent?.trim() ?? '';
           expect(shownOnCard.length, `${band} d${d} s${seed} empty card`).toBeGreaterThan(0);
@@ -91,13 +92,15 @@ describe('Spanish rendered cards and step checks', () => {
       if (range === undefined) continue;
       for (let d = range.min; d <= range.max; d += 1) {
         for (const seed of seeds) {
-          const level = oneClickActivity.generateLevel(seed, d, band);
+          const level = oneClickActivity.generateLevel(seed, d, asContentBand(band), asLookBand(band));
           const targetNode = getNode(level.desktop.fs, level.targetId);
           expect(targetNode, `${band} d${d} s${seed} missing target node`).toBeDefined();
           if (targetNode?.kind !== 'picture') continue;
 
           const { kit } = createFakeKit();
-          const { container, unmount } = render(<OneClickOrTwoActivity level={level} band={band} kit={kit} />);
+          const { container, unmount } = render(
+            <OneClickOrTwoActivity level={level} band={asLookBand(band)} kit={kit} />,
+          );
           const button = container.querySelector<HTMLElement>(`[data-item="${targetNode.name}"] .td-item-open`);
           expect(button, `${band} d${d} s${seed} missing item "${targetNode.name}"`).not.toBeNull();
           if (button === null) {

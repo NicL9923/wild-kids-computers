@@ -1,4 +1,4 @@
-import type { Band } from '../../../core/bands.ts';
+import { visualBand, type Band } from '../../../core/bands.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import type { EmojiId } from '../../../core/strings/shared/emoji.ts';
 import type { FillStyleId, StudioToolId } from '../studio/studioOptions.ts';
@@ -239,5 +239,6 @@ export const IDEA_CARDS: readonly IdeaCard[] = [
 ];
 
 export function ideaCardsFor(band: Band): readonly IdeaCard[] {
-  return IDEA_CARDS.filter((card) => card.band === band);
+  const target = visualBand(band);
+  return IDEA_CARDS.filter((card) => card.band === target);
 }

@@ -6,6 +6,7 @@ import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { afterSpeech } from '../harness/afterSpeech.ts';
 import { GrownUpIcon, LeaveIcon } from '../harness/SafetyIcons.tsx';
+import { isTalkative } from '../harness/talkative.ts';
 import { useStallHint } from '../harness/useStallHint.ts';
 import { CHOICES, isSafe, MESSAGES, type Choice, type MessageId, type MessagesLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -98,7 +99,7 @@ export default function MessagesAndStrangersActivity({ level, band, kit }: Activ
 
   useStallHint(kit, done ? null : index, point);
 
-  const talkative = band !== 'band-9-12';
+  const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
 

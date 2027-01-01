@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { pressBeforeRender } from '../../../../activityShell/testing/keys.ts';
@@ -22,7 +23,7 @@ describe('fix the sentence when keys come faster than the screen draws', () => {
   it('counts both changes that take the text further away, and helps after the second', () => {
     const level = generateLevel(3, 1, 'band-6-8');
     const fake = createFakeKit();
-    render(<FixTheSentenceActivity level={level} band='band-6-8' kit={fake.kit} />);
+    render(<FixTheSentenceActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     // The field has focus from the start. Two stray letters each move the text further away.
     pressBeforeRender(['q', 'q']);
     expect(fake.calls.filter((call) => call.call === 'wrong')).toHaveLength(2);
@@ -43,7 +44,7 @@ describe('fix the sentence with a finger on a tablet', () => {
       pointerIsCoarse();
       const level = generateLevel(seed, difficulty, 'band-6-8');
       const fake = createFakeKit();
-      render(<FixTheSentenceActivity level={level} band='band-6-8' kit={fake.kit} />);
+      render(<FixTheSentenceActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
       const range = differingRange(level.start, level.target);
       if (range === null) throw new Error('A level starts with a slip');
       const replacement = level.target.slice(range.start, range.end + level.target.length - level.start.length);
@@ -59,7 +60,7 @@ describe('fix the sentence with a finger on a tablet', () => {
   it('lights the keys that help on the keyboard to tap', () => {
     pointerIsCoarse();
     const level = generateLevel(3, 1, 'band-6-8');
-    render(<FixTheSentenceActivity level={level} band='band-6-8' kit={createFakeKit().kit} />);
+    render(<FixTheSentenceActivity level={level} band={asLookBand('band-6-8')} kit={createFakeKit().kit} />);
     const marked = [...document.querySelectorAll('.screen-keys [data-mark="target"]')];
     expect(marked.map((key) => key.getAttribute('data-key'))).toEqual(['Backspace']);
   });
@@ -68,14 +69,14 @@ describe('fix the sentence with a finger on a tablet', () => {
     pointerIsCoarse();
     const level = generateLevel(3, 1, 'band-6-8');
     const fake = createFakeKit();
-    render(<FixTheSentenceActivity level={level} band='band-6-8' kit={fake.kit} />);
+    render(<FixTheSentenceActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
     const said = fake.calls.find((call) => call.call === 'instruction');
     expect(said?.ids).toContain(strings.tipBackspaceTouch.id);
   });
 
   it('types the letters of the sentence on a keyboard for another script', () => {
     const level = generateLevel(3, 1, 'band-6-8');
-    render(<FixTheSentenceActivity level={level} band='band-6-8' kit={createFakeKit().kit} />);
+    render(<FixTheSentenceActivity level={level} band={asLookBand('band-6-8')} kit={createFakeKit().kit} />);
     const before = field().value;
     const press = RUSSIAN.pressFor('ф');
     if (press === null) throw new Error('Russian types ф');

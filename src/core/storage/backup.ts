@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { isAgeRestricted, type VisibilityActivity } from '../activityKit/visibility.ts';
+import { isBandAtLeast, type Band } from '../bands.ts';
 import { BridgeError, type DocumentStore, type PictureStore, type WorkStore } from '../platform/bridge.ts';
 import { MAX_BACKUP_BYTES, MAX_DOCUMENT_BYTES, MAX_WORK_ASSETS } from '../platform/limits.ts';
 import { documentNames, WORK_KINDS, type DocumentName, type WorkKind } from '../platform/names.ts';
@@ -16,10 +18,10 @@ import { localDateKey } from './progress.ts';
 import {
   MAX_PROFILES,
   profileSchema,
-  progressDocument,
   progressDocumentForBand,
   settingsDocument,
   type Profile,
+  type Settings,
 } from './schemas.ts';
 import { checkPng, PICTURE_PNG_LIMITS, THUMBNAIL_PNG_LIMITS } from './pngCheck.ts';
 import { validateWork } from './works.ts';
@@ -189,7 +191,11 @@ export async function createBackup(
   for (const profile of family.profiles) {
     const pid = profile.id;
     const settings = await addDocument(documentNames.settings(pid), settingsPath(pid), passes(settingsDocument));
-    const progress = await addDocument(documentNames.progress(pid), progressPath(pid), passes(progressDocument));
+    const progress = await addDocument(
+      documentNames.progress(pid),
+      progressPath(pid),
+      passes(progressDocumentForBand(profile.band)),
+    );
     const activities: string[] = [];
     for (const activity of await source.documents.activities(pid)) {
       const name = documentNames.activity(pid, activity);
@@ -313,8 +319,38 @@ interface CheckedChild {
   readonly works: readonly CheckedWork[];
 }
 
+/** Optional catalog data used to strip age-restricted items when restoring a backup. */
+interface RestoreBandRules {
+  readonly activities?: readonly Pick<VisibilityActivity, 'id' | 'area' | 'bands' | 'restrictedTo'>[];
+  readonly restrictedLessons?: Readonly<Record<string, Band>>;
+}
+
+/** Removes any age-restricted activity or lesson entries that are not allowed for `band`. */
+function validateSettingsForBand(settings: Settings, band: Band, rules?: RestoreBandRules): Settings {
+  if (rules === undefined) return settings;
+  const activitiesById = new Map((rules.activities ?? []).map((activity) => [activity.id, activity]));
+  const allowedActivity = (id: string): boolean => {
+    const activity = activitiesById.get(id);
+    return activity === undefined || !isAgeRestricted(activity, band);
+  };
+  const restrictedLessons = rules.restrictedLessons ?? {};
+  const allowedLesson = (lessonId: string): boolean => {
+    const minBand = restrictedLessons[lessonId];
+    return minBand === undefined || isBandAtLeast(band, minBand);
+  };
+  return {
+    ...settings,
+    shownActivities: settings.shownActivities.filter(allowedActivity),
+    foundActivities: settings.foundActivities.filter(allowedActivity),
+    openedRestricted: settings.openedRestricted.filter(allowedLesson),
+  };
+}
+
 /** Checks every part of a backup and returns what to write. Throws BackupError. */
-async function readBackupFile(bytes: Uint8Array): Promise<{ createdAt: number; children: CheckedChild[] }> {
+async function readBackupFile(
+  bytes: Uint8Array,
+  rules?: RestoreBandRules,
+): Promise<{ createdAt: number; children: CheckedChild[] }> {
   if (bytes.length > MAX_BACKUP_BYTES) throw new BackupError('too-large');
   const files = readZip(bytes);
   const manifestBytes = files?.get(MANIFEST);
@@ -391,7 +427,12 @@ async function readBackupFile(bytes: Uint8Array): Promise<{ createdAt: number; c
     const pid = entry.profile.id;
     const documents: Array<CheckedChild['documents'][number]> = [];
     if (entry.settings) {
-      documents.push({ name: documentNames.settings, text: migrated(take(settingsPath(pid)), settingsDocument) });
+      const parsedSettings = parseDocument(text(take(settingsPath(pid))), settingsDocument);
+      if (!parsedSettings.ok) {
+        throw new BackupError(parsedSettings.reason === 'future-version' ? 'newer' : 'damaged');
+      }
+      const checkedSettings = validateSettingsForBand(parsedSettings.value, entry.profile.band, rules);
+      documents.push({ name: documentNames.settings, text: JSON.stringify(checkedSettings) });
     }
     if (entry.progress) {
       const spec = progressDocumentForBand(entry.profile.band);
@@ -463,7 +504,7 @@ export interface RestoreTarget {
   readonly works: Pick<WorkStore, 'save'>;
 }
 
-export interface RestoreOptions {
+export interface RestoreOptions extends RestoreBandRules {
   /** How many profiles the list holds now. */
   readonly profileCount: number;
   /** Lists the restored child, such as the session's adoptProfile. */
@@ -492,7 +533,7 @@ export async function restoreBackup(
   bytes: Uint8Array,
   options: RestoreOptions,
 ): Promise<RestoreResult> {
-  const { children } = await readBackupFile(bytes);
+  const { children } = await readBackupFile(bytes, options);
   const room = Math.max(MAX_PROFILES - options.profileCount, 0);
   const added: Profile[] = [];
   const skipped = Math.max(children.length - room, 0);

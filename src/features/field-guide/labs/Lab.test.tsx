@@ -9,6 +9,7 @@ import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { Lab, type LabProps, type LabTopic } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
 import { buildTuneChallenge } from './Music.tsx';
+import { buildContrastRounds } from './musicContrasts.ts';
 import { buildClockGoals, turnClockHand } from './Time.tsx';
 import { strings } from './strings.ts';
 
@@ -66,6 +67,8 @@ const clockWrap = (root: HTMLElement) => {
   vi.spyOn(found, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 200));
   return found;
 };
+
+const pictures = () => [...document.querySelectorAll('.wk-lab-sound-svg')].map((svg) => svg.innerHTML);
 
 describe('field guide labs', () => {
   it('starts after the host clears the previous lesson speech and cancels on rapid exit', () => {
@@ -227,9 +230,9 @@ describe('field guide labs', () => {
     click(strings.melody);
     click(strings.play);
     expect(sounds().slice(-4)).toEqual([
-      ['set', 293.66, 0],
-      ['set', 293.66, 0.68],
-      ['set', 329.63, 1.36],
+      ['set', 392, 0],
+      ['set', 392, 0.68],
+      ['set', 523.25, 1.36],
       ['set', 261.63, 2.04],
     ]);
     const bus = audio.oscillators.at(-1)?.output?.output;
@@ -652,5 +655,115 @@ describe('field guide labs', () => {
       expect(time()).not.toBe(afterHour);
       view.unmount();
     }
+  });
+
+  it('runs Listen and compare rounds with synced header prompt, stable pressed tabs, and playable sound cards', () => {
+    const audio = new FakeAudioContext();
+    vi.stubGlobal('AudioContext', function () {
+      return audio.asAudioContext();
+    });
+    const { speak, show } = open('music', 'band-6-8', undefined, 12);
+    expect(button(strings.freePlay).getAttribute('aria-pressed')).toBe('true');
+    expect(button(strings.copyTune).getAttribute('aria-pressed')).toBe('false');
+    expect(button(strings.listenCompare).getAttribute('aria-pressed')).toBe('false');
+
+    click(strings.copyTune);
+    expect(button(strings.copyTune).getAttribute('aria-pressed')).toBe('true');
+    expect(button(strings.freePlay).getAttribute('aria-pressed')).toBe('false');
+    expect(show).toHaveBeenLastCalledWith(strings.copyTunePrompt);
+
+    click(strings.listenCompare);
+    expect(button(strings.listenCompare).getAttribute('aria-pressed')).toBe('true');
+    expect(button(strings.freePlay).getAttribute('aria-pressed')).toBe('false');
+    expect(button(strings.copyTune).getAttribute('aria-pressed')).toBe('false');
+
+    const roundBox = document.querySelector('.wk-lab-contrast');
+    expect(roundBox).not.toBeNull();
+    expect(audio.oscillators.length).toBeGreaterThan(0);
+
+    const firstRound = buildContrastRounds('band-6-8', 12)[0];
+    if (!firstRound) throw new Error('Missing contrast round');
+    expect(show).toHaveBeenLastCalledWith(firstRound.prompt);
+
+    const soundCards = document.querySelectorAll('.wk-lab-sound-card');
+    expect(soundCards.length).toBe(firstRound.sound.kind === 'instrument' ? 1 : 2);
+    audio.oscillators.length = 0;
+    const firstCard = soundCards[0];
+    if (firstCard instanceof HTMLButtonElement) fireEvent.click(firstCard);
+    expect(audio.oscillators.length).toBeGreaterThan(0);
+
+    const wrongOption = firstRound.options.find((opt) => opt.id !== firstRound.answer);
+    const answerOption = firstRound.options.find((opt) => opt.id === firstRound.answer);
+    if (!wrongOption || !answerOption) throw new Error('Missing options');
+
+    const wrongBtn = screen.getByRole('button', { name: wrongOption.label.text });
+    const answerBtn = screen.getByRole('button', { name: answerOption.label.text });
+    fireEvent.click(wrongBtn);
+    expect(wrongBtn.dataset.tried).toBe('true');
+    fireEvent.click(wrongBtn);
+    expect(answerBtn.dataset.hint).toBe('true');
+    fireEvent.click(answerBtn);
+    expect(screen.getByRole('button', { name: strings.nextSound.text })).toBeTruthy();
+    expect(speak).toHaveBeenCalledWith(firstRound.because);
+    expect(show).toHaveBeenLastCalledWith(firstRound.because);
+    click(strings.nextSound);
+    expect(screen.queryByRole('button', { name: strings.nextSound.text })).toBeNull();
+  });
+
+  it('shows what the two sounds are like only once the round is answered, or when there is no sound', () => {
+    const { props, rerender } = open('music', 'band-6-8', undefined, 12);
+    click(strings.listenCompare);
+    const [first, second] = pictures();
+    expect(first).toBe(second);
+
+    const round = buildContrastRounds('band-6-8', 12)[0];
+    const answer = round?.options.find((option) => option.id === round.answer);
+    if (answer === undefined) throw new Error('Missing answer');
+    fireEvent.click(screen.getByRole('button', { name: answer.label.text }));
+    expect(new Set(pictures()).size).toBe(2);
+
+    click(strings.nextSound);
+    expect(new Set(pictures()).size).toBe(1);
+    rerender(<Lab {...props} muted />);
+    expect(new Set(pictures()).size).toBe(2);
+  });
+
+  it('plays a new sound only after its instruction, and not at all if the child has moved on', async () => {
+    const audio = new FakeAudioContext();
+    vi.stubGlobal('AudioContext', function () {
+      return audio.asAudioContext();
+    });
+    let speech = Promise.withResolvers<void>();
+    const speechSettled = () => {
+      speech = Promise.withResolvers<void>();
+      return speech.promise;
+    };
+    const voiceEnds = () =>
+      act(async () => {
+        speech.resolve();
+        await speech.promise;
+      });
+    const { props, rerender, advance } = open('music', 'band-6-8', undefined, 12);
+    rerender(<Lab {...props} speechSettled={speechSettled} />);
+
+    click(strings.copyTune);
+    advance(1000);
+    expect(audio.oscillators).toHaveLength(0);
+    await voiceEnds();
+    expect(audio.oscillators.length).toBeGreaterThan(0);
+
+    audio.oscillators.length = 0;
+    click(strings.listenCompare);
+    advance(1000);
+    click(strings.freePlay);
+    await voiceEnds();
+    expect(audio.oscillators).toHaveLength(0);
+
+    // Turning the voice off ends the instruction. The sound that waited for it stays silent too.
+    click(strings.listenCompare);
+    advance(1000);
+    rerender(<Lab {...props} speechSettled={speechSettled} muted />);
+    await voiceEnds();
+    expect(audio.oscillators).toHaveLength(0);
   });
 });

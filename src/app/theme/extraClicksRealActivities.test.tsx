@@ -14,7 +14,7 @@ import { AudioProvider } from '../../audio/AudioProvider.tsx';
 import { createAudioEngine } from '../../audio/audioEngine.ts';
 import { CONTINUOUS } from '../../audio/sfx/continuous.ts';
 import { ONE_SHOTS } from '../../audio/sfx/oneShots.ts';
-import type { Band } from '../../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../core/bands.ts';
 import { documentNames } from '../../core/platform/names.ts';
 import { appDocument, profilesDocument, progressDocument } from '../../core/storage/schemas.ts';
 import numberRow from '../../features/computer-skills/activities/number-row/activity.ts';
@@ -94,7 +94,9 @@ async function mountRealActivity(
   const activityRoute = createRoute({
     getParentRoute: () => root,
     path: '/play',
-    component: () => <ActivityRun definition={definition} band={band} />,
+    component: () => (
+      <ActivityRun definition={definition} lookBand={asLookBand(band)} contentBand={asContentBand(band)} />
+    ),
   });
   const router = createRouter({
     routeTree: root.addChildren([activityRoute]),

@@ -102,6 +102,11 @@ export const LETTER_RECIPES: Readonly<Record<string, LetterRecipe>> = Object.fre
     stretch: { source: '/ˈʌʃːːː/', speed: 0.55, fromMs: 200, toMs: 400, voiced: false },
     levelDb: -23,
   },
+  'reading-phonics.ng': {
+    kind: 'held',
+    stretch: { source: '/ˈɑŋː/', speed: 0.55, fromMs: 240, toMs: 340, voiced: true },
+    levelDb: -21,
+  },
   'letter-sounds.th': { kind: 'clipped', keepMs: 120 },
   'letter-sounds.ch': { kind: 'clipped', keepMs: 90 },
 });

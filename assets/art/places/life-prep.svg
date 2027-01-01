@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
+  <!-- Life prep backdrop: a calm sunlit study wall with a shelf, planner board, and wooden desk. -->
+  <rect width="1600" height="1000" fill="#e2ece6"/>
+  <rect y="780" width="1600" height="220" fill="#c9b497"/>
+  <rect y="766" width="1600" height="18" fill="#9c805d"/>
+  <!-- left wall calendar and memo board -->
+  <g>
+    <rect x="70" y="310" width="250" height="230" rx="18" fill="#c8d8ce" stroke="#8aa395" stroke-width="6"/>
+    <rect x="96" y="336" width="198" height="36" rx="8" fill="#2e6e5e"/>
+    <g fill="#fffaf0">
+      <rect x="96" y="388" width="42" height="36" rx="6"/>
+      <rect x="148" y="388" width="42" height="36" rx="6"/>
+      <rect x="200" y="388" width="42" height="36" rx="6"/>
+      <rect x="252" y="388" width="42" height="36" rx="6"/>
+      <rect x="96" y="436" width="42" height="36" rx="6"/>
+      <rect x="148" y="436" width="42" height="36" rx="6"/>
+      <rect x="200" y="436" width="42" height="36" rx="6"/>
+      <rect x="252" y="436" width="42" height="36" rx="6"/>
+    </g>
+    <circle cx="169" cy="454" r="10" fill="#f5c542"/>
+  </g>
+  <!-- subtle desk lines -->
+  <path d="M120 860h340M1140 860h340" stroke="#b49b7c" stroke-width="8" stroke-linecap="round"/>
+</svg>

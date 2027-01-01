@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createKit, createTally } from '../../../../activityShell/kit.ts';
 import { createManualScheduler } from '../../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../../core/activityKit/scope.ts';
-import type { Band } from '../../../../core/bands.ts';
+import { asContentBand, asLookBand, type Band } from '../../../../core/bands.ts';
 import { screenKit } from '../harness/screenKit.ts';
 import { STALL_HINT_MS } from '../harness/useStallHint.ts';
 import { generateLevel, MESSAGES, type Choice, type MessageId } from './level.ts';
@@ -14,7 +14,7 @@ import { strings } from './strings.ts';
 function start(difficulty = 1, seed = 5, band: Band = 'band-6-8') {
   const level = generateLevel(seed, difficulty, band);
   const made = screenKit('messages-and-strangers');
-  const view = render(<MessagesAndStrangersActivity level={level} band={band} kit={made.kit} />);
+  const view = render(<MessagesAndStrangersActivity level={level} band={asLookBand(band)} kit={made.kit} />);
   const button = (choice: Choice) => {
     const found = view.container.querySelector<HTMLButtonElement>(`[data-choice="${choice}"]`);
     if (found === null) throw new Error(`no ${choice} button`);
@@ -128,7 +128,11 @@ describe('Messages and strangers', () => {
       cleanup();
       const made = screenKit('messages-and-strangers');
       const view = render(
-        <MessagesAndStrangersActivity level={{ messages: [target.id] }} band='band-9-12' kit={made.kit} />,
+        <MessagesAndStrangersActivity
+          level={{ messages: [target.id] }}
+          band={asLookBand('band-9-12')}
+          kit={made.kit}
+        />,
       );
       const answer = view.container.querySelector<HTMLButtonElement>('[data-choice="answer"]');
       if (answer === null) throw new Error('no answer button');
@@ -177,7 +181,7 @@ describe('Messages and strangers', () => {
     const ballView = render(
       <MessagesAndStrangersActivity
         level={{ messages: ['friend-ball', 'dad-dinner'] }}
-        band='band-6-8'
+        band={asLookBand('band-6-8')}
         kit={again.kit}
       />,
     );
@@ -197,6 +201,8 @@ describe('Messages and strangers', () => {
     const spokenIds: string[] = [];
     let instruction: readonly string[] = [];
     const kit = createKit<never>({
+      lookBand: asLookBand('band-6-8'),
+      contentBand: asContentBand('band-6-8'),
       scope: createScope(scheduler),
       tally: createTally(),
       state: null,
@@ -234,7 +240,11 @@ describe('Messages and strangers', () => {
       },
     });
     const view = render(
-      <MessagesAndStrangersActivity level={{ messages: ['friend-ball', 'dad-dinner'] }} band='band-6-8' kit={kit} />,
+      <MessagesAndStrangersActivity
+        level={{ messages: ['friend-ball', 'dad-dinner'] }}
+        band={asLookBand('band-6-8')}
+        kit={kit}
+      />,
     );
     const show = view.container.querySelector<HTMLButtonElement>('[data-choice="show"]');
     if (show === null) throw new Error('no show button');

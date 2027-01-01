@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- pale butterfly eggs resting on a bright green leaf -->
+  <path d="M24 146C34 74 96 34 176 46c-8 66-54 114-126 116-10 0-20-6-26-16z" fill="#63b353" stroke="#2f4a22" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M36 144C74 112 118 82 164 56" fill="none" stroke="#3d6e2d" stroke-width="5" stroke-linecap="round"/>
+  <path d="M76 114l-14-26M110 92l-10-24M104 96l24 8M78 114l26 10" fill="none" stroke="#3d6e2d" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="86" cy="96" rx="13" ry="16" fill="#f7efc4" stroke="#2b2420" stroke-width="5"/>
+  <ellipse cx="82" cy="91" rx="4" ry="6" fill="#ffffff"/>
+  <ellipse cx="116" cy="84" rx="13" ry="16" fill="#f7efc4" stroke="#2b2420" stroke-width="5"/>
+  <ellipse cx="112" cy="79" rx="4" ry="6" fill="#ffffff"/>
+  <ellipse cx="102" cy="116" rx="13" ry="16" fill="#f7efc4" stroke="#2b2420" stroke-width="5"/>
+  <ellipse cx="98" cy="111" rx="4" ry="6" fill="#ffffff"/>
+</svg>

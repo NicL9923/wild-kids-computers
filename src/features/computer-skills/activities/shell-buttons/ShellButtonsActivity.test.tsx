@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { EXIT_PAUSE_MS, generateLevel, STEP_PAUSE_MS } from './level.ts';
@@ -10,7 +11,7 @@ afterEach(cleanup);
 function show(difficulty = 1) {
   const level = generateLevel(1, difficulty, 'band-3-5');
   const fake = createFakeKit();
-  const view = render(<ShellButtonsActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const view = render(<ShellButtonsActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const stage = () => view.container.querySelector<HTMLElement>('.sbtn-stage');
   const button = (id: 'exit' | 'replay' | 'sound' | 'next') => {
     const found = view.container.querySelector<HTMLButtonElement>(`[data-toy-button="${id}"]`);

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BANDS, DEFAULT_BAND } from '../core/bands.ts';
+import { CORE_BANDS, DEFAULT_BAND } from '../core/bands.ts';
 import { COLOR_PAIRINGS } from './colorPairings.ts';
 import { contrastRatio, MINIMUM_CONTRAST, relativeLuminance } from './contrast.ts';
 
@@ -18,7 +18,7 @@ const declarations = [...tokensCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([
 });
 
 const HIGH_CONTRAST_SELECTOR = "[data-contrast='high']";
-const LOOKS = [...BANDS.map((band) => `[data-band='${band}']`), HIGH_CONTRAST_SELECTOR] as const;
+const LOOKS = [...CORE_BANDS.map((band) => `[data-band='${band}']`), HIGH_CONTRAST_SELECTOR] as const;
 
 /** What a band or contrast look sees: the root values, with the look's own rules over them. */
 function colorTokens(selector: (typeof LOOKS)[number]): Map<string, string[]> {
@@ -119,6 +119,8 @@ const FILLS_WITHOUT_INK = new Set([
   // Solid shapes in the ink color: dots, the dark of an open doorway, a text caret.
   '--wk-color-text',
   '--wk-color-focus',
+  // The thumb of a switch that is on.
+  '--wk-color-on-primary',
 ]);
 
 describe('fills', () => {

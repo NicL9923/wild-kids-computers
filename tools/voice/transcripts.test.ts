@@ -14,6 +14,11 @@ describe('wordsMatch', () => {
     ['Sixth.', '6th'],
     ['I see a bee.', 'I see a bee'],
     ['Each costs two dollars.', 'Each costs $2.'],
+    ['Seven leaves one dollar.', 'Seven leaves $1.'],
+    ['the $14,000 deduction', 'the 14,000 dollar deduction'],
+    ['Check résumé', 'Check resume.'],
+    ['the tens and ones corners', "the tens and one's corners"],
+    ['Look at a W-2', 'Look at a W2'],
     ['Twenty-one', '21'],
     ['two hundred countries', '200 countries'],
     ['ate', '8.'],
@@ -37,6 +42,9 @@ describe('wordsMatch', () => {
     ['Knock knock', 'Knock, knock!'],
     ['nine one one', '9-1-1'],
     ['one thousand game coins', '1,000 game coins'],
+    ['after two thousand years', 'after 2000 years'],
+    ['over a hundred billion', 'over 100 billion'],
+    ['Maya and Devon', 'Meyer and Devin'],
     ['Click the link to whales', 'Click the link to Wales.'],
   ])('treats %j and %j as the same words', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(true);

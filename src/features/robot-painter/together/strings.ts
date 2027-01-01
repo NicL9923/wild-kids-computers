@@ -15,7 +15,6 @@ export const strings = defineStrings('together-robot-painter', {
   },
   'robot-new-pictures': {
     text: 'Take turns drawing a quick three-step path on paper for each other to copy.',
-    silent: 'parent',
   },
   'robot-free-draw': { text: 'Ask them what their robot drew and how they told it to.', silent: 'parent' },
 });

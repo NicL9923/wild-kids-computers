@@ -16,16 +16,10 @@ import { Screen } from './Screen.tsx';
 
 afterEach(cleanup);
 
-const placesWith = (onSelect: (id: HomePlaceId) => void): Record<HomePlaceId, HomeMapPlace> => {
-  const place = (id: HomePlaceId): HomeMapPlace => ({ label: `Go to ${id}`, onSelect: () => onSelect(id) });
-  return {
-    'paint-studio': place('paint-studio'),
-    'early-learning': place('early-learning'),
-    'toy-desktop': place('toy-desktop'),
-    'computer-skills': place('computer-skills'),
-    'robot-painter': place('robot-painter'),
-  };
-};
+const placesWith = (
+  onSelect: (id: HomePlaceId) => void,
+  ids: readonly HomePlaceId[] = HOME_PLACE_IDS,
+): HomeMapPlace[] => ids.map((id) => ({ id, label: `Go to ${id}`, onSelect: () => onSelect(id) }));
 
 const artFiles = (folder: string) =>
   readdirSync(path.resolve(import.meta.dirname, '../../../assets/art', folder))
@@ -59,12 +53,25 @@ describe('HomeMap', () => {
     expect(onSelect).toHaveBeenCalledWith('robot-painter');
   });
 
+  it('renders only the filtered list of places passed in', () => {
+    const onSelect = vi.fn<(id: HomePlaceId) => void>();
+    render(<HomeMap label='The meadow' places={placesWith(onSelect, ['paint-studio', 'robot-painter'])} />);
+    const map = screen.getByRole('navigation', { name: 'The meadow' });
+    expect(
+      within(map)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Go to paint-studio', 'Go to robot-painter']);
+  });
+
   it('overrides a place picture when provided', () => {
     const onSelect = vi.fn<(id: HomePlaceId) => void>();
-    const places = placesWith(onSelect);
-    places['early-learning'] = { ...places['early-learning'], picture: areaPicture('early-learning', 'band-9-12') };
+    const places = placesWith(onSelect).map((item) =>
+      item.id === 'early-learning' ? { ...item, picture: areaPicture('early-learning', 'band-9-12') } : item,
+    );
     render(<HomeMap label='The meadow' places={places} />);
     expect(areaPicture('early-learning', 'band-9-12')).not.toBe(areaPicture('early-learning', 'band-3-5'));
+    expect(areaPicture('early-learning', 'band-13-17')).toBe(areaPicture('early-learning', 'band-9-12'));
     const img = screen.getByRole('button', { name: 'Go to early-learning' }).querySelector('img');
     expect(img?.getAttribute('src')).toBe(areaPicture('early-learning', 'band-9-12'));
   });

@@ -7,6 +7,7 @@ export default defineActivity<IsItRealLevel>({
   area: 'toy-desktop',
   order: 190,
   bands: ['band-6-8', 'band-9-12'],
+  safety: true,
   goal: strings.goal,
   title: strings.title,
   icon: { emoji: 'thinking-face' },
@@ -14,7 +15,7 @@ export default defineActivity<IsItRealLevel>({
   inputs: ['click', 'keyboard'],
   difficulty: {
     'band-6-8': { min: 1, max: 3 },
-    'band-9-12': { min: 2, max: 5 },
+    'band-9-12': { min: 2, max: 6, past: 7 },
   },
   roundsPerSession: 4,
   generateLevel,

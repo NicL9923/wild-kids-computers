@@ -11,6 +11,7 @@ export default defineActivity<NumberRowLevel>({
   title: strings.title,
   icon: { art: 'tiles/number-row' },
   kind: 'rounds',
+  scales: 'per-band',
   inputs: ['keyboard'],
   difficulty: { 'band-3-5': { min: 1, max: 3 }, 'band-6-8': { min: 2, max: 6 } },
   roundsPerSession: 4,

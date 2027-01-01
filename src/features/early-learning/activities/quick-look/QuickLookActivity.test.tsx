@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import { generateLevel } from './level.ts';
@@ -12,7 +13,7 @@ describe('QuickLookActivity', () => {
   it('lets the child cover and look again repeatedly with no hint or mistake counted', () => {
     const level = generateLevel(12, 3, 'band-3-5');
     const fake = createFakeKit();
-    const { container } = render(<QuickLookActivity level={level} band='band-3-5' kit={fake.kit} />);
+    const { container } = render(<QuickLookActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const stage = container.querySelector('.ql-stage');
     expect(stage?.getAttribute('data-covered')).toBe('false');
 
@@ -34,7 +35,7 @@ describe('QuickLookActivity', () => {
   it('does not offer a cover toggle that leaves the dots visible after a hint', () => {
     const level = generateLevel(12, 3, 'band-3-5');
     const fake = createFakeKit();
-    const { container } = render(<QuickLookActivity level={level} band='band-3-5' kit={fake.kit} />);
+    const { container } = render(<QuickLookActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const cover = container.querySelector<HTMLButtonElement>('[data-action="cover"]');
     if (cover === null) throw new Error('Missing cover button');
     fireEvent.click(cover);
@@ -56,7 +57,7 @@ describe('QuickLookActivity', () => {
   it('switches the replayable instruction away from the leaf when a hint removes it before covering', () => {
     const level = generateLevel(12, 3, 'band-3-5');
     const fake = createFakeKit();
-    const { container } = render(<QuickLookActivity level={level} band='band-3-5' kit={fake.kit} />);
+    const { container } = render(<QuickLookActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
     const wrong = [...container.querySelectorAll<HTMLButtonElement>('[data-tried]')].filter(
       (button) => button.textContent !== String(level.answer),
     );

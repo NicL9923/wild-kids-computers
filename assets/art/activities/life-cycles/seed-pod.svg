@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- mature sunflower head dropping ripe seeds back to the ground -->
+  <path d="M100 182c-2-36-2-64 8-88" fill="none" stroke="#4e7a34" stroke-width="10" stroke-linecap="round"/>
+  <g fill="#f2b632" stroke="#8a5a14" stroke-width="4">
+    <ellipse cx="100" cy="36" rx="10" ry="20"/>
+    <ellipse cx="100" cy="112" rx="10" ry="20"/>
+    <ellipse cx="62" cy="74" rx="20" ry="10"/>
+    <ellipse cx="138" cy="74" rx="20" ry="10"/>
+    <ellipse cx="73" cy="47" rx="10" ry="18" transform="rotate(-45 73 47)"/>
+    <ellipse cx="127" cy="47" rx="10" ry="18" transform="rotate(45 127 47)"/>
+    <ellipse cx="73" cy="101" rx="10" ry="18" transform="rotate(45 73 101)"/>
+    <ellipse cx="127" cy="101" rx="10" ry="18" transform="rotate(-45 127 101)"/>
+  </g>
+  <circle cx="100" cy="74" r="28" fill="#6e4a26" stroke="#2b2420" stroke-width="5"/>
+  <g fill="#e8dfd2">
+    <circle cx="90" cy="66" r="3"/>
+    <circle cx="102" cy="64" r="3"/>
+    <circle cx="112" cy="70" r="3"/>
+    <circle cx="94" cy="78" r="3"/>
+    <circle cx="106" cy="82" r="3"/>
+  </g>
+  <!-- falling seeds -->
+  <ellipse cx="56" cy="144" rx="7" ry="11" fill="#52463c" stroke="#2b2420" stroke-width="3.5" transform="rotate(-15 56 144)"/>
+  <ellipse cx="138" cy="150" rx="7" ry="11" fill="#52463c" stroke="#2b2420" stroke-width="3.5" transform="rotate(15 138 150)"/>
+  <ellipse cx="74" cy="170" rx="7" ry="11" fill="#52463c" stroke="#2b2420" stroke-width="3.5" transform="rotate(10 74 170)"/>
+</svg>

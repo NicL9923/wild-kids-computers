@@ -145,16 +145,19 @@ describe('startingDifficulty', () => {
     expect(startingDifficulty({ difficulty: 5, recentRounds: [], daysPracticed: [] }, RANGE)).toBe(5);
   });
 
-  it('starts a new activity for ages 9 to 12 in the middle of the range', () => {
+  it('starts a new activity for ages 9 to 12 and 13 to 17 in the middle of the range', () => {
     expect(startingDifficulty(undefined, { min: 4, max: 8 }, 'band-9-12')).toBe(6);
+    expect(startingDifficulty(undefined, { min: 4, max: 8 }, 'band-13-17')).toBe(6);
     expect(startingDifficulty({ recentRounds: [], daysPracticed: [] }, { min: 4, max: 9 }, 'band-9-12')).toBe(6);
     expect(startingDifficulty(undefined, { min: 1, max: 10 }, 'band-9-12')).toBe(5);
+    expect(startingDifficulty(undefined, { min: 1, max: 10, past: 15 }, 'band-13-17')).toBe(5);
     expect(startingDifficulty({ difficulty: 4, recentRounds: [], daysPracticed: [] }, RANGE, 'band-9-12')).toBe(4);
   });
 
-  it('drops ages 9 to 12 by two on a hard round until their first clean round', () => {
+  it('drops ages 9 to 12 and 13 to 17 by two on a hard round until their first clean round', () => {
     const nineToTwelve = { min: 4, max: 9 };
     expect(nextDifficulty(6, [round(6, 3)], nineToTwelve, 'band-9-12')).toBe(4);
+    expect(nextDifficulty(6, [round(6, 3)], nineToTwelve, 'band-13-17')).toBe(4);
     // Two-choice second slip before a clean round also drops by two, clamped to the range.
     expect(nextDifficulty(7, [missed(7), missed(7)], nineToTwelve, 'band-9-12')).toBe(5);
     expect(nextDifficulty(5, [round(5, 3)], nineToTwelve, 'band-9-12')).toBe(4);
@@ -190,16 +193,26 @@ describe('clampDifficulty', () => {
 });
 
 describe('assertDifficultyRange', () => {
-  it.each([[{ min: 1, max: 1 }], [{ min: 1, max: 10 }], [{ min: 10, max: 10 }]])('accepts %j', (range) => {
+  it.each([
+    [{ min: 1, max: 1 }],
+    [{ min: 1, max: 10 }],
+    [{ min: 1, max: 20 }],
+    [{ min: 20, max: 20 }],
+    [{ min: 1, max: 10, past: 15 }],
+    [{ min: 1, max: 19, past: 20 }],
+  ])('accepts %j', (range) => {
     expect(() => assertDifficultyRange(range)).not.toThrow();
   });
 
   it.each([
-    [{ min: 0, max: 5 }, /must stay within 1 to 10, not 0 to 5/],
-    [{ min: 1, max: 11 }, /must stay within 1 to 10, not 1 to 11/],
+    [{ min: 0, max: 5 }, /must stay within 1 to 20, not 0 to 5/],
+    [{ min: 1, max: 21 }, /must stay within 1 to 20, not 1 to 21/],
     [{ min: 5, max: 4 }, /min above max: 5 to 4/],
     [{ min: 1.5, max: 4 }, /whole numbers/],
     [{ min: 1, max: 4.5 }, /whole numbers/],
+    [{ min: 1, max: 5, past: 5 }, /past limit must be above max \(5\) and at most 20, not 5/],
+    [{ min: 1, max: 5, past: 21 }, /past limit must be above max \(5\) and at most 20, not 21/],
+    [{ min: 1, max: 5, past: 6.5 }, /past limit must be a whole number/],
   ])('rejects %j', (range, reason) => {
     expect(() => assertDifficultyRange(range, 'band-3-5')).toThrow(reason);
   });

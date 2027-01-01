@@ -35,6 +35,70 @@
   line-height: var(--wk-line-height-tight);
 }
 
+.rf-story[data-has-picture='true'] {
+  display: flex;
+  align-items: center;
+  gap: var(--wk-space-item);
+}
+
+.rf-picture {
+  flex: none;
+  width: clamp(44px, 8vh, 72px);
+  height: clamp(44px, 8vh, 72px);
+  display: grid;
+  place-items: center;
+}
+
+.rf-picture img {
+  width: 100%;
+  height: 100%;
+}
+
+.rf-stage[data-kind='extended'] .rf-story {
+  width: min(100%, 72ch);
+  font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
+  line-height: 1.38;
+}
+
+.rf-stage[data-kind='extended'] .rf-story p {
+  display: block;
+  margin-bottom: var(--wk-space-unit);
+  text-align: left;
+}
+
+.rf-stage[data-kind='extended'] .rf-story p:last-child {
+  margin-bottom: 0;
+}
+
+.rf-debate {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wk-space-item);
+  width: min(100%, 72rem);
+}
+
+.rf-debate-card {
+  width: 100%;
+  font-size: max(var(--wk-text-body), var(--wk-phone-floor, 0px) * 0.28);
+  line-height: 1.35;
+}
+
+.rf-debate-card p {
+  text-align: left;
+  margin-bottom: var(--wk-space-unit);
+}
+
+.rf-debate-card p:last-child {
+  margin-bottom: 0;
+}
+
+.rf-debate-heading {
+  margin: 0 0 var(--wk-space-unit);
+  font-size: var(--wk-text-body);
+  font-weight: var(--wk-font-weight-bold);
+  color: var(--wk-color-primary);
+}
+
 .rf-stage[data-long='true'] .rf-story {
   width: min(100%, 60ch);
   padding: var(--wk-space-item) var(--wk-space-container);
@@ -164,6 +228,11 @@
     line-height: 1.08;
   }
 
+  .rf-picture {
+    width: 40px;
+    height: 40px;
+  }
+
   .rf-story section {
     text-align: left;
   }
@@ -206,5 +275,42 @@
 
   :root[data-captions] .rf-stage .el-choices[data-kind='sentence'] .el-choice {
     padding-block: 0;
+  }
+}
+
+/*
+ * A roomy stage opens the lines up, so the ring around the sentence being read or pointed out never
+ * crosses the line above, and lets a short story grow into the space.
+ */
+@container (min-height: 621px) {
+  .rf-stage {
+    gap: var(--wk-space-container);
+  }
+
+  .rf-story {
+    padding-block: var(--wk-space-container);
+    line-height: 1.5;
+  }
+
+  .rf-stage[data-kind='short'] .rf-story {
+    font-size: clamp(var(--wk-text-title), 3.6cqh, calc(var(--wk-text-title) * 1.4));
+    line-height: 1.7;
+  }
+
+  .rf-stage[data-kind='short'] .rf-story p[data-lit='true'] {
+    outline-offset: -2px;
+  }
+
+  .rf-picture {
+    width: 16cqh;
+    height: 16cqh;
+  }
+
+  .rf-question {
+    font-size: var(--wk-text-title);
+  }
+
+  .rf-stage .el-choices[data-kind='sentence'] .el-choice {
+    padding-block: var(--wk-space-item);
   }
 }

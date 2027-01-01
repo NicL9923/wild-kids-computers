@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityKit, FeedbackOptions } from '../../../activityShell/kit.ts';
 import { createManualScheduler } from '../../../core/activityKit/scheduler.ts';
 import { createScope } from '../../../core/activityKit/scope.ts';
+import { asContentBand, asLookBand } from '../../../core/bands.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { feedback, numberHandle } from '../../../core/strings/shared/index.ts';
 import { useSortRound, type SortRound } from './useSortRound.ts';
@@ -27,6 +28,8 @@ function fakeKit(config: { allowSpeak?: boolean } = {}): { kit: ActivityKit; cal
   const calls: KitCall[] = [];
   const scheduler = createManualScheduler({ wall: 0 });
   const kit: ActivityKit = {
+    lookBand: asLookBand('band-3-5'),
+    contentBand: asContentBand('band-3-5'),
     scope: createScope(scheduler),
     clock: scheduler,
     reducedMotion: false,

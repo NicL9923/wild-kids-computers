@@ -133,6 +133,38 @@ test.describe('band-6-8', () => {
   });
 });
 
+test.describe('band-9-12 new blocks and event trigger', () => {
+  test('uses repeat-until, if-else, and the press event trigger in free drawing', async () => {
+    const band = 'band-9-12';
+    const mode = generateLevel(0, band);
+    launched = await openRobot({ activity: activity.id, band });
+    const { page } = launched;
+
+    // Build a repeat-until-edge loop with if-else inside main (1-step moves stop cleanly at the top edge).
+    const prog = [d.repeatUntil('edge-ahead', [d.ifElse('edge-ahead', [d.turnRight(90)], [d.forward(1)])])];
+    await enterBlocks(page, mode.toolbox, buildProgram([]), 'main', prog);
+
+    // Add an event trigger and place a red turn + forward in it.
+    const eventBlocks = [d.color('red'), d.turnRight(90), d.forward(3)];
+    await page.locator('[data-tool="event-trigger"]').click();
+    await expect(page.locator('[data-event-section]')).toBeVisible();
+    await enterBlocks(page, mode.toolbox, buildProgram([]), 'event', eventBlocks);
+    await saveBandScreenshot(page, band, activity.id, 'new-blocks');
+    await expectAccessible(page);
+
+    await page.locator('[data-control="go"]').click();
+    await playRun(page, buildProgram(prog), mode.world, band);
+    const linesAfterGo = Number(await page.locator('.rp-paper').getAttribute('data-lines'));
+    expect(linesAfterGo).toBe(7);
+
+    await page.locator('[data-control="fire-event"]').click();
+    const afterGoRobot = runProgram(buildProgram(prog), mode.world).robot;
+    await playRun(page, buildProgram(eventBlocks), { ...mode.world, start: afterGoRobot }, band);
+    const linesAfterEvent = Number(await page.locator('.rp-paper').getAttribute('data-lines'));
+    expect(linesAfterEvent).toBe(linesAfterGo + 1);
+  });
+});
+
 test.describe('the session length', () => {
   const LIMIT_MINUTES = 15;
 
@@ -189,4 +221,24 @@ test.describe('the session length', () => {
     await kitTime(page).advance(BETWEEN_ROUNDS_MS);
     await expect(closing).toBeVisible();
   });
+});
+
+test('Make one for someone in Robot drawing checks, saves, and lets someone match the picture', async () => {
+  launched = await openRobot({ activity: activity.id, band: 'band-6-8' });
+  const { page } = launched;
+  await page.locator('[data-deeper-mode="make"]').click();
+  await expect(page.locator('[data-make-phase="build"]')).toBeVisible();
+
+  await page.locator('[data-maker-dir="up"]').click();
+  await page.locator('[data-maker-dir="right"]').click();
+  await page.locator('[data-make-check="true"]').click();
+  await expect(page.locator('[data-make-phase="handoff"]')).toBeVisible();
+  await saveBandScreenshot(page, 'band-6-8', `${activity.id}-make`);
+  await expectAccessible(page);
+
+  await page.locator('[data-make-play="true"]').click();
+  await page.locator('[data-play-dir="up"]').click();
+  await page.locator('[data-play-dir="right"]').click();
+  await page.locator('[data-play-check="true"]').click();
+  await expect(page.locator('[data-make-solved="true"]')).toBeVisible();
 });

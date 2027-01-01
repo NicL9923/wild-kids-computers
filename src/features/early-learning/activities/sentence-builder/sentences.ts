@@ -241,9 +241,195 @@ export const OLDER_SENTENCES = [
   },
 ] as const satisfies readonly OlderSentence[];
 
-export const ALL_SENTENCES: readonly Sentence[] = [...SENTENCES, ...OLDER_SENTENCES];
+export type Conjunction = 'because' | 'but' | 'so';
+export type JoinTileWord = Conjunction | 'until' | 'or';
 
-export type SentenceId = (typeof SENTENCES)[number]['id'] | (typeof OLDER_SENTENCES)[number]['id'];
+export interface JoinSentence {
+  readonly id: string;
+  readonly picture: EmojiId;
+  readonly first: string;
+  readonly joiner: Conjunction;
+  readonly second: string;
+  readonly extraDistractor: 'until' | 'or';
+  /** Full joined sentence, spoken when the child completes the round. */
+  readonly text: string;
+}
+
+/**
+ * Eighteen pairs of short sentences for ages 9 to 12 to join with `because`, `but`, or `so`
+ * (Common Core L.3.1h-i). Six cause/reason, six contrast, six result.
+ */
+export const JOIN_SENTENCES = [
+  {
+    id: 'join-boots-because-muddy',
+    picture: 'rain-boot',
+    first: 'We wore tall boots',
+    joiner: 'because',
+    second: 'the trail was muddy.',
+    extraDistractor: 'until',
+    text: 'We wore tall boots because the trail was muddy.',
+  },
+  {
+    id: 'join-umbrella-because-clouds',
+    picture: 'umbrella',
+    first: 'She packed an umbrella',
+    joiner: 'because',
+    second: 'dark clouds filled the sky.',
+    extraDistractor: 'until',
+    text: 'She packed an umbrella because dark clouds filled the sky.',
+  },
+  {
+    id: 'join-seedling-because-sun',
+    picture: 'seedling',
+    first: 'The seedling grew quickly',
+    joiner: 'because',
+    second: 'it got sun and water every day.',
+    extraDistractor: 'or',
+    text: 'The seedling grew quickly because it got sun and water every day.',
+  },
+  {
+    id: 'join-window-because-wind',
+    picture: 'window',
+    first: 'He shut the window tightly',
+    joiner: 'because',
+    second: 'the forecast warned of a strong wind.',
+    extraDistractor: 'or',
+    text: 'He shut the window tightly because the forecast warned of a strong wind.',
+  },
+  {
+    id: 'join-flashlight-because-dark',
+    picture: 'flashlight',
+    first: 'They brought a flashlight',
+    joiner: 'because',
+    second: 'the cave was dark inside.',
+    extraDistractor: 'until',
+    text: 'They brought a flashlight because the cave was dark inside.',
+  },
+  {
+    id: 'join-owl-because-night',
+    picture: 'owl',
+    first: 'The owl hunts at night',
+    joiner: 'because',
+    second: 'most field mice come out after dark.',
+    extraDistractor: 'or',
+    text: 'The owl hunts at night because most field mice come out after dark.',
+  },
+  {
+    id: 'join-wind-but-park',
+    picture: 'park',
+    first: 'The wind was cold,',
+    joiner: 'but',
+    second: 'we still walked to the park.',
+    extraDistractor: 'or',
+    text: 'The wind was cold, but we still walked to the park.',
+  },
+  {
+    id: 'join-turtle-but-first',
+    picture: 'turtle',
+    first: 'The turtle is slow,',
+    joiner: 'but',
+    second: 'it reached the pond ahead of us.',
+    extraDistractor: 'until',
+    text: 'The turtle is slow, but it reached the pond ahead of us.',
+  },
+  {
+    id: 'join-bike-but-flat',
+    picture: 'bike',
+    first: 'I wanted to ride my bike,',
+    joiner: 'but',
+    second: 'the front tire was flat.',
+    extraDistractor: 'or',
+    text: 'I wanted to ride my bike, but the front tire was flat.',
+  },
+  {
+    id: 'join-puzzle-but-finished',
+    picture: 'puzzle-piece',
+    first: 'The puzzle had five hundred pieces,',
+    joiner: 'but',
+    second: 'we still finished it before dinner.',
+    extraDistractor: 'until',
+    text: 'The puzzle had five hundred pieces, but we still finished it before dinner.',
+  },
+  {
+    id: 'join-bed-but-sock',
+    picture: 'socks',
+    first: 'He looked under the bed,',
+    joiner: 'but',
+    second: 'his missing sock was not there.',
+    extraDistractor: 'or',
+    text: 'He looked under the bed, but his missing sock was not there.',
+  },
+  {
+    id: 'join-pond-but-fish',
+    picture: 'fish',
+    first: 'The pond looked still,',
+    joiner: 'but',
+    second: 'tiny fish were darting underneath.',
+    extraDistractor: 'or',
+    text: 'The pond looked still, but tiny fish were darting underneath.',
+  },
+  {
+    id: 'join-sky-so-inside',
+    picture: 'storm',
+    first: 'The sky grew dark,',
+    joiner: 'so',
+    second: 'we hurried back inside.',
+    extraDistractor: 'or',
+    text: 'The sky grew dark, so we hurried back inside.',
+  },
+  {
+    id: 'join-soup-so-waited',
+    picture: 'bowl',
+    first: 'The soup was very hot,',
+    joiner: 'so',
+    second: 'she waited before taking a spoonful.',
+    extraDistractor: 'or',
+    text: 'The soup was very hot, so she waited before taking a spoonful.',
+  },
+  {
+    id: 'join-dog-so-door',
+    picture: 'dog',
+    first: 'Our dog heard a knock,',
+    joiner: 'so',
+    second: 'it ran straight to the door.',
+    extraDistractor: 'until',
+    text: 'Our dog heard a knock, so it ran straight to the door.',
+  },
+  {
+    id: 'join-jar-so-help',
+    picture: 'grandparent',
+    first: 'Grandpa baked warm apple muffins,',
+    joiner: 'so',
+    second: 'the whole kitchen smelled sweet.',
+    extraDistractor: 'or',
+    text: 'Grandpa baked warm apple muffins, so the whole kitchen smelled sweet.',
+  },
+  {
+    id: 'join-bridge-so-walked',
+    picture: 'walking',
+    first: 'The foot bridge was closed,',
+    joiner: 'so',
+    second: 'we had to walk the long way around.',
+    extraDistractor: 'until',
+    text: 'The foot bridge was closed, so we had to walk the long way around.',
+  },
+  {
+    id: 'join-soil-so-water',
+    picture: 'potted-plant',
+    first: 'The plant soil felt dry,',
+    joiner: 'so',
+    second: 'he poured fresh water into the pot.',
+    extraDistractor: 'or',
+    text: 'The plant soil felt dry, so he poured fresh water into the pot.',
+  },
+] as const satisfies readonly JoinSentence[];
+
+export const ALL_SENTENCES: readonly Sentence[] = [...SENTENCES, ...OLDER_SENTENCES, ...JOIN_SENTENCES];
+
+export type SentenceId =
+  | (typeof SENTENCES)[number]['id']
+  | (typeof OLDER_SENTENCES)[number]['id']
+  | (typeof JOIN_SENTENCES)[number]['id'];
 
 /** Groups of words that sound alike in General American English, compared in lowercase. */
 const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [

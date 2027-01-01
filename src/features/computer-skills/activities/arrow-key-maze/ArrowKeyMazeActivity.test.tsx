@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { emptySavedGridMazes } from '../../../../core/activityKit/deeper/gridMaze.ts';
+import { asLookBand } from '../../../../core/bands.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFakeKit } from '../../../../activityShell/testing/fakeKit.ts';
 import ArrowKeyMazeActivity from './ArrowKeyMazeActivity.tsx';
@@ -47,8 +49,8 @@ function pressAtOnce(keys: readonly string[]): void {
 }
 
 function show(level: MazeLevel) {
-  const fake = createFakeKit();
-  const view = render(<ArrowKeyMazeActivity level={level} band='band-3-5' kit={fake.kit} />);
+  const fake = createFakeKit({ state: { value: emptySavedGridMazes(), loaded: true, update: () => undefined } });
+  const view = render(<ArrowKeyMazeActivity level={level} band={asLookBand('band-3-5')} kit={fake.kit} />);
   const board = view.container.querySelector<HTMLElement>('.maze-board');
   if (board === null) throw new Error('No maze board');
   const calls = (kind: 'correct' | 'wrong' | 'hint') => fake.calls.filter((call) => call.call === kind);

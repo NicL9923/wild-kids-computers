@@ -1,4 +1,4 @@
-import type { Band } from '../../../core/bands.ts';
+import { isBandAtLeast, visualBand, type Band } from '../../../core/bands.ts';
 import {
   BOOK_PAGE_LIMITS,
   MAX_BOOK_AUTHOR_CHARS,
@@ -21,7 +21,7 @@ export interface BookDraft {
 }
 
 export function maxPagesFor(band: Band): number {
-  return BOOK_PAGE_LIMITS[band];
+  return BOOK_PAGE_LIMITS[visualBand(band)];
 }
 
 /** Youngest children make picture-only books with no reading or typing needed. */
@@ -29,9 +29,9 @@ export function allowsText(band: Band): boolean {
   return band !== 'band-3-5';
 }
 
-/** Ages 9 to 12 can switch any page to hold a full page of story text. */
+/** Ages 9 to 12 and teens can switch any page to hold a full page of story text. */
 export function allowsFullTextPage(band: Band): boolean {
-  return band === 'band-9-12';
+  return isBandAtLeast(band, 'band-9-12');
 }
 
 function createBlankPage(id: string): BookPage {
@@ -150,6 +150,23 @@ export function coverAssetId(book: BookDraft): string | null {
     if (page.pictureAsset !== null) return page.pictureAsset;
   }
   return null;
+}
+
+/** Optional per-page story planning prompts for ages 6 to 12+ (who, where, what went wrong, next, ending). */
+export const STORY_PROMPT_KEYS = ['who', 'where', 'problem', 'next', 'ending'] as const;
+
+/** Picks a gentle starting story prompt for a page based on its position in the book. */
+export function defaultPromptIndexForPage(pageIndex: number, totalPages: number): number {
+  if (pageIndex <= 0) return 0; // who
+  if (pageIndex === 1) return 1; // where
+  if (totalPages >= 4 && pageIndex === totalPages - 1) return 4; // ending
+  if (pageIndex === 2) return 2; // what went wrong
+  return 3; // what happened next
+}
+
+/** Cycles to the next optional story prompt. */
+export function nextPromptIndex(current: number): number {
+  return (current + 1) % STORY_PROMPT_KEYS.length;
 }
 
 /** Asset ids referenced by a book draft. */

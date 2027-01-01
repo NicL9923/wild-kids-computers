@@ -2,14 +2,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { strings as galleryStrings } from '../src/app/gallery/strings.ts';
 import type { GalleryView } from '../src/app/gallery/galleryViews.ts';
-import { BANDS, type Band } from '../src/core/bands.ts';
+import { BANDS, visualBand, type Band, type VisualBand } from '../src/core/bands.ts';
 import { expectAccessible } from './support/accessibility.ts';
 import { launchApp, type LaunchedApp } from './support/launchApp.ts';
 import { SCREENS_DIR } from './support/screens.ts';
 import { DEV_GALLERY_PATH } from '../src/app/paths.ts';
 
 /** The smallest target per band, from src/styles/tokens.css. */
-const TARGET_MIN: Record<Band, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
+const TARGET_MIN: Record<VisualBand, number> = { 'band-3-5': 72, 'band-6-8': 56, 'band-9-12': 44 };
 
 const SIZES = [
   { width: 1920, height: 1080 },
@@ -43,7 +43,8 @@ async function openGallery(page: Page, band: Band, view: GalleryView): Promise<v
   await page.evaluate((hash) => {
     window.location.hash = hash;
   }, `#${DEV_GALLERY_PATH}?band=${band}&view=${view}`);
-  await expect(page.locator('html')).toHaveAttribute('data-band', band);
+  await expect(page.locator('html')).toHaveAttribute('data-band', visualBand(band));
+  await expect(page.locator('html')).toHaveAttribute('data-age-band', band);
   // Fonts and pictures finish loading before anything is measured or photographed.
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -86,13 +87,15 @@ for (const band of BANDS) {
       await openGallery(page, band, 'all');
       await expect(page.getByRole('heading', { level: 1, name: galleryStrings.title.text })).toBeVisible();
       const smallest = await smallestTarget(page);
-      expect(Math.min(smallest.width, smallest.height), smallest.which).toBeGreaterThanOrEqual(TARGET_MIN[band]);
+      expect(Math.min(smallest.width, smallest.height), smallest.which).toBeGreaterThanOrEqual(
+        TARGET_MIN[visualBand(band)],
+      );
       await expectAccessible(page);
       await page.screenshot({ path: path.join(screensDir, band, `gallery-${label}.png`), fullPage: true });
 
       await openGallery(page, band, 'map');
       const places = page.getByRole('navigation', { name: galleryStrings.meadow.text }).getByRole('button');
-      await expect(places).toHaveCount(5);
+      await expect(places).toHaveCount(band === 'band-13-17' ? 6 : 5);
       for (const place of await places.all()) await expect(place).toBeInViewport({ ratio: 1 });
       await expectAccessible(page);
       await page.screenshot({ path: path.join(screensDir, band, `home-map-${label}.png`) });
@@ -117,6 +120,51 @@ test('home map places stay at least twice the youngest band target in the smalle
     await expect(place).toBeInViewport({ ratio: 1 });
   }
   await page.screenshot({ path: path.join(screensDir, 'band-3-5', 'home-map-1024x640.png') });
+});
+
+test('home map with six places fits cleanly at 1024 by 640 and 1920 by 1080', async () => {
+  const { page } = launched;
+  for (const size of [
+    { width: 1024, height: 640 },
+    { width: 1920, height: 1080 },
+  ] as const) {
+    await resizeWindow(size);
+    await openGallery(page, 'band-13-17', 'map');
+    const places = page.getByRole('navigation', { name: galleryStrings.meadow.text }).getByRole('button');
+    await expect(places).toHaveCount(6);
+    const boxes = await places.evaluateAll((elements) =>
+      elements.map((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          left: box.left,
+          top: box.top,
+          right: box.right,
+          bottom: box.bottom,
+          width: box.width,
+          height: box.height,
+        };
+      }),
+    );
+    for (const [index, box] of boxes.entries()) {
+      expect(box.left).toBeGreaterThanOrEqual(-0.5);
+      expect(box.top).toBeGreaterThanOrEqual(-0.5);
+      expect(box.right).toBeLessThanOrEqual(size.width + 0.5);
+      expect(box.bottom).toBeLessThanOrEqual(size.height + 0.5);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(TARGET_MIN['band-9-12']);
+      for (const other of boxes.slice(index + 1)) {
+        const overlaps =
+          box.left < other.right - 0.5 &&
+          other.left < box.right - 0.5 &&
+          box.top < other.bottom - 0.5 &&
+          other.top < box.bottom - 0.5;
+        expect(overlaps, `places overlap at ${String(size.width)}x${String(size.height)}`).toBe(false);
+      }
+    }
+    await expectAccessible(page);
+    await page.screenshot({
+      path: path.join(screensDir, 'band-13-17', `home-map-6places-${String(size.width)}x${String(size.height)}.png`),
+    });
+  }
 });
 
 test('primitives work from the keyboard alone, and a dialog returns focus when it closes', async () => {

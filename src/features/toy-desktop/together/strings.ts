@@ -7,11 +7,9 @@ import { defineStrings } from '../../../core/strings/defineStrings.ts';
 export const strings = defineStrings('together-toy-desktop', {
   'open-and-close': {
     text: 'Let them open an app you choose, and close it again when you are done.',
-    silent: 'parent',
   },
   'wake-charge-sleep': {
     text: 'Let them wake a real laptop or tablet, check the battery together, and put it to sleep when you finish.',
-    silent: 'parent',
   },
   'move-and-resize': { text: 'Ask them to put two windows side by side on a computer.', silent: 'parent' },
   'switch-windows': { text: 'Open two things on a computer and ask them to bring one to the front.', silent: 'parent' },
@@ -28,12 +26,12 @@ export const strings = defineStrings('together-toy-desktop', {
   trash: { text: 'Delete a test note together, then get it back from the trash.', silent: 'parent' },
   'undo-and-redo': { text: 'Type something together, undo it, and bring it back with redo.', silent: 'parent' },
   'fix-it': { text: 'Next time something is not working, ask what they would check first.', silent: 'parent' },
-  'parts-of-a-computer': { text: 'Touch each part of a real computer and ask what it does.', silent: 'parent' },
+  'parts-of-a-computer': { text: 'Touch each part of a real computer and ask what it does.' },
   'in-and-out': {
     text: 'Pick a part of a computer or TV and guess together whether things go in or come out.',
     silent: 'parent',
   },
-  'secrets-stay-secret': { text: 'Talk about which family facts are private, and why.', silent: 'parent' },
+  'secrets-stay-secret': { text: 'Talk about which family facts are private, and why.' },
   'messages-and-strangers': { text: 'Agree on who they can answer, and when to come and get you.', silent: 'parent' },
   'person-or-computer': {
     text: 'Talk about how a chat program sounds sure even when it is wrong, and is never a friend.',
