@@ -144,7 +144,9 @@ export function useMakeForSomeone<T, Reason extends string>(
       setPhase({
         kind: 'build',
         errorLine: phase.errorLine === strings.shelfFull ? null : phase.errorLine,
-        editingId: phase.editingId === id ? null : phase.editingId,
+        // Kept even when this puzzle is the one being changed, so bringing it back resumes the
+        // change. Saving without bringing it back makes a new puzzle, since the id is gone.
+        editingId: phase.editingId,
       });
     }
     kit.play('tap');
@@ -169,7 +171,7 @@ export function useMakeForSomeone<T, Reason extends string>(
     if (previous.puzzles.length === 0) return;
     options.onSaveBank(clearSavedPuzzles());
     setUndoOffer({ kind: 'clear', previous });
-    setPhase({ kind: 'build', errorLine: null, editingId: null });
+    setPhase({ kind: 'build', errorLine: null, editingId: phase.kind === 'build' ? phase.editingId : null });
     kit.play('tap');
     void kit.speak(strings.puzzlesCleared);
   }

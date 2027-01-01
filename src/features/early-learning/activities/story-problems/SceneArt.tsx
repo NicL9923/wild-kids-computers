@@ -1128,7 +1128,16 @@ export function ChildAvatarArt({ variant }: { readonly variant: 'a' | 'b' }) {
  * plus a bold '10' badge, so big numbers (11 to 20) are genuinely grouped by ten, never faked
  * with a single icon.
  */
-export function TenBundleArt({ kind, faded = false }: { readonly kind: EmojiId; readonly faded?: boolean }) {
+export function TenBundleArt({
+  kind,
+  faded = false,
+  numbered,
+}: {
+  readonly kind: EmojiId;
+  readonly faded?: boolean;
+  /** Whether the tray says "10". */
+  readonly numbered: boolean;
+}) {
   const href = emojiUrl(kind);
   return (
     <svg className='stp-ten-svg' viewBox='0 0 212 106' aria-hidden='true' focusable='false'>
@@ -1153,19 +1162,22 @@ export function TenBundleArt({ kind, faded = false }: { readonly kind: EmojiId; 
         const y = 18 + row * 40;
         return <image key={idx} href={href} x={x} y={y} width='32' height='32' opacity={faded ? 0.28 : 1} />;
       })}
-      {/* Clear '10' badge */}
-      <circle cx='192' cy='20' r='16' fill={faded ? '#6d8274' : '#2c5fae'} stroke='#ffffff' strokeWidth='3' />
-      <text
-        x='192'
-        y='25'
-        textAnchor='middle'
-        fill='#ffffff'
-        fontSize='15'
-        fontWeight='700'
-        fontFamily='var(--wk-font-family)'
-      >
-        {formatInteger(10)}
-      </text>
+      {numbered && (
+        <>
+          <circle cx='192' cy='20' r='16' fill={faded ? '#6d8274' : '#2c5fae'} stroke='#ffffff' strokeWidth='3' />
+          <text
+            x='192'
+            y='25'
+            textAnchor='middle'
+            fill='#ffffff'
+            fontSize='15'
+            fontWeight='700'
+            fontFamily='var(--wk-font-family)'
+          >
+            {formatInteger(10)}
+          </text>
+        </>
+      )}
     </svg>
   );
 }

@@ -78,6 +78,28 @@ describe('RobotNewPicturesActivity Find the slip mode', () => {
     expect(fake.calls.some((call) => call.call === 'checkpoint')).toBe(true);
   });
 
+  it('never ends the session from a fixed slip once the child is back at the drawing', async () => {
+    const fake = createFakeKit({
+      state: { value: emptyRobotWork(), loaded: true, update: () => undefined },
+    });
+    const level = generateLevel(1001, 1, 'band-6-8');
+    const view = render(<RobotNewPicturesActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
+    const press = (selector: string) => fireEvent.click(mustQuery(view.container, selector));
+    const { puzzle } = generateRobotSlip(seedFromId(level.id));
+
+    press('[data-deeper-mode="make"]');
+    press(`[data-slip-step="${puzzle.slipStepId}"]`);
+    press(`[data-slip-fix="${puzzle.correctFixId}"]`);
+    press('[data-deeper-mode="play"]');
+    await act(async () => {
+      fake.scheduler.advance(BETWEEN_ROUNDS_MS + 100);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(fake.calls.some((call) => call.call === 'checkpoint')).toBe(false);
+  });
+
   it('describes robot slips accurately for sideways as well as opposite turns', () => {
     expect(strings.slipInstruction.text).not.toMatch(/the other way/i);
   });

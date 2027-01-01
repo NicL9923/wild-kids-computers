@@ -405,13 +405,13 @@ export const JOIN_SENTENCES = [
     text: 'Grandpa baked warm apple muffins, so the whole kitchen smelled sweet.',
   },
   {
-    id: 'join-bus-so-walked',
+    id: 'join-bridge-so-walked',
     picture: 'walking',
-    first: 'The hiking trail was three miles long,',
+    first: 'The foot bridge was closed,',
     joiner: 'so',
-    second: 'we packed plenty of water for the walk.',
+    second: 'we had to walk the long way around.',
     extraDistractor: 'until',
-    text: 'The hiking trail was three miles long, so we packed plenty of water for the walk.',
+    text: 'The foot bridge was closed, so we had to walk the long way around.',
   },
   {
     id: 'join-soil-so-water',

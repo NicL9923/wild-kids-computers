@@ -138,9 +138,10 @@ describe('generateLevel', () => {
     const stillPond = JOIN_SENTENCES.find((item) => item.id === 'join-pond-but-fish');
     expect(stillPond?.extraDistractor).not.toBe('until');
     for (const item of JOIN_SENTENCES) {
-      // Regression checks for the four review C2 items that previously accepted a second joiner.
+      // Each of these sentences once accepted a second joining word.
       expect(item.text).not.toBe('The puzzle had many pieces, but we finished it together.');
       expect(item.text).not.toBe('We missed the early bus, so we walked down the path instead.');
+      expect(item.text).not.toMatch(/^The hiking trail was three miles long/);
       expect(item.text).not.toBe('He closed the window because a cold wind was blowing in.');
       expect(item.text).not.toBe('The jar lid was tight, so I asked Grandpa for help.');
     }

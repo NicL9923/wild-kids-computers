@@ -200,6 +200,26 @@ describe('shell deeper-play UI', () => {
     expect(mustQuery(view.container, '[data-bank-count]').textContent).toBe('v2');
   });
 
+  it.each([
+    ['removing it', ['[data-remove-saved]']],
+    ['clearing the shelf', ['[data-clear-saved="true"]', '[data-confirm-clear-yes="true"]']],
+  ])('keeps changing the same puzzle after %s is undone', (_name, presses) => {
+    const fake = createFakeKit();
+    const view = render(<MakeForSomeoneHarness kit={fake.kit} />);
+    const press = (selector: string) => fireEvent.click(mustQuery(view.container, selector));
+    press('[data-try-good="true"]');
+    press('[data-make-edit="true"]');
+    for (const selector of presses) press(selector);
+    press('[data-make-undo="true"]');
+    press('[data-bump-tag="true"]');
+    press('[data-try-good="true"]');
+    press('[data-make-edit="true"]');
+
+    const saved = mustQuery(view.container, '[data-bank-count]');
+    expect(saved.getAttribute('data-bank-count')).toBe('1');
+    expect(saved.textContent).toBe('v2');
+  });
+
   it('asks kindly when the shelf is full at 12 and offers undo for Remove and a second step for Clear saved puzzles', () => {
     const fake = createFakeKit();
     const fullBank: SavedPuzzleBank<{ ok: boolean; tag?: string }> = {

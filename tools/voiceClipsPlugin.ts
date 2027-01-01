@@ -22,13 +22,17 @@ const RESOLVED_ENGLISH = `\0${ENGLISH_MODULE_ID}`;
 const RESOLVED_SPANISH = `\0${SPANISH_MODULE_ID}`;
 const CLIP_NAME = /^([0-9a-f]{16})\.ogg$/;
 
+function startOf(name: string): string {
+  return name.slice(0, CLIP_PREFIX_LENGTH);
+}
+
 /** The names of the clips in `directory`, without their extension. Throws for any other .ogg file. */
 function clipNamesIn(directory: string, relativeDir: string, allowMissing: boolean): string[] {
   if (!existsSync(directory)) {
     if (allowMissing) return [];
     throw new Error(`${relativeDir} does not exist.`);
   }
-  return readdirSync(directory)
+  const names = readdirSync(directory)
     .filter((file) => file.endsWith('.ogg'))
     .toSorted()
     .map((file) => {
@@ -36,6 +40,14 @@ function clipNamesIn(directory: string, relativeDir: string, allowMissing: boole
       if (name === undefined) throw new Error(`${relativeDir}/${file} is not named as a voice clip.`);
       return name;
     });
+  // The app sees only the start of each name. Two clips that share it would hide a missing one.
+  const shared = names.find((name, index) => index > 0 && startOf(name) === startOf(names[index - 1] ?? ''));
+  if (shared !== undefined) {
+    throw new Error(
+      `Two clips in ${relativeDir} start with ${startOf(shared)}. Reword one of their strings, or raise CLIP_PREFIX_LENGTH.`,
+    );
+  }
+  return names;
 }
 
 export function voiceClips(): Plugin {
@@ -75,7 +87,7 @@ export function voiceClips(): Plugin {
       }
       return [
         `export const clipDirectory = ${JSON.stringify(`./${relativeDir}/`)};`,
-        `export const clipPrefixes = ${JSON.stringify(names.map((name) => name.slice(0, CLIP_PREFIX_LENGTH)).join(''))};`,
+        `export const clipPrefixes = ${JSON.stringify(names.map(startOf).join(''))};`,
       ].join('\n');
     },
     configureServer(server) {

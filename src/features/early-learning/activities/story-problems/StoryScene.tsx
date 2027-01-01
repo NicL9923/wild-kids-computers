@@ -61,6 +61,9 @@ export function StoryScene({
   const layout = buildSceneLayout(level, answered);
   const animate = !reducedMotion;
   const highlightCompare = hinted || answered;
+  // A group of ten draws as one tray that says "10". When ten is the answer, the tray stays plain
+  // until the child has answered, so they count it.
+  const traysNumbered = answered || level.answer !== 10;
   const [nameA, nameB] = compareNames;
 
   return (
@@ -194,12 +197,12 @@ export function StoryScene({
               >
                 {item.role === 'ghost' ? (
                   item.value === 10 ? (
-                    <TenBundleArt kind={level.kind} faded />
+                    <TenBundleArt kind={level.kind} faded numbered={traysNumbered} />
                   ) : (
                     <GhostSpotArt kind={level.kind} />
                   )
                 ) : item.value === 10 ? (
-                  <TenBundleArt kind={level.kind} />
+                  <TenBundleArt kind={level.kind} numbered={traysNumbered} />
                 ) : (
                   <Emoji id={level.kind} decorative className='stp-item-emoji' />
                 )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FindTheSlipStage, ModeSwitchBar, useFindTheSlip } from '../../../../activityShell/deeper/index.ts';
 import type { DeeperKit } from '../../../../activityShell/deeper/deeperKit.ts';
 import { speechSettled, type ActivityKit, type ActivityProps } from '../../../../activityShell/kit.ts';
@@ -135,6 +135,16 @@ function RobotSlipRound({
     kit.setInstruction(strings.slipInstruction);
   }, [kit]);
 
+  // The drawing tab closes this view while a fixed slip is still pausing. The pause must then not
+  // end the session in the middle of a drawing.
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
   // Slip mode is side play inside a drawing round: misses and hints must not touch the real
   // drawing round's difficulty tally, and fixing a slip advances to another slip instead of
   // completing the drawing round.
@@ -171,7 +181,7 @@ function RobotSlipRound({
       kit.recordPractice();
       const finishSlip = async (): Promise<void> => {
         await speechSettled(kit);
-        if (kit.scope.disposed) return;
+        if (kit.scope.disposed || !open.current) return;
         kit.checkpoint();
         onNext();
       };

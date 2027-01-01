@@ -53,6 +53,10 @@ function renderedProblems(container: HTMLElement, level: StoryLevel, band: Band)
     if (blank?.textContent?.includes(String(level.answer)) === true) issues.push(`${tag} leaked answer in blank`);
   }
 
+  if (level.answer === 10 && container.querySelectorAll('.stp-ten-svg text').length !== 0) {
+    issues.push(`${tag} printed the answer on a tray`);
+  }
+
   switch (level.mode) {
     case 'join-result': {
       const start = renderedCount(container, ['present'], issues, tag);
@@ -183,6 +187,32 @@ describe('StoryProblemsActivity rendered agreement', () => {
     expect(renderedCount(container, ['revealed'], issues, 'after')).toBe(9);
     expect(container.querySelector('.stp-blank')?.getAttribute('data-filled')).toBe('true');
     expect(issues).toEqual([]);
+  });
+
+  it.each([
+    [11, 1],
+    [20, 10],
+  ])('leaves the number off the tray of ten when %i take away %i is the question', (first, second) => {
+    const level: StoryLevel = {
+      mode: 'separate',
+      setting: 'pond',
+      kind: 'duck',
+      first,
+      second,
+      answer: 10,
+      choices: [9, 10, 11, 12],
+    };
+    const fake = createFakeKit({ lookBand: asLookBand('band-6-8') });
+    const { container } = render(<StoryProblemsActivity level={level} band={asLookBand('band-6-8')} kit={fake.kit} />);
+    const stayingTray = '.stp-item[data-role="present"] .stp-ten-svg';
+
+    expect(container.querySelectorAll(`${stayingTray} image`)).toHaveLength(10);
+    expect(container.querySelector(`${stayingTray} text`)).toBeNull();
+
+    const answerBtn = container.querySelector<HTMLButtonElement>('[data-choice="10"]');
+    if (answerBtn === null) throw new Error('Missing answer choice');
+    fireEvent.click(answerBtn);
+    expect(container.querySelector(`${stayingTray} text`)?.textContent).toBe('10');
   });
 
   it('replays scene motion when Replay is clicked and skips motion when reducedMotion is on', () => {

@@ -58,4 +58,10 @@ describe('voiceClips', () => {
 
     await expect(bundle()).rejects.toThrow('hello.ogg');
   });
+
+  it('refuses two clips whose names start alike, since the app could not tell them apart', async () => {
+    writeFileSync(path.join(root, 'assets/voice/en/aaaaaaaabbbbbbbb.ogg'), 'third');
+
+    await expect(bundle()).rejects.toThrow('start with aaaaaaaa');
+  });
 });
