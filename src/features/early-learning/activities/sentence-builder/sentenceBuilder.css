@@ -71,3 +71,17 @@
   min-height: var(--wk-target-min);
   padding-inline: var(--wk-space-item);
 }
+
+/* A phone on its side: two long clauses wrap to three lines, so the card gives its spare room to the picture. */
+@media (max-height: 660px) {
+  .sb-stage.sb-join,
+  .sb-join .rd-prompt-stack {
+    gap: var(--wk-space-unit);
+  }
+
+  .sb-join-sentence {
+    gap: var(--wk-space-unit) var(--wk-space-item);
+    padding: var(--wk-space-unit) var(--wk-space-item);
+    font-size: var(--wk-text-body);
+  }
+}
