@@ -47,6 +47,17 @@ forEachBand(activity.bands, (band: Band) => {
     await saveBandScreenshot(page, band, `${activity.id}-2x2`);
     await expectAccessible(page);
 
+    // The tens×tens box must be visibly larger in both width and height than the ones×ones box.
+    const boxes = await page.locator('.sr-box').evaluateAll((elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+      }),
+    );
+    expect(boxes.length).toBe(4);
+    expect(boxes[0]?.width ?? 0).toBeGreaterThan((boxes[3]?.width ?? 0) * 1.15);
+    expect(boxes[0]?.height ?? 0).toBeGreaterThan((boxes[3]?.height ?? 0) * 1.15);
+
     await page.locator(`[data-part-choice="${String(missing.product)}"]`).click();
     await page.locator(`[data-choice="${String(level.answer)}"]`).click();
     await expect(page.locator(`[data-choice="${String(level.answer)}"]`)).toHaveAttribute('data-answer', 'true');

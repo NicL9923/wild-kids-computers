@@ -107,7 +107,7 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Ax
     };
   }
 
-  // Name mode: build plausible distractors (swapped (y, x), flipped x/y signs, nearby points).
+  // Name mode: build plausible distractors (swapped (y, x), flipped x/y signs, nearby neighbors).
   const traps: Coord[] = [];
   if (target.x !== target.y) traps.push({ x: target.y, y: target.x });
   if (fourQuad) {
@@ -115,10 +115,18 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Ax
     traps.push({ x: target.x, y: -target.y });
     traps.push({ x: -target.x, y: -target.y });
   }
+  const neighbors: Coord[] = random.shuffle([
+    { x: target.x + 1, y: target.y },
+    { x: target.x - 1, y: target.y },
+    { x: target.x, y: target.y + 1 },
+    { x: target.x, y: target.y - 1 },
+    { x: target.x + 1, y: target.y + 1 },
+    { x: target.x - 1, y: target.y - 1 },
+  ]);
   const inBounds = (c: Coord) =>
     c.x >= tier.minCoord && c.x <= tier.maxCoord && c.y >= tier.minCoord && c.y <= tier.maxCoord;
   const wrong: Coord[] = [];
-  for (const candidate of [...traps.filter(inBounds), ...random.shuffle(coords)]) {
+  for (const candidate of [...traps.filter(inBounds), ...neighbors.filter(inBounds), ...random.shuffle(coords)]) {
     if (wrong.length === 3) break;
     if (coordKey(candidate) === coordKey(target)) continue;
     if (wrong.some((w) => coordKey(w) === coordKey(candidate))) continue;

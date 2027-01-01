@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateLevel, MAX_SPLIT_DIFFICULTY, type SplitRectLevel } from './level.ts';
+import { generateLevel, MAX_SPLIT_DIFFICULTY, proportionalShares, type SplitRectLevel } from './level.ts';
 
 const SEEDS = Array.from({ length: 200 }, (_, index) => index * 2_741 + 3);
 
@@ -19,6 +19,8 @@ function problems(level: SplitRectLevel): string[] {
   if (level.answer > 999) found.push('product exceeds 999');
   if (level.choices.filter((c) => c === level.answer).length !== 1) found.push('total answer not offered once');
   if (new Set(level.choices).size !== level.choices.length) found.push('duplicate total choices');
+  const maxCell = Math.max(...level.cells.map((cell) => cell.product));
+  if (level.choices.some((c) => c <= maxCell || c > 999)) found.push('total choice not larger than largest box');
   if (level.missingCellIndex !== null) {
     const cell = level.cells[level.missingCellIndex];
     if (cell === undefined) found.push('invalid missing cell');
@@ -46,6 +48,21 @@ describe('generateLevel', () => {
     expect(l5.mode === 'whole' && l5.cells.length === 4 && l5.missingCellIndex !== null).toBe(true);
     const l7 = generateLevel(1, 7, 'band-9-12');
     expect(l7.mode).toBe('fraction');
+  });
+
+  it('sizes split sides in rough proportion with a readable minimum share', () => {
+    const [big20, small2] = proportionalShares([20, 2]);
+    const [big10, small8] = proportionalShares([10, 8]);
+    expect(big20).toBeDefined();
+    expect(small2).toBeDefined();
+    expect(big10).toBeDefined();
+    expect(small8).toBeDefined();
+    expect((big20 ?? 0) + (small2 ?? 0)).toBeCloseTo(1, 5);
+    expect(small2 ?? 0).toBeGreaterThanOrEqual(0.27);
+    expect(big20 ?? 0).toBeGreaterThan((small2 ?? 0) * 1.8);
+    expect(big20 ?? 0).toBeGreaterThan(big10 ?? 0);
+    expect(big10 ?? 0).toBeGreaterThan(small8 ?? 0);
+    expect(proportionalShares([7])).toEqual([1]);
   });
 
   it('is pure and rejects invalid difficulties', () => {

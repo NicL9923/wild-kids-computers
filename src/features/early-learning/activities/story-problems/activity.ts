@@ -22,7 +22,7 @@ export default defineActivity<StoryLevel>({
   },
   roundsPerSession: 4,
   generateLevel,
-  questionKey: (level) => `${level.mode} ${level.action} ${String(level.first)} ${String(level.second)}`,
+  questionKey: (level) => `${level.mode} ${level.setting} ${String(level.first)} ${String(level.second)}`,
   review: true,
   instruction: strings.instruction,
   load: () => import('./StoryProblemsActivity.tsx'),

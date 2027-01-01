@@ -98,6 +98,21 @@ export async function goToActivity(page: Page, activityId: string): Promise<void
     .toBe(true);
 }
 
+/**
+ * Waits until the lazy activity component has replaced the Suspense fallback inside
+ * `.wk-activity-stage`, so screenshots and accessibility checks never observe an empty stage.
+ */
+async function waitForStageContent(page: Page, activityId?: string): Promise<void> {
+  const stage =
+    activityId === undefined
+      ? page.locator('.wk-activity-stage')
+      : page.locator(`[data-activity="${activityId}"] .wk-activity-stage`);
+  await expect(stage).toBeVisible();
+  await expect(stage.locator('> :not(.wk-visually-hidden):not(.wk-feedback-layer)').first()).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
 export async function openActivity(options: OpenActivityOptions): Promise<LaunchedApp> {
   const launched = await launchApp(
     {
@@ -113,7 +128,7 @@ export async function openActivity(options: OpenActivityOptions): Promise<Launch
     await resizeWindow(launched, options.size ?? DEFAULT_SIZE);
     if (options.pinClockAt !== undefined) await kitTime(launched.page).pin(options.pinClockAt);
     await goToActivity(launched.page, options.activity);
-    await expect(launched.page.locator(`[data-activity="${options.activity}"] .wk-activity-stage`)).toBeVisible();
+    await waitForStageContent(launched.page, options.activity);
     await expect(launched.page.locator('html')).toHaveAttribute('data-band', visualBand(options.band));
     await expect(launched.page.locator('html')).toHaveAttribute('data-age-band', options.band);
     return launched;
@@ -223,6 +238,9 @@ export async function saveBandScreenshot(
   activityId: string,
   variant?: string,
 ): Promise<string> {
+  if ((await page.locator('.wk-activity-stage').count()) > 0) {
+    await waitForStageContent(page);
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all([...document.images].map((image) => image.decode().catch(() => undefined)));

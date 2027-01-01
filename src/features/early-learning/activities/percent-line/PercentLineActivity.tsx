@@ -49,10 +49,11 @@ export default function PercentLineActivity({ level, kit }: ActivityProps<Percen
   }, [kit, mode]);
 
   const ticks = Array.from({ length: Math.round(100 / tickStep) + 1 }, (_, i) => i * tickStep);
-  const PAD = 56;
-  const WIDTH = 720;
-  const TRACK = WIDTH - PAD * 2;
-  const xAt = (p: number) => PAD + (p / 100) * TRACK;
+  const PAD_LEFT = 86;
+  const PAD_RIGHT = 108;
+  const WIDTH = 860;
+  const TRACK = WIDTH - PAD_LEFT - PAD_RIGHT;
+  const xAt = (p: number) => PAD_LEFT + (p / 100) * TRACK;
   const pctLeft = (p: number) => `${String((xAt(p) / WIDTH) * 100)}%`;
 
   return (
@@ -79,14 +80,14 @@ export default function PercentLineActivity({ level, kit }: ActivityProps<Percen
           </div>
 
           <div className='pl-line-wrap'>
-            <svg viewBox={`0 0 ${String(WIDTH)} 170`} className='pl-svg' aria-hidden='true' focusable='false'>
+            <svg viewBox={`0 0 ${String(WIDTH)} 248`} className='pl-svg' aria-hidden='true' focusable='false'>
               {/* Shaded progress fill up to the target percent */}
-              <rect x={PAD} y='44' width={(percent / 100) * TRACK} height='14' rx='7' className='pl-fill' />
-              <rect x={PAD} y='112' width={(percent / 100) * TRACK} height='14' rx='7' className='pl-fill' />
+              <rect x={PAD_LEFT} y='76' width={(percent / 100) * TRACK} height='20' rx='10' className='pl-fill' />
+              <rect x={PAD_LEFT} y='152' width={(percent / 100) * TRACK} height='20' rx='10' className='pl-fill' />
 
               {/* Top track (Amount) and bottom track (Percent) */}
-              <line x1={PAD} y1='51' x2={PAD + TRACK} y2='51' className='pl-axis' />
-              <line x1={PAD} y1='119' x2={PAD + TRACK} y2='119' className='pl-axis' />
+              <line x1={PAD_LEFT} y1='86' x2={PAD_LEFT + TRACK} y2='86' className='pl-axis' />
+              <line x1={PAD_LEFT} y1='162' x2={PAD_LEFT + TRACK} y2='162' className='pl-axis' />
 
               {/* Aligned ticks */}
               {ticks.map((p) => {
@@ -94,28 +95,40 @@ export default function PercentLineActivity({ level, kit }: ActivityProps<Percen
                 const isMajor = p === 0 || p === 50 || p === 100;
                 return (
                   <g key={p}>
-                    <line x1={x} y1={isMajor ? 38 : 43} x2={x} y2={isMajor ? 64 : 59} className='pl-tick' />
-                    <line x1={x} y1={isMajor ? 106 : 111} x2={x} y2={isMajor ? 132 : 127} className='pl-tick' />
+                    <line
+                      x1={x}
+                      y1={isMajor ? 68 : 75}
+                      x2={x}
+                      y2={isMajor ? 104 : 97}
+                      className={isMajor ? 'pl-tick pl-tick-major' : 'pl-tick'}
+                    />
+                    <line
+                      x1={x}
+                      y1={isMajor ? 144 : 151}
+                      x2={x}
+                      y2={isMajor ? 180 : 173}
+                      className={isMajor ? 'pl-tick pl-tick-major' : 'pl-tick'}
+                    />
                   </g>
                 );
               })}
 
               {/* Vertical connector at target percent */}
-              <line x1={xAt(percent)} y1='51' x2={xAt(percent)} y2='119' className='pl-connector' />
-              <circle cx={xAt(percent)} cy='51' r='8' className='pl-marker' />
-              <circle cx={xAt(percent)} cy='119' r='8' className='pl-marker' />
+              <line x1={xAt(percent)} y1='86' x2={xAt(percent)} y2='162' className='pl-connector' />
+              <circle cx={xAt(percent)} cy='86' r='11' className='pl-marker' />
+              <circle cx={xAt(percent)} cy='162' r='11' className='pl-marker' />
 
-              {/* Fixed 0 and 100% end labels */}
-              <text x={PAD} y='28' textAnchor='middle' className='pl-num'>
+              {/* Fixed end labels placed outside the track ends so badges at 10% or 90% never collide */}
+              <text x={PAD_LEFT - 16} y='95' textAnchor='end' className='pl-num'>
                 {formatInteger(0)}
               </text>
-              <text x={PAD + TRACK} y='28' textAnchor='middle' className='pl-num'>
+              <text x={PAD_LEFT + TRACK + 16} y='95' textAnchor='start' className='pl-num'>
                 {mode === 'find-whole' && !round.answered ? '?' : formatInteger(whole)}
               </text>
-              <text x={PAD} y='158' textAnchor='middle' className='pl-num'>
+              <text x={PAD_LEFT - 16} y='171' textAnchor='end' className='pl-num'>
                 {formatPercent(0)}
               </text>
-              <text x={PAD + TRACK} y='158' textAnchor='middle' className='pl-num'>
+              <text x={PAD_LEFT + TRACK + 16} y='171' textAnchor='start' className='pl-num'>
                 {formatPercent(100)}
               </text>
             </svg>

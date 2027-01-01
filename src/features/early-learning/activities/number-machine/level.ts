@@ -66,12 +66,12 @@ interface Tier {
 
 const TIERS: readonly Tier[] = [
   { mode: 'output', rules: EASY_ADD_SUB, inputMin: 5, inputMax: 15 },
-  { mode: 'output', rules: ADD_SUB_MUL, inputMin: 6, inputMax: 14 },
+  { mode: 'output', rules: ADD_SUB_MUL, inputMin: 7, inputMax: 14 },
   { mode: 'rule', rules: EASY_ADD_SUB, inputMin: 5, inputMax: 14 },
-  { mode: 'rule', rules: ADD_SUB_MUL, inputMin: 6, inputMax: 14 },
+  { mode: 'rule', rules: ADD_SUB_MUL, inputMin: 7, inputMax: 14 },
   { mode: 'output', rules: TWO_STEP_RULES, inputMin: 2, inputMax: 12 },
-  { mode: 'rule', rules: [...ADD_SUB_MUL, ...TWO_STEP_RULES], inputMin: 6, inputMax: 12 },
-  { mode: 'input', rules: ADD_SUB_MUL, inputMin: 6, inputMax: 15 },
+  { mode: 'rule', rules: [...ADD_SUB_MUL, ...TWO_STEP_RULES], inputMin: 7, inputMax: 12 },
+  { mode: 'input', rules: ADD_SUB_MUL, inputMin: 7, inputMax: 15 },
   { mode: 'input', rules: TWO_STEP_RULES, inputMin: 2, inputMax: 12 },
 ];
 
@@ -117,12 +117,27 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Ma
   const rows: MachineRow[] = sampleInputs.map((input) => ({ input, output: applyRule(rule, input) }));
 
   if (tier.mode === 'rule') {
-    // Reject any distractor rule that also fits all three sample rows.
-    const candidates = random.shuffle(
-      ALL_RULES.filter(
-        (candidate) => candidate.id !== rule.id && !rows.every((row) => applyRule(candidate, row.input) === row.output),
+    // Draw wrong rules from this tier's own pool first so two-step rules never appear on simple
+    // add/sub rounds, and reject any distractor rule that also fits all three sample rows.
+    const fitsAll = (candidate: MachineRule) => rows.every((row) => applyRule(candidate, row.input) === row.output);
+    // For multiplying rules (where outputs grow much larger than inputs), never offer a subtraction
+    // rule that shrinks the input — that looks absurd beside rows like 8 -> 25.
+    const plausibleOp = (candidate: MachineRule) =>
+      rule.op === 'mul' || rule.op === 'mul-add' ? candidate.op !== 'sub' : true;
+    const tierCandidates = random.shuffle(
+      tier.rules.filter((candidate) => candidate.id !== rule.id && plausibleOp(candidate) && !fitsAll(candidate)),
+    );
+    const fallbackPool = tier.rules.some((r) => r.op === 'mul-add') ? ALL_RULES : [...EASY_ADD_SUB, ...ADD_SUB_MUL];
+    const extraCandidates = random.shuffle(
+      fallbackPool.filter(
+        (candidate) =>
+          candidate.id !== rule.id &&
+          plausibleOp(candidate) &&
+          !fitsAll(candidate) &&
+          !tierCandidates.some((seen) => seen.id === candidate.id),
       ),
     );
+    const candidates = [...tierCandidates, ...extraCandidates];
     const sameFamily = candidates.filter((c) => c.op === rule.op);
     const wrong = [...sameFamily.slice(0, 2), ...candidates.filter((c) => !sameFamily.slice(0, 2).includes(c))].slice(
       0,
@@ -133,11 +148,29 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Ma
   }
 
   const answer = tier.mode === 'output' ? askOutput : askInput;
-  // Plausible mistake for `input` mode: applying the rule forward instead of working backward!
-  const forwardMistake = tier.mode === 'input' ? applyRule(rule, askOutput) : applyRule(rule, askInput + 1);
-  const traps = [forwardMistake, answer - 1, answer + 1, answer - 2, answer + 2, answer + rule.a].filter(
-    (v) => v >= 1 && v <= 99,
-  );
+  const maxPlausible = Math.min(99, answer + Math.max(12, answer));
+  const minPlausible = Math.max(1, answer - Math.max(12, Math.floor(answer * 0.75)));
+  const rawTraps: number[] =
+    tier.mode === 'input'
+      ? [
+          // Plausible backward-mode traps: applying the rule forward (when still in scale) or off-by-one/two.
+          applyRule(rule, askOutput),
+          answer - 1,
+          answer + 1,
+          answer - 2,
+          answer + 2,
+          answer + rule.a,
+        ]
+      : [
+          applyRule(rule, askInput + 1),
+          applyRule(rule, Math.max(1, askInput - 1)),
+          rule.op === 'add' ? askInput - rule.a : rule.op === 'sub' ? askInput + rule.a : answer + rule.a,
+          answer - 1,
+          answer + 1,
+          answer - 2,
+          answer + 2,
+        ];
+  const traps = rawTraps.filter((v) => v >= minPlausible && v <= maxPlausible);
   const numberChoices = pickChoices(random, answer, 4, traps, nearby(answer, 6, 1, 99));
   return { mode: tier.mode, rule, rows: rows.slice(0, 2), askInput, askOutput, numberChoices, ruleChoices: [] };
 }

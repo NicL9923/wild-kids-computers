@@ -4,17 +4,19 @@ import { nearby, pickChoices } from '../../math/choices.ts';
 
 /**
  * Measure and area:
- * - `units`: lay unit tiles end-to-end beneath a bar with no gaps and count how many fit.
- * - `ruler`: read a ruler, first starting at 0 and then starting away from 0.
- * - `cover-area`: cover a rectangle with unit squares to find its area.
- * - `compute-area`: find the area of a rectangle from its labeled side lengths.
+ * - `units`: lay unit tiles end-to-end beneath a real object with no gaps and count how many fit.
+ * - `ruler`: read a ruler measuring a real object, first starting at 0 and then away from 0.
+ * - `cover-area`: cover a garden bed, quilt, or courtyard with unit squares to find its area.
+ * - `compute-area`: find the area from labeled side lengths.
  * - `missing-side` (`past`): find an unknown side length given area and the other side.
  */
 
 type MeasureMode = 'units' | 'ruler' | 'cover-area' | 'compute-area' | 'missing-side';
-type BarTone = 'blue' | 'green' | 'orange' | 'purple';
+export type LengthObject = 'caterpillar' | 'ribbon' | 'pencil' | 'crayon';
+export type AreaSurface = 'garden-bed' | 'quilt' | 'courtyard';
 
-const TONES: readonly BarTone[] = ['blue', 'green', 'orange', 'purple'];
+const LENGTH_OBJECTS: readonly LengthObject[] = ['caterpillar', 'ribbon', 'pencil', 'crayon'];
+const AREA_SURFACES: readonly AreaSurface[] = ['garden-bed', 'quilt', 'courtyard'];
 
 interface Tier {
   readonly mode: MeasureMode;
@@ -42,7 +44,7 @@ interface UnitsLevel {
   readonly mode: 'units';
   readonly length: number;
   readonly maxSlots: number;
-  readonly tone: BarTone;
+  readonly object: LengthObject;
   readonly answer: number;
   readonly choices: readonly number[];
 }
@@ -52,7 +54,7 @@ interface RulerLevel {
   readonly rulerMax: 12;
   readonly start: number;
   readonly end: number;
-  readonly tone: BarTone;
+  readonly object: LengthObject;
   readonly answer: number;
   readonly choices: readonly number[];
 }
@@ -61,7 +63,7 @@ interface AreaLevel {
   readonly mode: 'cover-area' | 'compute-area';
   readonly width: number;
   readonly height: number;
-  readonly tone: BarTone;
+  readonly surface: AreaSurface;
   readonly answer: number;
   readonly choices: readonly number[];
 }
@@ -71,7 +73,7 @@ interface MissingSideLevel {
   readonly knownSide: number;
   readonly missingSide: number;
   readonly area: number;
-  readonly tone: BarTone;
+  readonly surface: AreaSurface;
   readonly answer: number;
   readonly choices: readonly number[];
 }
@@ -92,22 +94,29 @@ function tierFor(difficulty: number): Tier {
 export function generateLevel(seed: number, difficulty: number, _band: Band): MeasureLevel {
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
-  const tone = random.pick(TONES);
 
   if (tier.mode === 'units') {
+    const object = random.pick(LENGTH_OBJECTS);
     const length = random.int(tier.min, tier.max);
-    const maxSlots = Math.max(8, length);
-    const choices = pickChoices(random, length, tier.choices, nearby(length, 2, 1, 10), nearby(length, 4, 1, 10));
-    return { mode: 'units', length, maxSlots, tone, answer: length, choices };
+    const maxSlots = Math.max(9, length + 1);
+    const choices = pickChoices(
+      random,
+      length,
+      tier.choices,
+      nearby(length, 2, 1, maxSlots),
+      nearby(length, 4, 1, maxSlots),
+    );
+    return { mode: 'units', length, maxSlots, object, answer: length, choices };
   }
 
   if (tier.mode === 'ruler') {
+    const object = random.pick(LENGTH_OBJECTS);
     const rulerMax = 12;
     const start = tier.offsetStart === true ? random.int(1, 5) : 0;
     const maxLen = Math.min(tier.max, rulerMax - start);
     const length = random.int(tier.min, Math.max(tier.min, maxLen));
     const end = start + length;
-    // Classic offset-ruler mistake: reading the right endpoint or adding start + end.
+    // Classic offset-ruler mistake: reading the right endpoint instead of counting intervals.
     const traps =
       tier.offsetStart === true ? [end, end - 1, length + 1, length - 1] : [length - 1, length + 1, length + 2];
     const choices = pickChoices(
@@ -117,16 +126,22 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Me
       traps.filter((v) => v >= 1 && v <= 12),
       nearby(length, 3, 1, 12),
     );
-    return { mode: 'ruler', rulerMax, start, end, tone, answer: length, choices };
+    return { mode: 'ruler', rulerMax, start, end, object, answer: length, choices };
   }
+
+  const surface = random.pick(AREA_SURFACES);
 
   if (tier.mode === 'missing-side') {
     const knownSide = random.int(tier.min, tier.max);
     const missingSide = random.int(tier.min, tier.max);
     const area = knownSide * missingSide;
-    const traps = [area - knownSide, missingSide - 1, missingSide + 1, knownSide].filter((v) => v >= 1 && v <= 20);
-    const choices = pickChoices(random, missingSide, tier.choices, traps, nearby(missingSide, 4, 1, 20));
-    return { mode: 'missing-side', knownSide, missingSide, area, tone, answer: missingSide, choices };
+    const minChoice = Math.max(2, missingSide - 4);
+    const maxChoice = Math.min(15, missingSide + 5);
+    const traps = [missingSide - 1, missingSide + 1, knownSide, missingSide - 2, missingSide + 2].filter(
+      (v) => v >= minChoice && v <= maxChoice,
+    );
+    const choices = pickChoices(random, missingSide, tier.choices, traps, nearby(missingSide, 4, 2, 15));
+    return { mode: 'missing-side', knownSide, missingSide, area, surface, answer: missingSide, choices };
   }
 
   const width = random.int(tier.min, tier.max);
@@ -138,5 +153,5 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Me
     (v) => v >= 2 && v <= 100,
   );
   const choices = pickChoices(random, answer, tier.choices, traps, nearby(answer, 6, 2, 100));
-  return { mode: tier.mode, width, height, tone, answer, choices };
+  return { mode: tier.mode, width, height, surface, answer, choices };
 }

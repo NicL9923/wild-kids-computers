@@ -10,7 +10,7 @@ import { Blank } from '../../math/Blank.tsx';
 import '../../math/math.css';
 import { formatInteger, integerItems, sayInteger } from '../../math/sayNumber.ts';
 import { strings as math } from '../../math/strings.ts';
-import type { FractionRectLevel, SplitRectLevel, WholeRectLevel } from './level.ts';
+import { proportionalShares, type FractionRectLevel, type SplitRectLevel, type WholeRectLevel } from './level.ts';
 import './splitTheRectangle.css';
 import { strings } from './strings.ts';
 
@@ -83,6 +83,12 @@ function WholeRound({ level, kit }: { level: WholeRectLevel; kit: ActivityProps<
   }
 
   const partHinted = !partSolved && partTried.size >= TRIES_BEFORE_HINT;
+  const colTracks = proportionalShares(level.colParts)
+    .map((share) => `${share.toFixed(3)}fr`)
+    .join(' ');
+  const rowTracks = proportionalShares(level.rowParts)
+    .map((share) => `${share.toFixed(3)}fr`)
+    .join(' ');
 
   return (
     <div className='math-stage sr-stage' data-mode='whole' data-phase={partSolved ? 'total' : 'part'}>
@@ -97,12 +103,12 @@ function WholeRound({ level, kit }: { level: WholeRectLevel; kit: ActivityProps<
 
         <div
           className='sr-rect-grid'
-          style={
-            {
-              '--sr-cols': level.colParts.length,
-              '--sr-rows': level.rowParts.length,
-            } as CSSProperties
-          }
+          data-rows={level.rowParts.length}
+          data-cols={level.colParts.length}
+          style={{
+            gridTemplateColumns: `auto ${colTracks}`,
+            gridTemplateRows: `auto ${rowTracks}`,
+          }}
         >
           <span />
           {level.colParts.map((part, cIdx) => (
@@ -206,15 +212,19 @@ function FractionRound({ level, kit }: { level: FractionRectLevel; kit: Activity
           <Blank value={answerKey} filled={round.answered} />
         </p>
 
-        <div className='sr-frac-grid' style={{ '--sr-fcols': level.bDen, '--sr-frows': level.aDen } as CSSProperties}>
-          {Array.from({ length: level.aDen }, (_row, r) =>
-            Array.from({ length: level.bDen }, (_col, c) => {
-              const inA = r < level.aNum;
-              const inB = c < level.bNum;
-              const state = inA && inB ? 'both' : inA ? 'row' : inB ? 'col' : 'none';
-              return <span key={`${String(r)}-${String(c)}`} className='sr-frac-cell' data-shade={state} />;
-            }),
-          )}
+        <div className='sr-frac-wrap'>
+          <span className='sr-header sr-frac-top'>{fracKey(level.bNum, level.bDen)}</span>
+          <span className='sr-header sr-frac-left'>{fracKey(level.aNum, level.aDen)}</span>
+          <div className='sr-frac-grid' style={{ '--sr-fcols': level.bDen, '--sr-frows': level.aDen } as CSSProperties}>
+            {Array.from({ length: level.aDen }, (_row, r) =>
+              Array.from({ length: level.bDen }, (_col, c) => {
+                const inA = r < level.aNum;
+                const inB = c < level.bNum;
+                const state = inA && inB ? 'both' : inA ? 'row' : inB ? 'col' : 'none';
+                return <span key={`${String(r)}-${String(c)}`} className='sr-frac-cell' data-shade={state} />;
+              }),
+            )}
+          </div>
         </div>
       </div>
 

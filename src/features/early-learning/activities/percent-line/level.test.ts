@@ -12,12 +12,21 @@ function problems(level: PercentLevel): string[] {
   if (level.answer !== expected) found.push('answer mismatch');
   if (level.choices.filter((c) => c === level.answer).length !== 1) found.push('answer not offered once');
   if (new Set(level.choices).size !== level.choices.length) found.push('duplicate choice');
+  if (level.mode === 'find-part' && level.choices.some((c) => c < 1 || c >= level.whole)) {
+    found.push('part choice outside 1..whole-1');
+  }
+  if (level.mode === 'find-whole' && level.choices.some((c) => c <= level.part)) {
+    found.push('whole choice not greater than part');
+  }
+  if (level.mode === 'find-percent' && level.choices.some((c) => c < 5 || c > 95 || c % 5 !== 0)) {
+    found.push('percent choice outside 5..95 by 5s');
+  }
   return found;
 }
 
 describe('generateLevel', () => {
   it.each(Array.from({ length: MAX_PERCENT_DIFFICULTY }, (_, index) => index + 1))(
-    'produces exact double number line rounds at difficulty %i',
+    'produces exact double number line rounds with plausible distractors at difficulty %i',
     (difficulty) => {
       for (const seed of SEEDS) {
         expect(problems(generateLevel(seed, difficulty, 'band-9-12')), `seed ${String(seed)}`).toEqual([]);

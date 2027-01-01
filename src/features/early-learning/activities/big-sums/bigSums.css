@@ -1,52 +1,60 @@
 /*
  * The sum in columns, optional place-value blocks beside it, and under them the ten digits in one
- * row. Cells and digits size to the window's height so three rows of numbers, names, marks, and
- * blocks always fit without scrolling.
+ * row. Cells, blocks, labels, and digit keys size to the stage with container units so large
+ * screens feel generous while 1024x640 and phone landscape fit without scrolling.
  */
 
 .bs-stage {
-  --bs-cell: max(var(--wk-target-min), min(9.5vh, 7.5vw));
+  container-type: size;
+  --bs-cell: clamp(44px, min(14.5cqh, 9.5cqw), 116px);
+  --bs-key-size: max(var(--wk-target-min), min(calc((92cqw - 9 * var(--wk-space-item)) / 10), 14.5cqh, 96px));
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: safe center;
-  gap: var(--wk-space-container);
-  padding-bottom: var(--wk-space-container);
-  overflow: auto;
+  justify-items: center;
+  gap: clamp(var(--wk-space-item), 2.5cqh, var(--wk-space-container));
+  padding-bottom: clamp(var(--wk-space-unit), 1.5cqh, var(--wk-space-container));
 }
 
 .bs-workspace {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--wk-space-container);
-  max-width: 100%;
+  gap: clamp(var(--wk-space-container), 4cqw, var(--wk-space-section));
+  max-width: 96cqw;
+  max-height: 100%;
 }
 
 .bs-sum {
   display: grid;
   justify-items: center;
   align-items: center;
-  column-gap: var(--wk-space-unit);
-  row-gap: var(--wk-space-unit);
-  font-size: calc(var(--bs-cell) * 0.7);
+  column-gap: clamp(4px, 0.8cqw, 12px);
+  row-gap: clamp(2px, 0.7cqh, 8px);
+  padding: clamp(8px, 2cqh, 24px) clamp(14px, 2.5cqw, 36px);
+  border: var(--wk-border-width) solid var(--wk-color-divider);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
+  font-size: calc(var(--bs-cell) * 0.72);
   font-weight: var(--wk-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .bs-name {
-  font-size: var(--wk-text-body);
-  font-weight: var(--wk-font-weight-regular);
+  font-size: clamp(var(--wk-text-body), min(2.2cqw, 3.6cqh), 32px);
+  font-weight: var(--wk-font-weight-bold);
   color: var(--wk-color-text-muted);
+  white-space: nowrap;
 }
 
 .bs-mark {
-  min-height: var(--wk-text-body);
+  min-height: clamp(var(--wk-text-body), min(2.2cqw, 3.6cqh), 32px);
   color: var(--wk-color-primary);
-  font-size: var(--wk-text-body);
+  font-size: clamp(var(--wk-text-body), min(2.4cqw, 4cqh), 34px);
 }
 
 .bs-line {
@@ -79,26 +87,27 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--wk-space-item);
-  min-width: calc(var(--bs-cell) * 2.4);
-  max-width: calc(var(--bs-cell) * 4.4);
-  padding: var(--wk-space-item) var(--wk-space-container);
+  gap: clamp(var(--wk-space-unit), 1.6cqh, var(--wk-space-item));
+  min-width: calc(var(--bs-cell) * 2.6);
+  max-width: calc(var(--bs-cell) * 4.8);
+  padding: clamp(10px, 2cqh, 24px) clamp(14px, 2cqw, 28px);
   border: var(--wk-border-width) solid var(--wk-color-divider);
   border-radius: var(--wk-radius-card);
   background: var(--wk-color-surface);
+  box-shadow: var(--wk-shadow-raised);
 }
 
 .bs-blocks-title {
-  font-size: var(--wk-text-small);
+  font-size: clamp(var(--wk-text-body), min(2.2cqw, 3.8cqh), 32px);
   font-weight: var(--wk-font-weight-bold);
-  color: var(--wk-color-text-muted);
+  color: var(--wk-color-text);
 }
 
 .bs-blocks-grid {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--wk-space-unit);
+  gap: clamp(4px, 0.7cqw, 10px);
 }
 
 .bs-block {
@@ -106,18 +115,18 @@
 }
 
 .bs-cube {
-  width: 24px;
-  height: 24px;
+  width: clamp(22px, calc(var(--bs-cell) * 0.36), 44px);
+  height: clamp(22px, calc(var(--bs-cell) * 0.36), 44px);
 }
 
 .bs-rod {
-  width: 14px;
-  height: 44px;
+  width: clamp(14px, calc(var(--bs-cell) * 0.22), 28px);
+  height: clamp(42px, calc(var(--bs-cell) * 0.7), 84px);
 }
 
 .bs-flat {
-  width: 34px;
-  height: 34px;
+  width: clamp(32px, calc(var(--bs-cell) * 0.54), 64px);
+  height: clamp(32px, calc(var(--bs-cell) * 0.54), 64px);
 }
 
 .bs-block rect {
@@ -151,17 +160,17 @@
 
 .bs-keys {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: var(--wk-space-item);
+  gap: clamp(6px, 1cqw, var(--wk-space-item));
   margin: 0;
   padding: 0 0 var(--wk-press-depth);
   border: 0;
 }
 
 .bs-key {
-  width: calc(var(--wk-target-min) * 1.25);
-  height: calc(var(--wk-target-min) * 1.25);
+  width: var(--bs-key-size);
+  height: var(--bs-key-size);
   padding: 0;
   border: var(--wk-border-width) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-card);
@@ -169,7 +178,7 @@
   color: var(--wk-color-text);
   box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
   font: inherit;
-  font-size: calc(var(--wk-target-min) * 0.58);
+  font-size: calc(var(--bs-key-size) * 0.54);
   font-weight: var(--wk-font-weight-bold);
   cursor: pointer;
 }
@@ -192,19 +201,21 @@
   background: var(--wk-color-selected);
 }
 
-/* Small phones, which lay out about 640 px tall, and the smallest window: tighter spacing so nothing scrolls. */
-@media (max-height: 660px) {
+/* Short stages (phone landscape with captions): tighten spacing so nothing clips or scrolls. */
+@container (max-height: 460px) {
   .bs-stage {
+    --bs-cell: clamp(38px, min(13cqh, 8.5cqw), 74px);
     gap: var(--wk-space-unit);
     padding-bottom: var(--wk-space-unit);
   }
 
   .bs-sum {
+    padding: 6px 12px;
     row-gap: 0;
   }
 
   .bs-blocks {
-    padding: var(--wk-space-unit) var(--wk-space-item);
+    padding: 6px 12px;
     gap: var(--wk-space-unit);
   }
 }
