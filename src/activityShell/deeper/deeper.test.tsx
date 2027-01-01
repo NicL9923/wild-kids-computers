@@ -203,6 +203,7 @@ describe('shell deeper-play UI', () => {
   it.each([
     ['removing it', ['[data-remove-saved]']],
     ['clearing the shelf', ['[data-clear-saved="true"]', '[data-confirm-clear-yes="true"]']],
+    ['removing it, then checking a puzzle that cannot be solved,', ['[data-remove-saved]', '[data-try-bad="true"]']],
   ])('keeps changing the same puzzle after %s is undone', (_name, presses) => {
     const fake = createFakeKit();
     const view = render(<MakeForSomeoneHarness kit={fake.kit} />);

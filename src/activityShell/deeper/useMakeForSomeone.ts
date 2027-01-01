@@ -88,7 +88,8 @@ export function useMakeForSomeone<T, Reason extends string>(
     const outcome = checkAndSavePuzzle(options.bank, candidate, options.validate, id, kit.clock.now());
     if (!outcome.ok) {
       const msg = outcome.reason === 'shelf-full' ? strings.shelfFull : options.reasonMessage(outcome.reason);
-      setPhase({ kind: 'build', errorLine: msg, editingId: activeEditingId });
+      // The id is kept even while its puzzle is off the shelf, because undo can still bring it back.
+      setPhase({ kind: 'build', errorLine: msg, editingId });
       setConfirmingClear(false);
       // Never call kit.feedback.wrong in make mode so custom-puzzle tries cannot lower real levels.
       kit.play('nudge');

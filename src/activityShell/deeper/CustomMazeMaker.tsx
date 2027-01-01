@@ -77,45 +77,47 @@ export function CustomMazeMaker({ columns, rows, critter, snack, kit, header }: 
       controller={ctrl}
       header={header}
       renderBuilder={(errorLine) => (
-        <div className='dp-maze-builder'>
-          <section className='dp-maze-grid' style={gridSize(draft)} aria-label={t(strings.mazeGridLabel)}>
-            {Array.from({ length: draft.rows * draft.columns }, (_, index) => {
-              const x = index % draft.columns;
-              const y = Math.floor(index / draft.columns);
-              const key = gridCellKey(x, y);
-              const isStart = x === 0 && y === 0;
-              const isGoal = x === draft.columns - 1 && y === draft.rows - 1;
-              const walled = draft.walls.includes(key);
-              const locked = isStartOrGoal(draft, x, y);
-              const tileLabel = isStart
-                ? strings.mazeStartTile
-                : isGoal
-                  ? strings.mazeGoalTile
-                  : walled
-                    ? strings.mazeWallTile
-                    : strings.mazeOpenTile;
-              return (
-                <button
-                  key={key}
-                  type='button'
-                  className='dp-maze-cell'
-                  data-maze-cell={key}
-                  data-wall={walled}
-                  aria-pressed={walled}
-                  disabled={locked}
-                  aria-label={t(tileLabel)}
-                  onClick={() => {
-                    kit.play('tap');
-                    setDraft((current) => toggleGridWall(current, x, y));
-                  }}
-                >
-                  {isStart && <Emoji id={draft.critter} className='dp-maze-emoji' decorative />}
-                  {isGoal && <Emoji id={draft.snack} className='dp-maze-emoji' decorative />}
-                  {walled && <span className='dp-maze-hedge' aria-hidden='true' />}
-                </button>
-              );
-            })}
-          </section>
+        <div className='dp-maze-builder' style={gridSize(draft)}>
+          <div className='dp-maze-area'>
+            <section className='dp-maze-grid' aria-label={t(strings.mazeGridLabel)}>
+              {Array.from({ length: draft.rows * draft.columns }, (_, index) => {
+                const x = index % draft.columns;
+                const y = Math.floor(index / draft.columns);
+                const key = gridCellKey(x, y);
+                const isStart = x === 0 && y === 0;
+                const isGoal = x === draft.columns - 1 && y === draft.rows - 1;
+                const walled = draft.walls.includes(key);
+                const locked = isStartOrGoal(draft, x, y);
+                const tileLabel = isStart
+                  ? strings.mazeStartTile
+                  : isGoal
+                    ? strings.mazeGoalTile
+                    : walled
+                      ? strings.mazeWallTile
+                      : strings.mazeOpenTile;
+                return (
+                  <button
+                    key={key}
+                    type='button'
+                    className='dp-maze-cell'
+                    data-maze-cell={key}
+                    data-wall={walled}
+                    aria-pressed={walled}
+                    disabled={locked}
+                    aria-label={t(tileLabel)}
+                    onClick={() => {
+                      kit.play('tap');
+                      setDraft((current) => toggleGridWall(current, x, y));
+                    }}
+                  >
+                    {isStart && <Emoji id={draft.critter} className='dp-maze-emoji' decorative />}
+                    {isGoal && <Emoji id={draft.snack} className='dp-maze-emoji' decorative />}
+                    {walled && <span className='dp-maze-hedge' aria-hidden='true' />}
+                  </button>
+                );
+              })}
+            </section>
+          </div>
           <div className='dp-maze-side'>
             {errorLine}
             <div className='dp-make-actions'>
@@ -195,43 +197,40 @@ function CustomMazePlayer({
   }
 
   return (
-    <section
-      className='dp-maze-grid'
-      style={gridSize(maze)}
-      aria-label={t(strings.mazeGridLabel)}
-      data-player-at={gridCellKey(at.x, at.y)}
-    >
-      {Array.from({ length: maze.rows * maze.columns }, (_, index) => {
-        const x = index % maze.columns;
-        const y = Math.floor(index / maze.columns);
-        const key = gridCellKey(x, y);
-        const walled = maze.walls.includes(key);
-        const here = at.x === x && at.y === y;
-        const isGoal = x === goal.x && y === goal.y;
-        const tileLabel = here
-          ? strings.mazeStartTile
-          : isGoal
-            ? strings.mazeGoalTile
-            : walled
-              ? strings.mazeWallTile
-              : strings.mazeOpenTile;
-        return (
-          <button
-            key={key}
-            type='button'
-            className='dp-maze-cell'
-            data-play-cell={key}
-            data-wall={walled}
-            disabled={walled}
-            aria-label={t(tileLabel)}
-            onClick={() => clickCell(x, y)}
-          >
-            {here && <Emoji id={maze.critter} className='dp-maze-emoji' decorative />}
-            {!here && isGoal && <Emoji id={maze.snack} className='dp-maze-emoji' decorative />}
-            {walled && <span className='dp-maze-hedge' aria-hidden='true' />}
-          </button>
-        );
-      })}
-    </section>
+    <div className='dp-maze-area' style={gridSize(maze)}>
+      <section className='dp-maze-grid' aria-label={t(strings.mazeGridLabel)} data-player-at={gridCellKey(at.x, at.y)}>
+        {Array.from({ length: maze.rows * maze.columns }, (_, index) => {
+          const x = index % maze.columns;
+          const y = Math.floor(index / maze.columns);
+          const key = gridCellKey(x, y);
+          const walled = maze.walls.includes(key);
+          const here = at.x === x && at.y === y;
+          const isGoal = x === goal.x && y === goal.y;
+          const tileLabel = here
+            ? strings.mazeStartTile
+            : isGoal
+              ? strings.mazeGoalTile
+              : walled
+                ? strings.mazeWallTile
+                : strings.mazeOpenTile;
+          return (
+            <button
+              key={key}
+              type='button'
+              className='dp-maze-cell'
+              data-play-cell={key}
+              data-wall={walled}
+              disabled={walled}
+              aria-label={t(tileLabel)}
+              onClick={() => clickCell(x, y)}
+            >
+              {here && <Emoji id={maze.critter} className='dp-maze-emoji' decorative />}
+              {!here && isGoal && <Emoji id={maze.snack} className='dp-maze-emoji' decorative />}
+              {walled && <span className='dp-maze-hedge' aria-hidden='true' />}
+            </button>
+          );
+        })}
+      </section>
+    </div>
   );
 }

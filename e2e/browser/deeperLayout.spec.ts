@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ACTIVITY_PATH } from '../../src/activityShell/paths.ts';
 import type { SavedGridMazesState } from '../../src/core/activityKit/deeper/gridMaze.ts';
 import type { Band } from '../../src/core/bands.ts';
+import { DEFAULT_LOCALE, type Locale } from '../../src/core/strings/locale.ts';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { settingsDocument } from '../../src/core/storage/schemas.ts';
 import type { RobotWork } from '../../src/features/robot-painter/savedWork.ts';
@@ -20,13 +21,13 @@ const VIEWPORTS = [
 
 const COUNTS = [0, 1, 3, 6, 12] as const;
 
-function mazeStateWith(count: number): SavedGridMazesState {
+function mazeStateWith(count: number, columns: number): SavedGridMazesState {
   return {
     puzzles: Array.from({ length: count }, (_, i) => ({
       id: `maze-${String(i + 1)}`,
       createdAt: 1_700_000_000_000 + i,
       puzzle: {
-        columns: 5,
+        columns,
         rows: 4,
         walls: ['1,0', '2,2'],
         critter: 'rabbit',
@@ -77,29 +78,33 @@ async function expectMakeModeFits(page: Page, label: string, shotPath?: string):
   if (shotPath !== undefined) {
     await page.screenshot({ path: shotPath });
   }
-  expect([...problems, ...barOverlap], label).toEqual([]);
+  expect.soft([...problems, ...barOverlap], label).toEqual([]);
 }
 
 async function openMakeMode(
   context: Parameters<typeof openTouchApp>[0],
   page: Page,
-  activityId: 'mazes' | 'robot-free-draw',
+  activityId: 'mazes' | 'arrow-key-maze' | 'robot-free-draw',
   count: number,
   textSize: 'standard' | 'larger',
   band: Band = 'band-6-8',
+  language: Locale = DEFAULT_LOCALE,
 ) {
   const child = { id: CHILD_ID, avatarId: 'fox', colorId: 'sky', band } as const;
   const settings = {
     ...settingsDocument.defaults(),
     textSize,
+    language,
   };
   const activityDoc =
-    activityId === 'mazes' ? { version: 1, state: mazeStateWith(count) } : { version: 1, state: robotWorkWith(count) };
+    activityId === 'robot-free-draw'
+      ? { version: 1, state: robotWorkWith(count) }
+      : { version: 1, state: mazeStateWith(count, band === 'band-6-8' ? 5 : 6) };
   await openTouchApp(
     context,
     page,
     databaseWith({
-      ...savedProfiles([child], child.id),
+      ...savedProfiles([child], child.id, {}, language),
       [documentNames.settings(child.id)]: JSON.stringify(settings),
       [documentNames.activity(child.id, activityId)]: JSON.stringify(activityDoc),
     }),
@@ -110,6 +115,52 @@ async function openMakeMode(
   if (count > 0) {
     await expect(page.locator('.dp-saved-panel')).toBeVisible();
   }
+}
+
+/** A failed check adds a message beside the grid, and a saved puzzle adds the shelf. */
+const MAZE_MAKERS = [
+  { activityId: 'arrow-key-maze', band: 'band-6-8', language: 'en' },
+  { activityId: 'arrow-key-maze', band: 'band-6-8', language: 'es' },
+  { activityId: 'mazes', band: 'band-9-12', language: 'en' },
+] as const;
+
+const MAZE_VIEWPORTS = [
+  ...VIEWPORTS,
+  { name: '1024x768', width: 1024, height: 768, isMobile: false, hasTouch: false },
+  { name: '1920x1080', width: 1920, height: 1080, isMobile: false, hasTouch: false },
+] as const;
+
+for (const vp of MAZE_VIEWPORTS) {
+  test.describe(`Maze builder messages and player at ${vp.name}`, () => {
+    test.use({
+      viewport: { width: vp.width, height: vp.height },
+      screen: { width: vp.width, height: vp.height },
+      isMobile: vp.isMobile,
+      hasTouch: vp.hasTouch,
+    });
+
+    for (const { activityId, band, language } of MAZE_MAKERS) {
+      test(`${activityId} fits at ${band} in ${language}`, async ({ context, page }) => {
+        test.slow();
+        const shotsDir = process.env['WKC_SAVE_SHOTS_DIR'];
+        for (const textSize of ['standard', 'larger'] as const) {
+          for (const count of [0, 3]) {
+            const label = `${activityId}-${band}-${language}-${vp.name}-${textSize}-${String(count)}`;
+            const shot = (step: string) => (shotsDir === undefined ? undefined : `${shotsDir}/${label}-${step}.png`);
+            await openMakeMode(context, page, activityId, count, textSize, band, language);
+            await expectMakeModeFits(page, `${label} build`, shot('build'));
+            await page.locator('[data-make-check]').click();
+            await expect(page.locator('[data-make-error]')).toBeVisible();
+            await expectMakeModeFits(page, `${label} failed check`, shot('failed'));
+            if (count === 0) continue;
+            await page.locator('[data-play-saved]').first().click();
+            await expect(page.locator('[data-make-phase="play"]')).toBeVisible();
+            await expectMakeModeFits(page, `${label} player`, shot('player'));
+          }
+        }
+      });
+    }
+  });
 }
 
 for (const vp of VIEWPORTS) {

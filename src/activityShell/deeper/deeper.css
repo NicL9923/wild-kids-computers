@@ -554,14 +554,35 @@
 
   /* ---- Custom grid maze builder & player ---- */
 
+  /* The grid takes the space that the message and button leave, so a long message shrinks it. */
+  .dp-maze-builder,
+  .dp-maze-area {
+    --dp-maze-gap: calc(var(--wk-space-unit) * 1.5);
+    --dp-maze-edge: calc((var(--wk-space-unit) * 2 + var(--wk-border-width)) * 2);
+    --dp-maze-column-gaps: calc((var(--dp-maze-columns) - 1) * var(--dp-maze-gap) + var(--dp-maze-edge));
+    --dp-maze-row-gaps: calc((var(--dp-maze-rows) - 1) * var(--dp-maze-gap) + var(--dp-maze-edge));
+    --dp-maze-cell-most: calc(var(--wk-target-min) * 3);
+
+    display: grid;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
   .dp-maze-builder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    grid-template-rows:
+      minmax(0, calc(var(--dp-maze-cell-most) * var(--dp-maze-rows) + var(--dp-maze-row-gaps)))
+      auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
     gap: min(var(--wk-space-item), 2cqh);
-    max-width: 100%;
-    max-height: 100%;
+  }
+
+  .dp-maze-area {
+    place-items: center;
+    container-type: size;
   }
 
   .dp-maze-side {
@@ -572,13 +593,31 @@
     gap: var(--wk-space-unit);
   }
 
-  @container (max-height: 460px) and (min-width: 520px) {
-    .dp-maze-builder {
-      flex-direction: row;
+  /* The squares keep their full size, so in a short space the message and button get smaller. */
+  @container (max-height: 520px) {
+    .dp-maze-side .dp-few-hint {
+      padding: var(--wk-space-unit) calc(var(--wk-space-unit) * 2);
+      font-size: var(--wk-text-small);
+      line-height: var(--wk-line-height-tight);
     }
 
-    .dp-maze-side {
-      max-width: 200px;
+    .dp-maze-side .dp-btn {
+      padding: calc(var(--wk-space-unit) * 2);
+      font-size: var(--wk-text-small);
+    }
+  }
+
+  /* Too short for a message under the grid, so it goes beside it. */
+  @container (max-height: 420px) and (min-width: 520px) {
+    .dp-maze-builder {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns:
+        minmax(
+          calc(var(--wk-target-min) * var(--dp-maze-columns) + var(--dp-maze-column-gaps)),
+          calc(var(--dp-maze-cell-most) * var(--dp-maze-columns) + var(--dp-maze-column-gaps))
+        )
+        fit-content(240px);
+      justify-content: center;
     }
 
     .dp-maze-side .dp-btn {
@@ -586,23 +625,21 @@
     }
   }
 
-  /* Squares grow to fill the space the button under the grid leaves. */
   .dp-maze-grid {
-    --dp-maze-cell: max(
+    --dp-maze-cell: clamp(
       var(--wk-target-min),
       min(
-        (100cqh - var(--wk-target-min) * 2 - var(--wk-space-item) * 4) / var(--dp-maze-rows) - var(--wk-space-unit) *
-          1.5,
-        (100cqw - var(--wk-space-item) * 4) / var(--dp-maze-columns) - var(--wk-space-unit) * 1.5,
-        var(--wk-target-min) * 2
-      )
+        (100cqh - var(--dp-maze-row-gaps)) / var(--dp-maze-rows),
+        (100cqw - var(--dp-maze-column-gaps)) / var(--dp-maze-columns)
+      ),
+      var(--dp-maze-cell-most)
     );
 
     display: grid;
     grid-template-columns: repeat(var(--dp-maze-columns), var(--dp-maze-cell));
     grid-auto-rows: var(--dp-maze-cell);
-    gap: min(calc(var(--wk-space-unit) * 1.5), 1.2cqh);
-    padding: min(var(--wk-space-item), 1.5cqh);
+    gap: var(--dp-maze-gap);
+    padding: calc(var(--wk-space-unit) * 2);
     border: var(--wk-border-width) solid var(--wk-color-border);
     border-radius: var(--wk-radius-card);
     background: var(--wk-color-surface-sunken);
