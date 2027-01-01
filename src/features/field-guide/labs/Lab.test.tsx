@@ -9,6 +9,7 @@ import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { Lab, type LabProps, type LabTopic } from './Lab.tsx';
 import type { MotionInput } from './Motion.tsx';
 import { buildTuneChallenge } from './Music.tsx';
+import { buildContrastRounds } from './musicContrasts.ts';
 import { buildClockGoals, turnClockHand } from './Time.tsx';
 import { strings } from './strings.ts';
 
@@ -227,9 +228,9 @@ describe('field guide labs', () => {
     click(strings.melody);
     click(strings.play);
     expect(sounds().slice(-4)).toEqual([
-      ['set', 293.66, 0],
-      ['set', 293.66, 0.68],
-      ['set', 329.63, 1.36],
+      ['set', 392, 0],
+      ['set', 392, 0.68],
+      ['set', 523.25, 1.36],
       ['set', 261.63, 2.04],
     ]);
     const bus = audio.oscillators.at(-1)?.output?.output;
@@ -652,5 +653,35 @@ describe('field guide labs', () => {
       expect(time()).not.toBe(afterHour);
       view.unmount();
     }
+  });
+
+  it('runs Listen and compare rounds with gentle second-miss hint and instrument naming for ages 6+', () => {
+    const audio = new FakeAudioContext();
+    vi.stubGlobal('AudioContext', function () {
+      return audio.asAudioContext();
+    });
+    const { speak } = open('music', 'band-6-8', undefined, 12);
+    click(strings.listenCompare);
+    const roundBox = document.querySelector('.wk-lab-contrast');
+    expect(roundBox).not.toBeNull();
+    expect(audio.oscillators.length).toBeGreaterThan(0);
+
+    const firstRound = buildContrastRounds('band-6-8', 12)[0];
+    if (!firstRound) throw new Error('Missing contrast round');
+    const wrongOption = firstRound.options.find((opt) => opt.id !== firstRound.answer);
+    const answerOption = firstRound.options.find((opt) => opt.id === firstRound.answer);
+    if (!wrongOption || !answerOption) throw new Error('Missing options');
+
+    const wrongBtn = screen.getByRole('button', { name: wrongOption.label.text });
+    const answerBtn = screen.getByRole('button', { name: answerOption.label.text });
+    fireEvent.click(wrongBtn);
+    expect(wrongBtn.dataset.tried).toBe('true');
+    fireEvent.click(wrongBtn);
+    expect(answerBtn.dataset.hint).toBe('true');
+    fireEvent.click(answerBtn);
+    expect(screen.getByRole('button', { name: strings.nextSound.text })).toBeTruthy();
+    expect(speak).toHaveBeenCalledWith(firstRound.because);
+    click(strings.nextSound);
+    expect(screen.queryByRole('button', { name: strings.nextSound.text })).toBeNull();
   });
 });

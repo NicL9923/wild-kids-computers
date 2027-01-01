@@ -129,7 +129,7 @@ export default defineConfig(({ mode }) => {
                 // The registry loads every definition with the first area screen. Without a group,
                 // each activity's level code, which its own component also imports, becomes one more
                 // startup request.
-                test: /src\/features\/[^/]+\/(?:(?:activities|lessons)\/[^/]+\/(?:activity|level)|town\/(?:cedarCreek|money)|shared\/distractors)\.ts$/,
+                test: /src\/(?:registry\/activities|features\/[^/]+\/(?:(?:activities|lessons)\/[^/]+\/(?:activity|level)|town\/(?:cedarCreek|money)|shared\/distractors))\.ts$/,
               },
             ],
           },
