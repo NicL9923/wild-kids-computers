@@ -19,6 +19,9 @@ import { strings as emojiNames, type EmojiId } from '../../../core/strings/share
 import { emojiUrl } from '../../../registry/emoji.ts';
 import { useBoundedPictures, useBoundedWorks } from '../boundedPictures.ts';
 import { WorkLibraryDialog, type WorkLibraryLabels } from '../gallery/WorkLibraryDialog.tsx';
+import { BookGlyph } from '../book/bookGlyphs.tsx';
+import { openBookWithPage } from '../book/scenes/pendingBookPage.ts';
+import { strings as bookSceneStrings } from '../book/scenes/strings.ts';
 import { PAINT_STUDIO_PATH } from '../paths.ts';
 import { openPaintStudioWith } from '../startingPicture.ts';
 import { strings as paintStrings } from '../strings.ts';
@@ -441,6 +444,34 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
     }
   };
 
+  const handlePutInBook = async (): Promise<void> => {
+    if (sendingToStudio) return;
+    const expectedToken = draft.token;
+    setSendingToStudio(true);
+    try {
+      await controller.leaveDraft(async () => {
+        const latest = controller.snapshot;
+        if (!mountedRef.current || latest.status !== 'ready' || latest.token !== expectedToken) return;
+        const bgBytes =
+          latest.data.background.kind === 'picture'
+            ? (latest.assets.get(latest.data.background.assetId) ?? null)
+            : null;
+        const pixels = await renderScenePixels(latest.data, bgBytes);
+        if (!mountedRef.current) return;
+        const afterRender = controller.snapshot;
+        if (afterRender.status !== 'ready' || afterRender.token !== expectedToken || controller.hasPendingChanges()) {
+          return;
+        }
+        const target = openBookWithPage({ kind: 'pixels', ...pixels });
+        await navigate({ to: target });
+      });
+    } catch {
+      if (mountedRef.current) say(bookSceneStrings.bookAddFailed);
+    } finally {
+      if (mountedRef.current) setSendingToStudio(false);
+    }
+  };
+
   const handleGoPaint = async (): Promise<void> => {
     await controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
   };
@@ -507,6 +538,13 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
                 disabled={sendingToStudio}
                 onClick={() => void handlePaintIt()}
               />
+              <StudioButton
+                className='wk-sticker-paint-btn'
+                label={t(bookSceneStrings.putInBook)}
+                picture={<BookGlyph name='book' />}
+                disabled={sendingToStudio}
+                onClick={() => void handlePutInBook()}
+              />
               <IconButton
                 label={t(controls.replay)}
                 icon={<InterfaceIcon name='replay' />}
@@ -560,6 +598,14 @@ export function StickerScenesScreen({ initialSceneId }: { initialSceneId: string
               disabled={deleting || selectedId === null}
               onClick={handleRemoveSelected}
             />
+            {compact && (
+              <IconButton
+                label={t(bookSceneStrings.putInBook)}
+                icon={<BookGlyph name='book' />}
+                disabled={deleting || sendingToStudio}
+                onClick={() => void handlePutInBook()}
+              />
+            )}
           </div>
 
           <div className='wk-sticker-stage-wrap'>

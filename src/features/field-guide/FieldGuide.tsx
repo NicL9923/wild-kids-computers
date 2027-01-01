@@ -30,7 +30,7 @@ import {
 import { getCachedCatalog, loadCatalog } from '../../core/curriculum/catalog/loader.ts';
 import type { PaintGuide, ProjectTool } from '../../core/curriculum/catalog/schema.ts';
 import { choiceOrder } from '../../core/curriculum/checks.ts';
-import { completeLesson, journalDocument, recordWarmupReview } from '../../core/curriculum/journal.ts';
+import { completeLesson, journalDocument, recordWarmupReview, type Journal } from '../../core/curriculum/journal.ts';
 import { pickWarmup, type WarmupCandidate } from '../../core/curriculum/warmup.ts';
 import type { Profile } from '../../core/storage/schemas.ts';
 import { t, type SpokenHandle } from '../../core/strings/defineStrings.ts';
@@ -63,8 +63,16 @@ type View =
 
 const same = (...handles: SpokenHandle[]) => ({ shown: handles, spoken: handles });
 
+function isTryAtHomeLesson(topic: Topic, lesson: Lesson): boolean {
+  return topic.id === 'capstones' && lesson.project === undefined;
+}
+
 /** What a view says when it opens, and replay says again, and which part the instruction line shows. */
-function instruction(view: View, seed: number): { shown: SpokenHandle[]; spoken: SpokenHandle[] } {
+function instruction(
+  view: View,
+  seed: number,
+  projectLink?: Journal['projects'][string],
+): { shown: SpokenHandle[]; spoken: SpokenHandle[] } {
   switch (view.kind) {
     case 'shelf':
       return same(strings.welcome);
@@ -105,11 +113,31 @@ function instruction(view: View, seed: number): { shown: SpokenHandle[]; spoken:
       if (currentStep === undefined || currentStep.kind === 'try') return same(strings.practice);
       return stepInstruction(view.lesson.id, view.stepIndex, currentStep, seed, view.lesson.title);
     }
-    case 'practice':
+    case 'practice': {
+      if (view.lesson.project !== undefined) {
+        const project = view.lesson.project;
+        const doneSet = new Set(projectLink?.sittingsDone ?? []);
+        const currentSitting = project.sittings.find((sitting) => !doneSet.has(sitting.id)) ?? project.sittings.at(-1);
+        const returning = doneSet.size > 0 || projectLink?.workId !== undefined;
+        if (project.sittings.every((sitting) => doneSet.has(sitting.id))) {
+          return { shown: [strings.projectLabel], spoken: [strings.projectAllDone, project.improve] };
+        }
+        if (returning && currentSitting !== undefined) {
+          return { shown: [strings.projectReturn], spoken: [currentSitting.prompt, project.improve] };
+        }
+        if (currentSitting !== undefined) {
+          return {
+            shown: [strings.projectStart],
+            spoken: [feedback.yes, view.lesson.because, currentSitting.prompt],
+          };
+        }
+      }
+      const headingHandle = isTryAtHomeLesson(view.topic, view.lesson) ? strings.tryAtHome : strings.practice;
       return {
-        shown: [strings.practice],
-        spoken: [feedback.yes, view.lesson.because, strings.practice, view.lesson.practice],
+        shown: [headingHandle],
+        spoken: [feedback.yes, view.lesson.because, headingHandle, view.lesson.practice],
       };
+    }
     case 'lab':
     case 'notes':
       return same();
@@ -239,7 +267,8 @@ export function FieldGuide({
     [audio],
   );
 
-  const current = useMemo(() => instruction(view, seed), [view, seed]);
+  const activeProjectLink = view.kind === 'practice' ? state.projects[view.lesson.id] : undefined;
+  const current = useMemo(() => instruction(view, seed, activeProjectLink), [view, seed, activeProjectLink]);
   const handles = useMemo(
     () =>
       unreadable
@@ -322,7 +351,7 @@ export function FieldGuide({
     label: SpokenHandle,
     picture: ReactNode,
     onClick: () => void,
-    extra?: { readonly tried?: boolean; readonly hint?: boolean },
+    extra?: { readonly tried?: boolean; readonly hint?: boolean; readonly badge?: SpokenHandle },
   ) {
     return (
       <Button
@@ -336,6 +365,11 @@ export function FieldGuide({
           {picture}
         </span>
         {t(label)}
+        {extra?.badge !== undefined && (
+          <span className='fg-tile-kind' aria-hidden='true'>
+            {t(extra.badge)}
+          </span>
+        )}
       </Button>
     );
   }
@@ -462,6 +496,9 @@ export function FieldGuide({
             lesson.title,
             lessonPreviewIcons(lesson).map((iconId, index) => <CatalogIcon key={`${iconId}-${index}`} id={iconId} />),
             () => openLesson(topic, lesson),
+            topic.id === 'capstones'
+              ? { badge: lesson.project !== undefined ? strings.projectLabel : strings.tryAtHome }
+              : undefined,
           ),
         }));
         const play = hasLab(topic.id)
@@ -575,8 +612,11 @@ export function FieldGuide({
           const nextIndex = stepIndex + 1;
           const nextStep = lesson.steps[nextIndex];
           const isLast = nextStep === undefined || nextStep.kind === 'try';
-          // Saved as the last step is solved, so leaving during its reason still counts.
-          if (isLast) update((prev) => completeLesson(prev, lesson.id, now(), { hard: stepLessonMisses >= 2 }));
+          // Saved as the last step is solved, so leaving during its reason still counts. A project
+          // is finished by its sittings instead.
+          if (isLast && lesson.project === undefined) {
+            update((prev) => completeLesson(prev, lesson.id, now(), { hard: stepLessonMisses >= 2 }));
+          }
           // The practice screen says the lesson's own reason, so the same words are not said twice.
           const saidNext = isLast && becauseLine !== undefined && t(becauseLine) === t(lesson.because);
           if (becauseLine !== undefined && !saidNext) {
@@ -643,7 +683,9 @@ export function FieldGuide({
         };
         const onComplete = () => {
           audio.play('chime');
-          update((prev) => completeLesson(prev, lesson.id, now(), { hard: misses >= 2 }));
+          if (lesson.project === undefined) {
+            update((prev) => completeLesson(prev, lesson.id, now(), { hard: misses >= 2 }));
+          }
           go({ ...view, kind: 'practice' });
         };
         if (lesson.doIt !== undefined) {
@@ -720,10 +762,14 @@ export function FieldGuide({
           update={update}
           openProjectTool={openProjectTool}
           canOpenProjectTool={canOpenProjectTool}
+          speak={speak}
+          backToTopic={() => void back()}
+          topicTitle={topic.title}
           sayControl={sayControl}
         />
       );
     }
+    const tryAtHome = isTryAtHomeLesson(topic, lesson);
     const answerIcon = lessonResultIcon(lesson);
     const linkedActivity = lesson.activityId ? activityById(lesson.activityId) : undefined;
     const canOpenLinkedActivity =
@@ -732,7 +778,8 @@ export function FieldGuide({
       isActivityVisible(linkedActivity, resolvedVisibilityFor(band, settings));
     const canPaint = lesson.paint !== undefined && openPaint !== undefined;
     return (
-      <div className='fg-center'>
+      <div className='fg-center' data-try-at-home={tryAtHome ? 'true' : undefined}>
+        {tryAtHome && <p className='fg-practice-tag'>{t(strings.tryAtHome)}</p>}
         <div className='fg-example fg-practice-art' aria-hidden='true'>
           <CatalogIcon id={answerIcon} />
           <span className='fg-practice-check'>

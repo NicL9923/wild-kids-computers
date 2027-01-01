@@ -48,6 +48,7 @@ import {
 } from './bookModel.ts';
 import { BookPicturePicker } from './BookPicturePicker.tsx';
 import { renderBookPrintSheets, renderBookThumbnail } from './bookPrint.ts';
+import { usePendingBookPage } from './scenes/usePendingBookPage.ts';
 import { strings } from './strings.ts';
 
 type Overlay = 'library' | 'picker' | null;
@@ -268,6 +269,9 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
     carryActiveRef.current = orderStrip.carry.carried !== null;
   }, [orderStrip.carry.carried]);
 
+  const onPendingSnap = useCallback(() => audio.play('snap'), [audio]);
+  usePendingBookPage({ draft, controller, maxPages, setPageIndex, say, onSnap: onPendingSnap });
+
   const handleBack = (): void => {
     void controller.leaveDraft(() => navigate({ to: PAINT_STUDIO_PATH }));
   };
@@ -358,6 +362,23 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
         pages: current.pages.map((page) => (page.id === targetPage.id ? { ...page, pictureAsset: newAssetId } : page)),
       }),
       { putAssets: { [newAssetId]: read.value }, expectedToken },
+    );
+    if (!applied) return;
+    pickerSeqRef.current += 1;
+    setOverlay(null);
+    audio.play('snap');
+  };
+
+  const handlePickBytes = (png: Uint8Array): void => {
+    const targetPage = activePage ?? book.pages[0];
+    if (targetPage === undefined || deleting) return;
+    const newAssetId = newPictureId();
+    const applied = controller.edit(
+      (current) => ({
+        ...current,
+        pages: current.pages.map((page) => (page.id === targetPage.id ? { ...page, pictureAsset: newAssetId } : page)),
+      }),
+      { putAssets: { [newAssetId]: png }, expectedToken: draft.token },
     );
     if (!applied) return;
     pickerSeqRef.current += 1;
@@ -910,9 +931,14 @@ export function MakeBookScreen({ initialBookId }: { initialBookId: string | null
             {overlay === 'picker' && (
               <BookPicturePicker
                 pictures={pictures}
+                works={works}
                 title={t(strings.pickPicture)}
                 onPick={(pictureId) => void handlePickPicture(pictureId)}
+                onPickBytes={handlePickBytes}
                 onGoPaint={() => void handleGoPaint()}
+                onBeforeLeave={async () => {
+                  await controller.leaveDraft(() => undefined);
+                }}
                 onClose={() => changeOverlay(null)}
                 say={say}
               />

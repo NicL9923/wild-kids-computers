@@ -24,6 +24,11 @@ const milestones: Record<VisualBand, string[]> = {
 };
 
 const capstones = ['tiny-business', 'family-event', 'garden-to-table', 'permanent-build', 'big-creative-project'];
+const projectsByBand: Record<VisualBand, readonly string[]> = {
+  'band-3-5': ['my-picture-story', 'make-it-move'],
+  'band-6-8': ['field-book-of-my-place', 'robot-art-show'],
+  'band-9-12': ['tiny-shop-that-works', 'explain-it'],
+};
 
 function stepHandles(step: LessonStep): readonly SpokenHandle[] {
   switch (step.kind) {
@@ -151,7 +156,20 @@ describe('field guide catalog', () => {
     expect(available.find(({ id }) => id === 'milestones')?.lessons).toEqual(
       milestones[band].map((id) => `${id}-${band}`),
     );
-    expect(available.find(({ id }) => id === 'capstones')?.lessons).toEqual(capstones.map((id) => `${id}-${band}`));
+    expect(available.find(({ id }) => id === 'capstones')?.lessons).toEqual([
+      ...projectsByBand[band].map((id) => `${id}-${band}`),
+      ...capstones.map((id) => `${id}-${band}`),
+    ]);
+    const capstoneTopic = modules.find(({ id }) => id === 'capstones');
+    const bandProjects = capstoneTopic?.lessons.filter(
+      (lesson) => lesson.band === band && lesson.project !== undefined,
+    );
+    expect(bandProjects?.map((lesson) => lesson.id)).toEqual(projectsByBand[band].map((id) => `${id}-${band}`));
+    for (const projectLesson of bandProjects ?? []) {
+      expect(projectLesson.project?.sittings.length).toBeGreaterThanOrEqual(2);
+      expect(projectLesson.project?.sittings.length).toBeLessThanOrEqual(3);
+      expect(t(projectLesson.project?.improve ?? projectLesson.title).length).toBeGreaterThan(10);
+    }
   });
 
   it('registers every prompt and spoken choice in its topic catalog', () => {

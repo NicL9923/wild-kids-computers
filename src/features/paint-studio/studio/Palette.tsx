@@ -4,6 +4,7 @@ import type { Band } from '../../../core/bands.ts';
 import { rgba, type Color } from '../../../core/paint/color.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
+import { strings as mixStrings } from '../mixing/strings.ts';
 import { strings } from '../strings.ts';
 import { CheckMark, EmojiPicture, Glyph } from './controls.tsx';
 import { PickerPanel } from './panels.tsx';
@@ -73,6 +74,8 @@ export function Palette({
   onPick,
   picking,
   onPickingChange,
+  mixLabOpen = false,
+  onOpenMixLab,
 }: {
   band: Band;
   color: Color;
@@ -84,6 +87,9 @@ export function Palette({
   /** The next press on the picture takes its color. Older bands only. */
   picking: boolean;
   onPickingChange: (picking: boolean) => void;
+  /** Whether the real-paint mixing & warm/cool panel is open. */
+  mixLabOpen?: boolean;
+  onOpenMixLab?: () => void;
 }) {
   const palette = paletteFor(band);
   const swatchesRef = useRef<HTMLDivElement | null>(null);
@@ -133,6 +139,21 @@ export function Palette({
             onPick(color, strings.skinColor);
           }}
         />
+        {onOpenMixLab !== undefined && (
+          <button
+            type='button'
+            className='wk-paint-swatch'
+            data-color='paint-lab'
+            aria-label={t(mixStrings.mixPaints)}
+            aria-expanded={mixLabOpen}
+            onClick={() => {
+              onOpenChange(null);
+              onOpenMixLab();
+            }}
+          >
+            <EmojiPicture id='rainbow' />
+          </button>
+        )}
         {!isYoungest(band) && (
           <Swatch
             data-color='mix'

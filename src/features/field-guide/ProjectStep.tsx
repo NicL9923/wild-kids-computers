@@ -1,4 +1,4 @@
-import { Check, FolderOpen, Play } from 'lucide-react';
+import { BookOpen, Check, FolderOpen, Play, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { usePictures, useWorks } from '../../app/session/sessionHooks.ts';
 import { Button } from '../../components/ui/Button.tsx';
@@ -23,6 +23,9 @@ interface ProjectStepProps {
   readonly openProjectTool?: ((tool: ProjectTool, options?: OpenProjectOptions) => void) | undefined;
   /** Whether the place a tool lives in is open to this child. A closed tool gets no button. */
   readonly canOpenProjectTool?: ((tool: ProjectTool) => boolean) | undefined;
+  readonly speak?: ((handle: SpokenHandle) => void) | undefined;
+  readonly backToTopic?: (() => void) | undefined;
+  readonly topicTitle?: SpokenHandle | undefined;
   readonly sayControl: (handle: SpokenHandle) => SpeakControlProps;
 }
 
@@ -44,6 +47,9 @@ export function ProjectStep({
   update,
   openProjectTool,
   canOpenProjectTool = () => true,
+  speak,
+  backToTopic,
+  topicTitle,
   sayControl,
 }: ProjectStepProps) {
   const pictures = usePictures();
@@ -115,6 +121,8 @@ export function ProjectStep({
   const handleFinishSitting = () => {
     if (currentSitting === undefined) return;
     const moment = now();
+    const nextDoneCount = doneSet.size + (doneSet.has(currentSitting.id) ? 0 : 1);
+    const willFinishAll = nextDoneCount >= project.sittings.length;
     update((prev) => {
       const next = saveProjectLink(prev, lessonId, {
         tool: project.tool,
@@ -127,6 +135,8 @@ export function ProjectStep({
       }
       return next;
     });
+    if (willFinishAll) speak?.(strings.projectAllDone);
+    else speak?.(project.improve);
   };
 
   return (
@@ -143,8 +153,15 @@ export function ProjectStep({
               data-done={isDone}
               data-current={isCurrent}
             >
-              <strong>{t(sitting.title)}</strong>
-              <span>{t(sitting.prompt)}</span>
+              <button
+                type='button'
+                className='fg-project-sitting-btn'
+                {...sayControl(sitting.prompt)}
+                onClick={() => speak?.(sitting.prompt)}
+              >
+                <strong>{t(sitting.title)}</strong>
+                <span>{t(sitting.prompt)}</span>
+              </button>
               {isDone && (
                 <span>
                   <Check aria-hidden='true' /> {t(strings.projectDone)}
@@ -156,10 +173,19 @@ export function ProjectStep({
       </ol>
 
       {(doneSet.size > 0 || link?.workId !== undefined) && (
-        <p className='fg-lesson-text' data-project-improve='true'>
-          {t(project.improve)}
-        </p>
+        <button
+          type='button'
+          className='fg-project-improve-btn'
+          data-project-improve='true'
+          {...sayControl(project.improve)}
+          onClick={() => speak?.(project.improve)}
+        >
+          <Volume2 aria-hidden='true' />
+          <span className='fg-lesson-text'>{t(project.improve)}</span>
+        </button>
       )}
+
+      {allSittingsDone && <p className='fg-paper-note'>{t(strings.projectAllDone)}</p>}
 
       <div className='fg-row'>
         {openProjectTool !== undefined && canOpenProjectTool(activeTool) && (
@@ -187,6 +213,13 @@ export function ProjectStep({
           <Button {...sayControl(strings.projectSittingDone)} onClick={handleFinishSitting}>
             <Check />
             {t(strings.projectSittingDone)}
+          </Button>
+        )}
+
+        {allSittingsDone && backToTopic !== undefined && topicTitle !== undefined && (
+          <Button {...sayControl(topicTitle)} onClick={backToTopic}>
+            <BookOpen />
+            {t(topicTitle)}
           </Button>
         )}
       </div>
