@@ -41,7 +41,8 @@ forEachBand(activity.bands, (band) => {
       await clickCenter(page, page.locator(`[data-pull="${pull}"]`));
       await expect.poll(() => spokenIds(page)).toContain(WHY_BY_PULL[pull]);
     }
-    await expect(page.locator('.pac-stage')).toHaveAttribute('data-phase', 'switch');
+    // The round moves on only once the reason has been said, and its clip is longer than the usual wait.
+    await expect(page.locator('.pac-stage')).toHaveAttribute('data-phase', 'switch', { timeout: 15_000 });
     await expect(page.locator('.wk-feedback-mark')).toHaveCount(0);
 
     await clickCenter(page, page.locator('[data-action="open-settings"]'));
