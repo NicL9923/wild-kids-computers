@@ -15,7 +15,7 @@ export const strings = defineStrings('meadow-food-chain', {
     text: 'Spot a plant, a bug, and a bird outside and trace which way the food chain arrows point.',
     allow: ['point'],
   },
-  trayLabel: { text: 'Living things to place', silent: 'decorative' },
+  trayLabel: { text: 'Cards to place', silent: 'decorative' },
   slotsLabel: { text: 'Food chain order', silent: 'decorative' },
   answersLabel: { text: 'Predictions to choose from', silent: 'decorative' },
   slot1: { text: 'First link' },

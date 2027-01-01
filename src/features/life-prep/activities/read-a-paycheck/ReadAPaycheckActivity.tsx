@@ -65,7 +65,8 @@ function whyWrongFor(level: PaycheckLevel, pickedKey: string): SpokenHandle {
   const picked = Number(pickedKey);
   switch (level.ask) {
     case 'gross':
-      return picked === level.actual.netPayCents ? strings.whyGrossPickedNet : strings.whyGrossGeneral;
+      if (picked === level.actual.netPayCents) return strings.whyGrossPickedNet;
+      return level.actual.overtimeHours > 0 ? strings.whyGrossOvertime : strings.whyGrossGeneral;
     case 'net':
       if (picked === level.actual.grossPayCents) return strings.whyNetPickedGross;
       if (picked > level.actual.grossPayCents) return strings.whyNetTooHigh;

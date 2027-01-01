@@ -655,7 +655,7 @@ export const strings = defineStrings('read-and-find-out', {
     text: 'Louis Braille was born in France in 1809 and lost his sight after an accident in his father’s workshop when he was three years old. At his school for blind students in Paris, books used large raised letters pressed into thick paper. Those books were heavy, slow to read by touch, and impossible for students to write themselves.',
   },
   'braillearticle-2': {
-    text: 'When Louis was twelve, a former soldier named Charles Barbier visited the school to show a twelve-dot tactile code meant for reading messages in the dark. The tall twelve-dot cells were too large to feel in a single touch, yet the idea sparked a breakthrough for Louis.',
+    text: 'While he was still a student, Louis learned of a tactile code by Charles Barbier, built from cells of twelve raised dots. The tall twelve-dot cells were too large to feel in a single touch, yet the idea sparked a breakthrough for Louis.',
   },
   'braillearticle-3': {
     text: 'By age fifteen, Louis reshaped the code into a neat grid of just six raised dots arranged in two columns of three. Every letter, number, and music note could fit cleanly under one fingertip. Published in 1829, Braille’s six-dot system opened independent reading and writing to blind people around the world.',

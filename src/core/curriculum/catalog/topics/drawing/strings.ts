@@ -227,7 +227,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'A lamp sits left of an apple. Where falls its shadow?',
+          prompt: 'A lamp sits left of an apple. Where does its shadow fall?',
           choices: [
             { icon: 'arrow-right', label: 'To the right' },
             {

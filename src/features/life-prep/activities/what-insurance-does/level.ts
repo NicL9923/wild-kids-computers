@@ -92,7 +92,7 @@ export function generateLevel(
   if (level === 5) {
     const planAPremiumCents = rng.pick([13_000, 14_000]);
     const planADeductibleCents = 25_000;
-    const planBPremiumCents = planAPremiumCents - rng.pick([2_000, 3_500]);
+    const planBPremiumCents = planAPremiumCents - rng.pick([2_000, 3_500, 5_000, 7_000]);
     const planBDeductibleCents = rng.pick([75_000, 100_000]);
     const claimLossCents = 180_000;
     const planATotalYearCents = planAPremiumCents * 12 + planADeductibleCents;

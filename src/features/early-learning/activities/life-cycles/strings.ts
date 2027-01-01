@@ -116,7 +116,7 @@ export const strings = defineStrings('life-cycles', {
   'frog-ladybug-tail-x': { text: 'The ladybug' },
   'frog-ladybug-tail-y': { text: 'Both animals' },
   'frog-ladybug-tail-why': {
-    text: 'A frog starts as a swimming tadpole with a tail, grows legs as a froglet, and absorbs its tail as an adult.',
+    text: 'A frog starts as a swimming tadpole with a tail, grows legs as a froglet, and absorbs its tail as it becomes an adult.',
   },
 
   'butterfly-chicken-chrysalis-q': { text: 'What is true about a butterfly chrysalis?' },

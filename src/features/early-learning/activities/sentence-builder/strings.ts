@@ -5,7 +5,7 @@ export const strings = defineStrings('sentence-builder', {
   title: { text: 'Sentence builder' },
   goal: { text: 'Puts written words in order and joins short sentences with because, but, or so.', silent: 'parent' },
   instruction: { text: 'Put the words in order to make this sentence.' },
-  joinInstruction: { text: 'Pick the joining word that links these two ideas.' },
+  joinInstruction: { text: 'Pick the joining word that fits these two ideas best.' },
   places: { text: 'Places for the words', silent: 'decorative' },
   joinPlace: { text: 'Joining word box' },
   tiles: { text: 'Words to use', silent: 'decorative' },

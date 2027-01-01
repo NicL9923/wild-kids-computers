@@ -58,7 +58,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'wind',
-          text: 'With a grown-up, smell a pretend flower. Blow out a candle slowly.',
+          text: 'With a grown-up, smell a pretend flower. Blow out a pretend candle slowly.',
         },
       ],
       because: 'Slow breaths help calm big feelings safely.',
@@ -72,26 +72,26 @@ export const topic = topicSchema.parse({
         {
           kind: 'say',
           icon: 'person',
-          text: 'My body belongs to me. If a touch feels uncomfortable, I say no and tell.',
+          text: 'My body belongs to me. If a touch feels yucky, I can tell a grown-up.',
         },
         {
           kind: 'choose',
-          prompt: 'A touch feels uncomfortable. What do you do?',
+          prompt: 'A touch feels yucky. What can you do?',
           choices: [
-            { icon: 'person', label: 'Say no and tell' },
+            { icon: 'person', label: 'Tell a grown-up' },
             {
               icon: 'icon-eye-off',
               label: 'Keep it a secret',
               whyWrong: 'Never keep a secret about touches. Tell a trusted grown-up.',
             },
             {
-              icon: 'bed',
-              label: 'Stay and say nothing',
-              whyWrong: 'You can always say no, walk away, and tell a grown-up.',
+              icon: 'pencil',
+              label: 'Draw a picture',
+              whyWrong: 'You can draw later. First tell a grown-up you trust.',
             },
           ],
           answer: 0,
-          because: 'Your body is yours. Say no, leave, and tell a grown-up.',
+          because: 'You can always tell, even later. It is never your fault.',
         },
         {
           kind: 'try',
@@ -99,17 +99,17 @@ export const topic = topicSchema.parse({
           text: 'Practice saying no with a grown-up. Try waving when you want space.',
         },
       ],
-      because: 'Your body is yours. Say no, leave, and tell a grown-up.',
+      because: 'You can always tell, even later. It is never your fault.',
     },
     {
       id: 'helmet-and-seatbelt-band-3-5',
       band: 'band-3-5',
-      title: 'Helmet and seat belt',
+      title: 'Helmet and car seat',
       demoIcon: 'bike',
       steps: [
         {
           kind: 'show',
-          text: 'A helmet guards your head on wheels. A car seat or seat belt holds you safe in a car.',
+          text: 'A helmet guards your head on wheels. A buckled car seat holds you safe.',
           visuals: [
             { icon: 'bike', label: 'Helmet on wheels' },
             { icon: 'car', label: 'Buckled in car' },
@@ -132,11 +132,11 @@ export const topic = topicSchema.parse({
               leftIcon: 'car',
               leftLabel: 'Car ride',
               rightIcon: 'lock',
-              rightLabel: 'Buckled seat belt',
-              whyWrong: 'Stay buckled in your car seat or belt every ride.',
+              rightLabel: 'Buckled car seat',
+              whyWrong: 'Stay buckled in your car seat every ride.',
             },
           ],
-          because: 'Helmets guard heads on wheels. Seat belts keep you safe.',
+          because: 'Helmets guard heads on wheels. Car seats keep you safe.',
         },
         {
           kind: 'try',
@@ -344,7 +344,7 @@ export const topic = topicSchema.parse({
     {
       id: 'say-no-leave-tell-band-6-8',
       band: 'band-6-8',
-      title: 'Say no, leave, tell',
+      title: 'You can always tell',
       demoIcon: 'person',
       steps: [
         {
@@ -353,14 +353,23 @@ export const topic = topicSchema.parse({
           text: 'Your body belongs to you. No one may ask for uncomfortable touch or secret touches, even someone you know.',
         },
         {
-          kind: 'order',
-          prompt: 'Put the three body safety steps in order.',
-          items: [
-            { id: 'say-no', icon: 'stop-sign', label: 'Say no firmly' },
-            { id: 'leave', icon: 'walking', label: 'Leave to safety' },
-            { id: 'tell', icon: 'person', label: 'Tell a trusted adult' },
+          kind: 'choose',
+          prompt: 'You could not say no to a touch. What now?',
+          choices: [
+            {
+              icon: 'lock',
+              label: 'Keep it to myself',
+              whyWrong: 'You can tell at any time, even much later. You are not in trouble.',
+            },
+            { icon: 'person', label: 'Tell a trusted grown-up' },
+            {
+              icon: 'clock-3-00',
+              label: 'Wait for someone to ask',
+              whyWrong: 'You do not have to wait. A trusted grown-up wants to know.',
+            },
           ],
-          because: 'Say no, get to a safe place, and tell a trusted grown-up right away.',
+          answer: 1,
+          because: 'Many people freeze. It is never your fault, and you can still tell.',
         },
         {
           kind: 'choose',
@@ -387,7 +396,7 @@ export const topic = topicSchema.parse({
           text: 'Name three trusted adults you can tell anytime. Practice saying no in a clear, strong voice.',
         },
       ],
-      because: 'Your body belongs to you. Say no, leave, and tell a trusted adult.',
+      because: 'Your body belongs to you. You can always tell. It is never your fault.',
     },
     {
       id: 'feelings-and-calm-band-6-8',
@@ -637,7 +646,6 @@ export const topic = topicSchema.parse({
     {
       id: 'emergency-numbers-band-9-12',
       band: 'band-9-12',
-      restrictedTo: 'band-9-12',
       title: 'Emergency numbers',
       demoIcon: 'telephone',
       steps: [
@@ -728,7 +736,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'say',
           icon: 'person',
-          text: 'Your body and personal boundaries belong to you. You can always say no, leave, and tell a trusted adult.',
+          text: 'Your body and boundaries belong to you. You can say no, leave, or tell. If you freeze, it is not your fault.',
         },
         {
           kind: 'sort',
@@ -762,12 +770,13 @@ export const topic = topicSchema.parse({
             {
               id: 'private-chat',
               icon: 'phone',
-              label: 'Adult hiding messages from parents',
+              label: 'Adult asking you to hide messages',
               group: 'secret',
-              whyWrong: 'Safe adults never ask kids to hide private chats or gifts from parents.',
+              whyWrong: 'Safe adults never ask kids to hide private chats or gifts from the people who care for them.',
             },
           ],
-          because: 'Safe surprises are brief and happy; unsafe secrets make you uneasy and must be told.',
+          because:
+            'Safe surprises are shared soon. Tell a trusted adult about secrets involving touch, gifts, or private messages.',
         },
         {
           kind: 'say',
@@ -801,7 +810,7 @@ export const topic = topicSchema.parse({
           text: 'List three trusted adults across home, school, or family you can go to anytime you need support.',
         },
       ],
-      because: 'Your body belongs to you. Say no, leave, and tell a trusted adult until someone helps.',
+      because: 'Your body belongs to you. Tell a trusted adult until someone helps. It is never your fault.',
     },
     {
       id: 'managing-strong-feelings-band-9-12',

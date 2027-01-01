@@ -67,7 +67,7 @@ export const strings = defineStrings('count-it-and-chart-it', {
   weatherWeekLabel: { text: 'Meadow weather week', silent: 'decorative' },
   weatherWeekInstruction: { text: 'Tap each day of meadow weather to put it in the chart.' },
   weatherMonthsLabel: { text: 'Meadow rain by month', silent: 'decorative' },
-  weatherMonthsQuestion: { text: 'Which month had more rain?' },
+  weatherMonthsQuestion: { text: 'Which month had the most rainy days?' },
   weatherMonthsTry: { text: 'Look for the month with the longest rain bar.' },
   rainyDaysColumn: { text: 'Rainy days', silent: 'decorative' },
   dayMon: { text: 'Mon', silent: 'decorative' },

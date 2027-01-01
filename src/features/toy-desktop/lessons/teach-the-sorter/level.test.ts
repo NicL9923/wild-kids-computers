@@ -159,6 +159,15 @@ describe('teach-the-sorter generateLevel', () => {
         `${scenario.id} incomplete set should miss at least one: ${JSON.stringify(incompletePreds)}`,
       ).toBe(true);
       expect(new Set([scenario.answer, ...scenario.distractors]).size).toBe(3);
+      // The answer names a kind only the better sorter saw. No other choice does.
+      const leftOut = (choice: string) => {
+        const isKind = (id: keyof typeof ITEMS) => {
+          const kind = ITEMS[id].label === 'fruit' ? 'fruits' : 'non-fruits';
+          return choice === kind || choice === `${ITEMS[id].color}-${kind}`;
+        };
+        return scenario.complete.some(isKind) && !scenario.incomplete.some(isKind);
+      };
+      expect([scenario.answer, ...scenario.distractors].filter(leftOut), scenario.id).toEqual([scenario.answer]);
       for (const id of scenario.tests) {
         expect(scenario.complete, `${scenario.id} leaks test ${id}`).not.toContain(id);
         expect(scenario.incomplete, `${scenario.id} leaks test ${id}`).not.toContain(id);

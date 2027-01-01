@@ -47,4 +47,10 @@ describe('what-insurance-does level generator', () => {
       expect(l5.annualChoices).toContain(l5.annualAnswer);
     }
   });
+
+  it('lets each plan win some annual comparisons, so neither kind of plan looks always best', () => {
+    const winners = new Set<string | null>();
+    for (let seed = 1; seed <= 60; seed += 1) winners.add(generateLevel(seed, 5, CONTENT, LOOK).annualAnswer);
+    expect(winners).toEqual(new Set(['plan-a', 'plan-b']));
+  });
 });

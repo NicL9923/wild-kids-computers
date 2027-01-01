@@ -102,7 +102,8 @@ export function livesIn(animal: Animal, home: Home): boolean {
 const ALSO_NEEDS: Readonly<Partial<Record<Home, readonly AnimalId[]>>> = {
   web: ['bird', 'frog', 'duck', 'turtle', 'bat', 'bear', 'fox', 'pig', 'monkey'],
   pond: ['eagle', 'bear', 'worm'],
-  cave: ['spider', 'octopus', 'worm', 'fox'],
+  cave: ['spider', 'octopus', 'worm', 'fox', 'cow', 'pig', 'horse', 'sheep', 'bee'],
+  ice: ['whale'],
   hive: ['bird'],
   tree: ['bat'],
 };

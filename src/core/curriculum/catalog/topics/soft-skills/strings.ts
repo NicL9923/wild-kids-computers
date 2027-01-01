@@ -49,7 +49,7 @@ export const topic = topicSchema.parse({
           kind: 'choose',
           prompt: 'Which direction is clearest for a partner?',
           choices: [
-            { icon: 'book', label: 'Set the red book left' },
+            { icon: 'book', label: 'Put red book on shelf' },
             {
               icon: 'box',
               label: 'Put that thing over there',

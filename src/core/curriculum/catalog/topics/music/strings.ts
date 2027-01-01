@@ -93,7 +93,7 @@ export const topic = topicSchema.parse({
       band: 'band-6-8',
       title: 'Instrument voices',
       demoIcon: 'headphones',
-      demo: 'Each instrument makes its own voice. Blow air, pluck strings, or tap a skin.',
+      demo: 'Each instrument makes its own voice. Blow air, pluck strings, or tap a drum.',
       question: 'Which instrument makes sound when you blow air?',
       choices: [
         ['flute', 'A flute'],

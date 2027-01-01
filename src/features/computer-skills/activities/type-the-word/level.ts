@@ -52,15 +52,15 @@ export const LONG_WORDS = [
 
 /** Hear-only dictation words for ages 9 to 12 (no picture or text shown). */
 export const DICTATION_WORDS = [
-  'rain',
+  'soap',
   'train',
   'boat',
   'barn',
   'cloud',
   'snow',
-  'wheel',
+  'sheep',
   'light',
-  'night',
+  'bright',
   'garden',
   'basket',
   'winter',

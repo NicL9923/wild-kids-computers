@@ -278,14 +278,14 @@ test('a restricted lesson stays locked by direct address for younger bands', asy
       (hash) => {
         window.location.hash = hash;
       },
-      `#${GUIDE_LESSON_PATH('life-skills', 'emergency-numbers-band-9-12')}`,
+      `#${GUIDE_LESSON_PATH('health', 'growing-at-your-own-pace-band-9-12')}`,
     );
 
     // Lands quietly on the topic screen, never opening or naming the restricted lesson.
     await expect(page.locator('[data-view="topic"]')).toBeVisible();
-    await expect(page.getByText('Emergency numbers')).toHaveCount(0);
+    await expect(page.getByText('Growing at your own pace')).toHaveCount(0);
     const spokenNames = (await readAudioLog(page)).map((entry) => entry.name);
-    expect(spokenNames.some((name) => name.includes('emergency-numbers-band-9-12'))).toBe(false);
+    expect(spokenNames.some((name) => name.includes('growing-at-your-own-pace-band-9-12'))).toBe(false);
     await snap(page, 'restricted-direct-address-blocked');
     await expectAccessible(page);
   } finally {

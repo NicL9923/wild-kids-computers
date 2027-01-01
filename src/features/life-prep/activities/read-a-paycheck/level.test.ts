@@ -25,19 +25,27 @@ describe('read-a-paycheck level generator', () => {
 
   it('generates exactly one arithmetic slip on levels 4 and 5 across 30 seeds', () => {
     for (const difficulty of [4, 5]) {
-      for (let seed = 1; seed <= 30; seed += 1) {
+      for (let seed = 1; seed <= 200; seed += 1) {
         const level = generateLevel(seed, difficulty, CONTENT, LOOK);
         expect(level.ask).toBe('slip');
         expect(level.slipLine).not.toBeNull();
         expect(level.slipChoices).toContain(level.slipLine);
         expect(new Set(level.slipChoices).size).toBe(level.slipChoices.length);
-        const diffs = [
-          level.printed.regularPayCents !== level.actual.regularPayCents ? 'regular' : null,
-          level.printed.overtimePayCents !== level.actual.overtimePayCents ? 'overtime' : null,
-          level.printed.totalDeductionsCents !== level.actual.totalDeductionsCents ? 'deductions' : null,
-          level.printed.netPayCents !== level.actual.netPayCents ? 'net' : null,
+        // Judged from the printed stub alone, the way a teen has to: one line, and only one, is off.
+        const stub = level.printed;
+        const deductionLines =
+          stub.federalTaxCents +
+          stub.stateTaxCents +
+          stub.socialSecurityCents +
+          stub.medicareCents +
+          stub.healthBenefitCents;
+        const doesNotAddUp = [
+          stub.regularPayCents !== stub.regularHours * stub.hourlyRateCents ? 'regular' : null,
+          stub.overtimePayCents !== stub.overtimeHours * stub.overtimeRateCents ? 'overtime' : null,
+          stub.totalDeductionsCents !== deductionLines ? 'deductions' : null,
+          stub.netPayCents !== stub.grossPayCents - stub.totalDeductionsCents ? 'net' : null,
         ].filter((item) => item !== null);
-        expect(diffs).toEqual([level.slipLine]);
+        expect(doesNotAddUp).toEqual([level.slipLine]);
       }
     }
   });

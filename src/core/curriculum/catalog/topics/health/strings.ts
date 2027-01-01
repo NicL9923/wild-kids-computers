@@ -165,7 +165,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'toothbrush',
-          text: 'Time two full minutes of brushing tonight. Pick one active outdoor game for this week.',
+          text: 'Brush two full minutes tonight with fluoride toothpaste. Pick one active outdoor game for this week.',
         },
       ],
       because: 'Brushing twice a day and playing actively every day keep teeth and bodies healthy.',
@@ -320,7 +320,7 @@ export const topic = topicSchema.parse({
               whyWrong: 'Trying hard cannot start it sooner. A doctor can help if the timing worries you.',
             },
           ],
-          because: 'Puberty unfolds over several years, and every healthy body follows its own schedule.',
+          because: 'Puberty unfolds over several years, and healthy bodies start at a wide range of ages.',
         },
         {
           kind: 'say',
@@ -333,7 +333,7 @@ export const topic = topicSchema.parse({
           situation: 'apply',
           prompt: 'A classmate grows taller before you do. What is true?',
           choices: [
-            { icon: 'seedling', label: 'Every timeline is normal' },
+            { icon: 'seedling', label: 'Bodies grow at different times' },
             {
               icon: 'clock-3-00',
               label: 'You are behind schedule',
@@ -354,7 +354,7 @@ export const topic = topicSchema.parse({
           text: 'Jot down any questions you have about growing up to talk over with a parent, caregiver, or doctor.',
         },
       ],
-      because: 'Growing up happens on a different schedule for every person, and your timing is normal.',
+      because: 'Growing up starts at different ages. If the timing worries you, a doctor can check.',
     },
     {
       id: 'skin-sweat-and-body-hair-band-9-12',
@@ -375,7 +375,7 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'match',
-          prompt: 'Match each body change to a helpful everyday habit.',
+          prompt: 'Match each body change to what helps or what it means.',
           pairs: [
             {
               id: 'oil-wash',
@@ -519,7 +519,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'book',
-          text: 'Ask a parent, caregiver, or doctor any questions about voice changes, periods, or keeping supplies handy.',
+          text: 'Ask a parent, caregiver, or doctor your questions. See a doctor for very heavy bleeding or pain that stops your day.',
         },
       ],
       because: 'Voice changes and menstrual periods are normal, healthy body changes with plain ways to prepare.',
@@ -765,10 +765,10 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'walking',
-          text: 'Pick two practical resets that work for you. If heavy stress lasts for weeks, talk with a trusted adult or healthcare professional.',
+          text: 'Pick two resets to use. If you think about hurting yourself, tell someone now. In the United States, call or text 988.',
         },
       ],
-      because: 'Naming stressors, taking one concrete step, and asking for support help keep stress manageable.',
+      because: 'Naming stressors and taking one step help. If stress lasts weeks, talk with a trusted adult.',
     },
     {
       id: 'first-aid-refresher-band-13-17',
@@ -928,7 +928,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'clipboard',
-          text: 'Save your clinic phone number with a parent. Practice listing two questions before your next checkup.',
+          text: 'Save your clinic phone number with a parent or caregiver. Practice listing two questions before your next checkup.',
         },
       ],
       because:

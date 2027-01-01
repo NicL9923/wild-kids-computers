@@ -369,9 +369,9 @@ export const topic = topicSchema.parse({
             {
               id: 'vague-text',
               icon: 'phone',
-              label: 'Out today, no details given',
+              label: 'Might be late, not sure',
               group: 'weak',
-              whyWrong: 'Vague messages without times or clear details make scheduling difficult.',
+              whyWrong: 'Share a time or next step so coworkers can plan. You never owe private health details.',
             },
           ],
           because: 'Specific times, polite tone, and early updates build trust with coworkers and managers.',
@@ -510,7 +510,7 @@ export const topic = topicSchema.parse({
               icon: 'book',
               label: 'Training before using machines',
               group: 'safe',
-              whyWrong: 'Employers must train workers before assigning any new machine or chemical.',
+              whyWrong: 'Good employers train workers before assigning any new machine or chemical.',
             },
             {
               id: 'track-hours',
@@ -547,7 +547,7 @@ export const topic = topicSchema.parse({
           situation: 'apply',
           prompt: 'A lead asks you to run an unfamiliar slicer. What next?',
           choices: [
-            { icon: 'stop-sign', label: 'Pause and ask for training' },
+            { icon: 'stop-sign', label: 'Say no, check age rules' },
             {
               icon: 'wrench',
               label: 'Guess how the switches work',
@@ -560,12 +560,12 @@ export const topic = topicSchema.parse({
             },
           ],
           answer: 0,
-          because: 'You have the right to ask for training and verify whether a task is safe and allowed.',
+          because: 'Some machines are off limits under 18, even with training. In the United States, slicers are one.',
         },
         {
           kind: 'try',
           icon: 'book',
-          text: 'Look up your local labor agency youth guide with a parent before starting a real job.',
+          text: 'Look up your local labor agency youth guide with a parent or caregiver before starting a real job.',
         },
       ],
       because:

@@ -109,7 +109,7 @@ test('body changes lessons stay hidden until parent-opened at 9-12 while body sa
     await page.getByRole('button', { name: strings.title.text, exact: true }).click();
     await page.locator('[data-key="life-skills"] button').click();
     await page.getByRole('button', { name: 'My body belongs to me', exact: true }).click();
-    await expect(page.locator('.fg-lesson-text')).toContainText(/If a touch feels uncomfortable/i);
+    await expect(page.locator('.fg-lesson-text')).toContainText(/If a touch feels yucky/i);
     await snap(page, 'body-safety-3-5');
     await expectAccessible(page);
   } finally {

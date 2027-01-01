@@ -92,7 +92,13 @@ export function generateLevel(
       ...actual,
       ...(slipLine === 'regular' ? { regularPayCents: actual.regularPayCents + deltaSign * hourlyRateCents * 2 } : {}),
       ...(slipLine === 'overtime' ? { overtimePayCents: overtimeHours * hourlyRateCents } : {}),
-      ...(slipLine === 'deductions' ? { totalDeductionsCents: actual.totalDeductionsCents + deltaSign * 2_500 } : {}),
+      // Net follows the printed total, so the deductions line is the only one that does not add up.
+      ...(slipLine === 'deductions'
+        ? {
+            totalDeductionsCents: actual.totalDeductionsCents + deltaSign * 2_500,
+            netPayCents: actual.netPayCents - deltaSign * 2_500,
+          }
+        : {}),
       ...(slipLine === 'net' ? { netPayCents: actual.netPayCents + deltaSign * 4_000 } : {}),
     };
     const slipChoices = rng.shuffle([...possibleSlips]);

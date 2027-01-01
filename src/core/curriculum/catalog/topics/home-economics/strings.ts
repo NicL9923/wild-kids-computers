@@ -510,7 +510,7 @@ export const topic = topicSchema.parse({
             },
           ],
           because:
-            'Routine checks prevent trouble, while gas, major electrical, and structural issues need qualified pros.',
+            'Leave at once for a gas smell, then call from outside. Pros handle gas, wiring, and structural repairs.',
         },
         {
           kind: 'say',

@@ -106,8 +106,8 @@ export const strings = defineStrings('is-it-real', {
     silent: 'decorative',
   },
   'park-closed-rumor-sender': { text: 'Your aunt forwarded this message from a neighbor.' },
-  'park-closed-rumor-elsewhere': { text: 'The town park page has no closing notice at all.' },
-  'park-closed-rumor-grownup': { text: 'A grown-up says family can pass on a mix-up. Check the town page.' },
+  'park-closed-rumor-elsewhere': { text: 'The town park page has not been updated this week.' },
+  'park-closed-rumor-grownup': { text: 'A grown-up says family can pass on a mix-up. Nobody has checked it yet.' },
   'park-closed-rumor-why': {
     text: 'Even a trusted sender can pass on a mix-up when no second source backs it up, so not sure is the best pick.',
   },

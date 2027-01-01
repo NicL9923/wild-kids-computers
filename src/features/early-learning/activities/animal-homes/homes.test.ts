@@ -51,6 +51,8 @@ describe('isWrongNeed', () => {
     expect(isWrongNeed(animalNamed('frog'), 'web')).toBe(false);
     expect(isWrongNeed(animalNamed('fox'), 'cave')).toBe(false);
     expect(isWrongNeed(animalNamed('cow'), 'nest')).toBe(false);
+    expect(isWrongNeed(animalNamed('cow'), 'cave')).toBe(false);
+    expect(isWrongNeed(animalNamed('whale'), 'ice')).toBe(false);
     expect(isWrongNeed(animalNamed('frog'), 'desert')).toBe(true);
   });
 

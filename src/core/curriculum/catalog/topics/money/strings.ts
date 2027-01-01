@@ -415,7 +415,7 @@ export const topic = topicSchema.parse({
               icon: 'lock',
               label: 'Secured card paid in full',
               group: 'builds',
-              whyWrong: 'A secured credit card reports monthly payments to credit bureaus.',
+              whyWrong: 'Most secured cards report payments to credit bureaus. Ask the card company before you apply.',
             },
             {
               id: 'cash-buy',
@@ -534,7 +534,8 @@ export const topic = topicSchema.parse({
             },
           ],
           answer: 0,
-          because: 'Only five dollars remain available once the pending jacket clears, so twenty exceeds the balance.',
+          because:
+            'Only five dollars remain available once the pending purchase clears, so twenty exceeds the balance.',
         },
         {
           kind: 'try',
@@ -623,7 +624,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'book',
-          text: 'Look up your national consumer protection agency fraud alerts with a parent to see current scam patterns.',
+          text: 'Look up your national consumer protection agency fraud alerts with a caregiver to see current scam patterns.',
         },
       ],
       because: 'Never pay with gift cards or share login codes; verify unexpected financial alerts independently.',

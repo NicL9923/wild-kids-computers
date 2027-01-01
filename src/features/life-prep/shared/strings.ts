@@ -10,7 +10,7 @@ export const strings = defineStrings('life-prep-shared', {
     text: 'Pretend numbers for practice. Real rules differ by place.',
     silent: 'decorative',
   },
-  officialSourceLabel: { text: 'For real figures, check:', silent: 'decorative' },
+  officialSourceLabel: { text: 'For real figures in the United States, check:', silent: 'decorative' },
   next: { text: 'Next' },
   done: { text: 'Continue' },
   check: { text: 'Check plan' },

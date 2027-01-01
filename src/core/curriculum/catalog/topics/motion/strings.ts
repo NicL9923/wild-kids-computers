@@ -44,7 +44,7 @@ export const topic = topicSchema.parse({
               leftIcon: 'hand',
               leftLabel: 'Lift hand',
               rightIcon: 'waving-hand',
-              rightLabel: 'Lift across hand',
+              rightLabel: 'Lift facing hand',
               whyWrong: 'A mirror matches the same body part directly across from your partner.',
             },
             {
@@ -52,7 +52,7 @@ export const topic = topicSchema.parse({
               leftIcon: 'foot',
               leftLabel: 'Tap foot',
               rightIcon: 'footprints',
-              rightLabel: 'Tap across foot',
+              rightLabel: 'Tap facing foot',
               whyWrong: 'Match the foot directly opposite the one your partner taps.',
             },
           ],

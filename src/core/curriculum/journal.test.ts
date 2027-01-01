@@ -121,7 +121,7 @@ describe('the field guide journal', () => {
     let journal: Journal = { ...empty(), completed: ['beat-band-3-5'] };
     journal = completeLesson(journal, 'count-dollars-band-3-5', new Date(2026, 10, 30));
     journal = completeLesson(journal, 'five-senses-band-3-5', new Date(2026, 11, 2));
-    journal = completeLesson(journal, 'emergency-numbers-band-9-12', new Date(2026, 11, 5));
+    journal = completeLesson(journal, 'growing-at-your-own-pace-band-9-12', new Date(2026, 11, 5));
 
     // Without access, restricted lesson is excluded.
     expect(finishedLessons(journal)).toEqual([
@@ -130,10 +130,12 @@ describe('the field guide journal', () => {
       { topicTitle: 'Music', lessonTitle: 'Find the beat', lastDay: null },
     ]);
 
-    // For band-9-12 with no hidden topics, restricted 9-12 lesson is included.
-    expect(finishedLessons(journal, { band: 'band-9-12' })[0]).toEqual({
-      topicTitle: 'Life skills',
-      lessonTitle: 'Emergency numbers',
+    // At ages 9 to 12, once a parent opens it, the restricted lesson is included.
+    expect(
+      finishedLessons(journal, { band: 'band-9-12', openedRestricted: ['growing-at-your-own-pace-band-9-12'] })[0],
+    ).toEqual({
+      topicTitle: 'Health',
+      lessonTitle: 'Growing at your own pace',
       lastDay: '2026-12-05',
     });
 

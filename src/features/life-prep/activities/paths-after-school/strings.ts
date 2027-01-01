@@ -122,7 +122,7 @@ export const strings = defineStrings('paths-after-school', {
     text: 'Maya wants lower-cost classes close to home for two years with an option to transfer later. Which path fits?',
   },
   qCollege: {
-    text: 'Sam plans on a field that legally requires a four-year bachelor degree. Which path fits?',
+    text: 'Sam plans on a field that legally requires a four-year bachelor’s degree. Which path fits?',
   },
   qTradeSchool: {
     text: 'Devon wants fast, structured shop training in welding for one year before applying to employers. Which path fits?',

@@ -85,9 +85,9 @@ export const COMPARE_SCENARIOS: readonly CompareScenario[] = [
   },
   {
     id: 'compare-orange',
-    complete: ['apple', 'strawberry', 'pineapple', 'lemon', 'carrot', 'pencil', 'bucket'],
+    complete: ['apple', 'strawberry', 'peach', 'carrot', 'pencil', 'bucket'],
     incomplete: ['apple', 'strawberry', 'cherries', 'carrot', 'pencil', 'bucket'],
-    tests: ['orange', 'mango', 'peach', 'book'],
+    tests: ['orange', 'cap', 'rock', 'book'],
     answer: 'orange-fruits',
     distractors: ['orange-non-fruits', 'blue-non-fruits'],
   },

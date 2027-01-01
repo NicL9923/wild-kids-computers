@@ -163,7 +163,7 @@ export function generateLevel(
   const laundryOptions: CategoryOption<LaundryOptionId>[] = [
     { id: 'laundry-conc', priceCents: 900, detail: '$0.23/load' },
     { id: 'laundry-pods', priceCents: 1_500, detail: '$0.75/load' },
-    { id: 'laundry-dropoff', priceCents: 2_800, detail: '$1.40/load' },
+    { id: 'laundry-dropoff', priceCents: 2_800, detail: '$14/load' },
   ];
 
   const cleaningOptions: CategoryOption<CleanOptionId>[] = [
