@@ -46,6 +46,9 @@ function advanceUntil(matcher: (el: Element) => boolean, intervalMs = 1200, maxS
   throw new Error('Scanner never reached matching control');
 }
 
+const supported = allActivityModules.filter((module) => supportsOneButtonPlay(module.definition));
+const excluded = allActivityModules.filter((module) => !supportsOneButtonPlay(module.definition));
+
 describe('One-button play walk across every activity in the registry', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -64,10 +67,7 @@ describe('One-button play walk across every activity in the registry', () => {
     vi.unstubAllGlobals();
   });
 
-  it('lights a control, handles the first switch press without ignoring it, never traps focus in text, and keeps Exit reachable', async () => {
-    const supported = allActivityModules.filter((module) => supportsOneButtonPlay(module.definition));
-    const excluded = allActivityModules.filter((module) => !supportsOneButtonPlay(module.definition));
-
+  it('leaves out only activities that one button cannot play', () => {
     // Every excluded activity must fail one of inputAccess.ts's explicit checks.
     for (const module of excluded) {
       const def = module.definition;
@@ -83,10 +83,12 @@ describe('One-button play walk across every activity in the registry', () => {
         `Unexpectedly excluded: ${def.id}`,
       ).toBe(true);
     }
-
     expect(supported.length).toBeGreaterThan(0);
+  });
 
-    for (const module of supported) {
+  it.each(supported.map((module) => [module.definition.id, module] as const))(
+    '%s lights a control, answers the first press, never traps focus in text, and keeps Exit reachable',
+    async (_id, module) => {
       const def = module.definition;
       if (def.kind !== 'rounds') {
         throw new Error(`Expected supported activity ${def.id} to be rounds or add a sequence runner here`);
@@ -165,6 +167,6 @@ describe('One-button play walk across every activity in the registry', () => {
         stop();
         cleanup();
       }
-    }
-  });
+    },
+  );
 });
