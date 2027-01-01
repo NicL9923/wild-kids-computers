@@ -788,49 +788,51 @@ export function FieldGuide({
         </div>
         <p className='fg-lesson-text'>{t(lesson.because)}</p>
         <p className='fg-lesson-text'>{t(lesson.practice)}</p>
-        {canPaint && (
-          <div className='fg-row'>
-            <Button
-              {...sayControl(strings.paintIt)}
-              onClick={() => {
-                if (lesson.paint !== undefined) openPaint(lesson.paint);
-              }}
-            >
-              <Paintbrush />
-              {t(strings.paintIt)}
-            </Button>
-            <Button
-              aria-pressed={paperChosen}
-              {...sayControl(strings.onPaper)}
-              onClick={() => {
-                setPaperChosen(true);
-                void audio.speak(strings.onPaperSay);
-              }}
-            >
-              <FileText />
-              {t(strings.onPaper)}
-            </Button>
-          </div>
-        )}
         {paperChosen && <output className='fg-paper-note'>{t(strings.onPaperSay)}</output>}
-        {canOpenLinkedActivity && (
+        <div className='fg-practice-actions'>
+          {canPaint && (
+            <div className='fg-row'>
+              <Button
+                {...sayControl(strings.paintIt)}
+                onClick={() => {
+                  if (lesson.paint !== undefined) openPaint(lesson.paint);
+                }}
+              >
+                <Paintbrush />
+                {t(strings.paintIt)}
+              </Button>
+              <Button
+                aria-pressed={paperChosen}
+                {...sayControl(strings.onPaper)}
+                onClick={() => {
+                  setPaperChosen(true);
+                  void audio.speak(strings.onPaperSay);
+                }}
+              >
+                <FileText />
+                {t(strings.onPaper)}
+              </Button>
+            </div>
+          )}
+          {canOpenLinkedActivity && (
+            <div className='fg-row'>
+              <Button {...sayControl(linkedActivity.title)} onClick={() => openActivity(linkedActivity.id)}>
+                <Play />
+                <span>{t(strings.tryInApp)}</span>
+                <span className='fg-link-name'>{t(linkedActivity.title)}</span>
+              </Button>
+            </div>
+          )}
           <div className='fg-row'>
-            <Button {...sayControl(linkedActivity.title)} onClick={() => openActivity(linkedActivity.id)}>
-              <Play />
-              <span>{t(strings.tryInApp)}</span>
-              <span className='fg-link-name'>{t(linkedActivity.title)}</span>
+            <Button variant='primary' {...sayControl(topic.title)} onClick={() => void back()}>
+              <BookOpen />
+              {t(topic.title)}
+            </Button>
+            <Button {...sayControl(strings.parents)} onClick={() => void ask()}>
+              <Users />
+              {t(strings.parents)}
             </Button>
           </div>
-        )}
-        <div className='fg-row'>
-          <Button variant='primary' {...sayControl(topic.title)} onClick={() => void back()}>
-            <BookOpen />
-            {t(topic.title)}
-          </Button>
-          <Button {...sayControl(strings.parents)} onClick={() => void ask()}>
-            <Users />
-            {t(strings.parents)}
-          </Button>
         </div>
       </div>
     );
