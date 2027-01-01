@@ -90,6 +90,7 @@ export function extractLessonFullText(lesson: Lesson): string[] {
   const out: string[] = [];
   if (lesson.steps !== undefined) {
     for (const step of lesson.steps) collectStepText(step, out);
+    pushUnique(out, lesson.because);
   } else if (lesson.doIt !== undefined) {
     pushUnique(out, lesson.demo);
     pushUnique(out, lesson.doIt.prompt);
@@ -120,6 +121,13 @@ export function extractLessonFullText(lesson: Lesson): string[] {
     pushUnique(out, lesson.because);
   }
   pushUnique(out, lesson.practice);
+  if (lesson.project !== undefined) {
+    for (const sitting of lesson.project.sittings) {
+      pushUnique(out, sitting.title);
+      pushUnique(out, sitting.prompt);
+    }
+    pushUnique(out, lesson.project.improve);
+  }
   return out;
 }
 

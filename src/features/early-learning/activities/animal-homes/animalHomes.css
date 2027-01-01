@@ -151,7 +151,7 @@
   width: 6px;
   height: 6px;
   border-radius: var(--wk-radius-round);
-  background: var(--wk-color-text-muted);
+  background: var(--wk-color-text);
 }
 
 .ah-need-option {

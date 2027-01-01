@@ -128,6 +128,8 @@ interface Props {
   openPaint?: (guide: PaintGuide) => void;
   openActivity?: (activityId: string) => void;
   openProjectTool?: (tool: ProjectTool, options?: OpenProjectOptions) => void;
+  /** Whether the place a project tool lives in is open to this child. */
+  canOpenProjectTool?: (tool: ProjectTool) => boolean;
   closeIfLimitReached?: () => boolean;
   /** Set while there is work to save. Whoever leaves the guide calls it and stays if it says so. */
   keepRef: RefObject<KeepColoring | null>;
@@ -147,6 +149,7 @@ export function FieldGuide({
   openPaint,
   openActivity,
   openProjectTool,
+  canOpenProjectTool,
   closeIfLimitReached,
   keepRef,
   initialTopicId,
@@ -542,7 +545,6 @@ export function FieldGuide({
                 {...sayControl(strings.next)}
                 onClick={() => {
                   if (nextStep === undefined || nextStep.kind === 'try') {
-                    update((prev) => completeLesson(prev, lesson.id, now(), { hard: stepLessonMisses >= 2 }));
                     go({ kind: 'practice', topic, lesson });
                   } else {
                     resetAttempt();
@@ -572,14 +574,18 @@ export function FieldGuide({
         const handleStepAdvance = (becauseLine?: SpokenHandle) => {
           const nextIndex = stepIndex + 1;
           const nextStep = lesson.steps[nextIndex];
-          if (nextStep === undefined || nextStep.kind === 'try') {
-            update((prev) => completeLesson(prev, lesson.id, now(), { hard: stepLessonMisses >= 2 }));
-            go({ kind: 'practice', topic, lesson });
-            return;
-          }
-          if (becauseLine !== undefined) {
+          const isLast = nextStep === undefined || nextStep.kind === 'try';
+          // Saved as the last step is solved, so leaving during its reason still counts.
+          if (isLast) update((prev) => completeLesson(prev, lesson.id, now(), { hard: stepLessonMisses >= 2 }));
+          // The practice screen says the lesson's own reason, so the same words are not said twice.
+          const saidNext = isLast && becauseLine !== undefined && t(becauseLine) === t(lesson.because);
+          if (becauseLine !== undefined && !saidNext) {
             resetAttempt();
             setView({ kind: 'step', topic, lesson, stepIndex, solvedBecause: becauseLine });
+            return;
+          }
+          if (isLast) {
+            go({ kind: 'practice', topic, lesson });
             return;
           }
           resetAttempt();
@@ -713,6 +719,7 @@ export function FieldGuide({
           now={now}
           update={update}
           openProjectTool={openProjectTool}
+          canOpenProjectTool={canOpenProjectTool}
           sayControl={sayControl}
         />
       );

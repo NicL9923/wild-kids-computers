@@ -1,5 +1,6 @@
 import type { ModulePlaceId } from '../core/activityKit/moduleIds.ts';
 import {
+  isPlaceOpen,
   openPlacesFor,
   resolveActivityVisibility,
   type ActivityVisibilityInput,
@@ -17,6 +18,14 @@ const allDefinitions = allActivityModules.map((module) => module.definition);
  */
 export function resolvedVisibilityFor(band: Band, visibility: ActivityVisibilityInput): ResolvedVisibility {
   return resolveActivityVisibility(allDefinitions, band, visibility);
+}
+
+/**
+ * Whether the paint studio is open to a child in `band`. Buttons elsewhere that lead there ask this
+ * first, so none leads a child to a closed place.
+ */
+export function isPaintStudioOpen(band: Band, visibility: ActivityVisibilityInput): boolean {
+  return isPlaceOpen('paint-studio', allDefinitions, band, visibility);
 }
 
 /** All top-level places open to a child in `band` under saved settings. */

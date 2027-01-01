@@ -21,6 +21,8 @@ interface ProjectStepProps {
   readonly now: () => Date;
   readonly update: (change: (current: Journal) => Journal) => void;
   readonly openProjectTool?: ((tool: ProjectTool, options?: OpenProjectOptions) => void) | undefined;
+  /** Whether the place a tool lives in is open to this child. A closed tool gets no button. */
+  readonly canOpenProjectTool?: ((tool: ProjectTool) => boolean) | undefined;
   readonly sayControl: (handle: SpokenHandle) => SpeakControlProps;
 }
 
@@ -41,6 +43,7 @@ export function ProjectStep({
   now,
   update,
   openProjectTool,
+  canOpenProjectTool = () => true,
   sayControl,
 }: ProjectStepProps) {
   const pictures = usePictures();
@@ -159,7 +162,7 @@ export function ProjectStep({
       )}
 
       <div className='fg-row'>
-        {openProjectTool !== undefined && (
+        {openProjectTool !== undefined && canOpenProjectTool(activeTool) && (
           <Button
             variant='primary'
             {...sayControl(link?.workId !== undefined ? strings.projectReturn : openToolLabel)}
@@ -170,12 +173,15 @@ export function ProjectStep({
           </Button>
         )}
 
-        {supportsWorkId && (savedItems?.length ?? 0) > 0 && openProjectTool !== undefined && (
-          <Button {...sayControl(strings.projectPickWork)} onClick={() => setPickingWork((open) => !open)}>
-            <FolderOpen />
-            {t(strings.projectPickWork)}
-          </Button>
-        )}
+        {supportsWorkId &&
+          (savedItems?.length ?? 0) > 0 &&
+          openProjectTool !== undefined &&
+          canOpenProjectTool(project.tool) && (
+            <Button {...sayControl(strings.projectPickWork)} onClick={() => setPickingWork((open) => !open)}>
+              <FolderOpen />
+              {t(strings.projectPickWork)}
+            </Button>
+          )}
 
         {!allSittingsDone && currentSitting !== undefined && (
           <Button {...sayControl(strings.projectSittingDone)} onClick={handleFinishSitting}>

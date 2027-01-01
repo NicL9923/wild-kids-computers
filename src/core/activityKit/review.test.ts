@@ -98,16 +98,26 @@ describe('review of missed questions', () => {
   it('never retires a question when the clock moves backward', () => {
     // Clock moves before the miss day.
     const beforeMiss = play(start([miss('b', DAY_2, [])]), 'b', 1, true, { today: DAY_1 });
-    expect(beforeMiss.missed).toEqual([miss('b', DAY_2, [])]);
+    expect(beforeMiss.missed).toEqual([miss('b', DAY_1, [])]);
 
     // Clock moves before the first clean day after one clean answer.
     const oneClean = [miss('b', DAY_1, [DAY_3])];
     const movedBack = play(start(oneClean), 'b', 1, true, { today: DAY_2 });
-    expect(movedBack.missed).toEqual(oneClean);
+    expect(movedBack.missed).toEqual([miss('b', DAY_1, [DAY_2])]);
 
     // Even before DAY_1 never retires it.
     const farBack = play(start(oneClean), 'b', 1, true, { today: DAY_0 });
-    expect(farBack.missed).toEqual(oneClean);
+    expect(farBack.missed).toEqual([miss('b', DAY_0, [])]);
+  });
+
+  it('still retires a question missed while the clock was set years ahead', () => {
+    let state = start([miss('b', '2099-01-01', [])], DAY_0);
+    state = play(start(state.missed, DAY_0), 'b', 1, true, { today: DAY_0 });
+    expect(state.missed).toEqual([miss('b', DAY_0, [])]);
+    state = play(start(state.missed, DAY_1), 'b', 1, true, { today: DAY_1 });
+    expect(state.missed).toEqual([miss('b', DAY_0, [DAY_1])]);
+    state = play(start(state.missed, DAY_2), 'b', 1, true, { today: DAY_2 });
+    expect(state.missed).toEqual([]);
   });
 
   it('keeps old migrated misses with an unknown miss day and retires them after two increasing local days', () => {
@@ -117,7 +127,7 @@ describe('review of missed questions', () => {
 
     // Backward clock on migrated miss never retires it.
     const back = play(start(day1.missed), 'legacy', 1, true, { today: DAY_0 });
-    expect(back.missed).toEqual([miss('legacy', null, [DAY_1])]);
+    expect(back.missed).toEqual([miss('legacy', null, [DAY_0])]);
 
     // Same day never retires it.
     const same = play(start(day1.missed), 'legacy', 1, true, { today: DAY_1 });

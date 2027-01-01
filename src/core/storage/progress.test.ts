@@ -120,7 +120,7 @@ describe('recordRound', () => {
     expect(next.activities['find-the-key']?.difficulty).toBe(20);
   });
 
-  it('saves lookBand on each round, grownFrom, and missed questions with days', () => {
+  it('saves lookBand on each round, the level proved, and missed questions with days', () => {
     const next = recordRound(
       progressDocument.defaults(),
       'add-and-subtract',
@@ -128,12 +128,12 @@ describe('recordRound', () => {
       finishedAt,
       5,
       [{ key: 'add 2 3', missedOn: '2026-11-12', cleanDays: ['2026-11-13'] }],
-      'band-3-5',
+      { lookBand: 'band-3-5', level: 4 },
     );
     expect(next.activities['add-and-subtract']).toEqual({
       difficulty: 5,
       hadCleanRound: true,
-      grownFrom: 'band-3-5',
+      secured: { lookBand: 'band-3-5', level: 4 },
       missed: [{ key: 'add 2 3', missedOn: '2026-11-12', cleanDays: ['2026-11-13'] }],
       recentRounds: [{ mistakes: 0, hintsUsed: 0, level: 4, lookBand: 'band-3-5', at: finishedAt.getTime() }],
       daysPracticed: ['2026-11-13'],

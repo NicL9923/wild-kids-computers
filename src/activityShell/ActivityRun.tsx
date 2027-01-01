@@ -24,7 +24,7 @@ import type { ActivityDefinition } from '../core/activityKit/defineActivity.ts';
 import { isExemptFromExtraClicks, supportsOneButtonPlay } from '../core/activityKit/inputAccess.ts';
 import { systemScheduler } from '../core/activityKit/scheduler.ts';
 import { clampDifficulty, nextDifficulty } from '../core/activityKit/difficulty.ts';
-import { contentBandAt, hasGrownIn, levelWindow, subjectForActivity } from '../core/activityKit/reach.ts';
+import { contentBandAt, levelWindow, securedAfter, subjectForActivity } from '../core/activityKit/reach.ts';
 import { roundSeed } from '../core/activityKit/random.ts';
 import type { Scope } from '../core/activityKit/scope.ts';
 import { localDateKey } from '../core/storage/progress.ts';
@@ -787,11 +787,10 @@ function RoundsRun({
       ...(saved ?? { recentRounds: [], daysPracticed: [] }),
       recentRounds: updatedRounds,
     };
-    const grownFrom =
-      reach !== 'age' && hasGrownIn(definition, lookBand, candidateProgress) ? lookBand : saved?.grownFrom;
+    const secured = securedAfter(candidateProgress, lookBand);
     const nextWindow = levelWindow(definition, lookBand, reach, {
       ...candidateProgress,
-      ...(grownFrom === undefined ? {} : { grownFrom }),
+      ...(secured === undefined ? {} : { secured }),
     });
     const next = nextDifficulty(
       played,
@@ -811,7 +810,7 @@ function RoundsRun({
             today,
           })
         : null;
-    progress.recordRound(definition.id, { ...outcome, level: played, lookBand }, next, reviewed?.missed, grownFrom);
+    progress.recordRound(definition.id, { ...outcome, level: played, lookBand }, next, reviewed?.missed, secured);
     const roundsDone = phase.round + 1;
     const after = {
       round: roundsDone,

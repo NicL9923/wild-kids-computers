@@ -26,6 +26,7 @@ import { strings } from '../strings.ts';
 import { RESULT_PAUSE_MS, VISUAL_HINT_AFTER } from '../timing.ts';
 import { SavedRobotWork, useSavedProgramSync } from './SavedRobotWork.tsx';
 import { useFreeDrawVisible } from './useFreeDrawVisible.ts';
+import { usePaintStudioVisible } from './usePaintStudioVisible.ts';
 import {
   ArrowPad,
   ColorChoices,
@@ -178,6 +179,7 @@ function RobotScreen({
   const limit = puzzle?.blockLimit ?? (mode.kind === 'free' ? mode.free.blockLimit : 0);
   const layout = layoutOf(mode, band);
   const freeDrawVisible = useFreeDrawVisible(band);
+  const paintStudioVisible = usePaintStudioVisible(band);
 
   const navigate = useNavigate();
   const [restored] = useState(() => restoredWork(mode, band, layout, kit.state.value, world, workKey, isRound));
@@ -793,7 +795,9 @@ function RobotScreen({
                 />
               </>
             )}
-            {mode.kind === 'free' && <PaintItButton kit={kit} disabled={running} onClick={paintIt} />}
+            {mode.kind === 'free' && paintStudioVisible && (
+              <PaintItButton kit={kit} disabled={running} onClick={paintIt} />
+            )}
           </>
         ) : isOrder || isPredict ? (
           <>
@@ -847,7 +851,7 @@ function RobotScreen({
                     data-control='start-over'
                     onClick={startOver}
                   />
-                  <PaintItButton kit={kit} onClick={paintIt} showLabel={false} />
+                  {paintStudioVisible && <PaintItButton kit={kit} onClick={paintIt} showLabel={false} />}
                 </div>
               </>
             )}

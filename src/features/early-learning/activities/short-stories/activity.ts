@@ -15,7 +15,7 @@ export default defineActivity<ShortStoriesLevel>({
   title: strings.title,
   finishLine: strings.finishLine,
   togetherLine: strings.togetherLine,
-  icon: { emoji: 'books' },
+  icon: { emoji: 'notebook' },
   kind: 'rounds',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {

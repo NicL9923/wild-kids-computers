@@ -2,7 +2,13 @@ import { z } from 'zod';
 import type { MissedQuestion } from '../activityKit/review.ts';
 import type { Band } from '../bands.ts';
 import { isSafeId } from '../platform/names.ts';
-import { activityProgressSchema, type ActivityProgress, type ProgressDocument, type RoundOutcome } from './schemas.ts';
+import {
+  activityProgressSchema,
+  type ActivityProgress,
+  type ProgressDocument,
+  type RoundOutcome,
+  type SecuredLevel,
+} from './schemas.ts';
 
 const reachedStepSchema = z.object({ furthestStep: z.int().min(0) });
 
@@ -28,9 +34,8 @@ function currentActivityProgress(progress: ProgressDocument, activityId: string)
  * document. The schema trims the lists, so the result always saves.
  *
  * `difficulty` is the level for the next round, which the activity kit's difficulty model
- * computes, `missed` the questions to bring back with their miss and clean days, and `grownFrom`
- * the child's look band once they have become secure at its ceiling. Leave any optional argument
- * out to keep what is saved.
+ * computes, `missed` the questions to bring back with their miss and clean days, and `secured` the
+ * highest level proved so far. Leave any optional argument out to keep what is saved.
  */
 export function recordRound(
   progress: ProgressDocument,
@@ -39,7 +44,7 @@ export function recordRound(
   finishedAt: Date,
   difficulty?: number,
   missed?: readonly MissedQuestion[],
-  grownFrom?: Band,
+  secured?: SecuredLevel,
 ): ProgressDocument {
   const current = currentActivityProgress(progress, activityId);
   const hadCleanRound = current.hadCleanRound === true || (outcome.mistakes === 0 && outcome.hintsUsed === 0);
@@ -47,7 +52,7 @@ export function recordRound(
     ...current,
     ...(difficulty === undefined ? {} : { difficulty }),
     ...(missed === undefined ? {} : { missed }),
-    ...(grownFrom === undefined ? {} : { grownFrom }),
+    ...(secured === undefined ? {} : { secured }),
     ...(hadCleanRound ? { hadCleanRound: true } : {}),
     recentRounds: [...current.recentRounds, { ...outcome, at: finishedAt.getTime() }],
     daysPracticed: [...current.daysPracticed, localDateKey(finishedAt)],

@@ -154,10 +154,18 @@ const reachBySubjectSchema = z.object({
   robot: reachModeSchema,
 });
 
+/**
+ * A list of module ids this release knows. An id from a later release is dropped on read, so it
+ * never rejects the file and loses every other choice the parent made.
+ */
+function knownIds<T extends string>(known: readonly T[]) {
+  return z.array(z.string()).transform((ids) => known.filter((id) => ids.includes(id)).toSorted());
+}
+
 const hiddenModulesSchema = z.object({
-  places: z.array(z.enum(MODULE_PLACES)).transform((ids) => [...new Set(ids)].toSorted()),
-  groups: z.array(z.enum(EARLY_LEARNING_GROUPS)).transform((ids) => [...new Set(ids)].toSorted()),
-  topics: z.array(z.enum(TOPIC_IDS)).transform((ids) => [...new Set(ids)].toSorted()),
+  places: knownIds(MODULE_PLACES),
+  groups: knownIds(EARLY_LEARNING_GROUPS),
+  topics: knownIds(TOPIC_IDS),
 });
 
 export type HiddenModules = z.infer<typeof hiddenModulesSchema>;
@@ -318,7 +326,14 @@ const roundOutcomeSchema = z.object({
  */
 export type RoundOutcome = z.infer<typeof roundOutcomeSchema>;
 
-export const missedQuestionSchema: z.ZodType<MissedQuestion> = z.object({
+const securedLevelSchema = z.object({
+  lookBand: z.enum(BANDS),
+  level: z.int().min(MIN_DIFFICULTY).max(MAX_DIFFICULTY),
+});
+
+export type SecuredLevel = z.infer<typeof securedLevelSchema>;
+
+const missedQuestionSchema: z.ZodType<MissedQuestion> = z.object({
   key: z.string().min(1).max(100),
   missedOn: localDateSchema.nullable(),
   cleanDays: z.array(localDateSchema).transform((days) => [...new Set(days)].toSorted().slice(-4)),
@@ -353,8 +368,11 @@ export const activityProgressSchema = z.object({
     .transform((bands) => [...new Set(bands)].toSorted())
     .optional()
     .catch(undefined),
-  /** The look band from which the child became secure at its ceiling and grew into higher levels. */
-  grownFrom: z.enum(BANDS).optional().catch(undefined),
+  /**
+   * The highest level the child has proved secure, and the look band it was proved in. Saved because
+   * the recent rounds that prove it soon drop off, or stop spanning two days. See reach.ts.
+   */
+  secured: securedLevelSchema.optional().catch(undefined),
   /**
    * Questions the child missed, to bring back, oldest first, with their miss day and clean days.
    * See review.ts. A bad list is dropped instead of resetting the whole document.

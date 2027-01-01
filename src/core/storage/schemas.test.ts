@@ -229,6 +229,21 @@ describe('defaults', () => {
     expect(futureProgress).toEqual({ ok: false, reason: 'future-version', detail: 'version 4 is newer than 3' });
   });
 
+  it('keeps every other choice when a hidden module is one only a later release knows', () => {
+    const parsed = parseDocument(
+      JSON.stringify({
+        ...settingsDocument.defaults(),
+        captions: true,
+        hiddenModules: { places: ['robot-painter', 'moon-base'], groups: ['letters'], topics: ['alchemy'] },
+      }),
+      settingsDocument,
+    );
+    expect(parsed).toMatchObject({
+      ok: true,
+      value: { captions: true, hiddenModules: { places: ['robot-painter'], groups: ['letters'], topics: [] } },
+    });
+  });
+
   it('migrates app version 1 to version 2 with English as the default language', () => {
     const old = {
       version: 1,

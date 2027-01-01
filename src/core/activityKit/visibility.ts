@@ -209,7 +209,8 @@ export function toggleActivityVisibility(
  * Ensures every open, non-hidden area for `band` has at least one visible activity when an
  * eligible candidate exists. May restore ONLY games that are the right age (`!isAgeRestricted`)
  * and NOT hidden (`!isActivityHidden`: never overrides `hiddenActivities`, `hiddenModules.places`,
- * or `hiddenModules.groups`).
+ * or `hiddenModules.groups`). This is for a change of age, which the parent is told about before
+ * saving. Hiding never relies on it: `canHide` refuses to empty a place.
  */
 export function ensureVisibleForBand<T extends VisibilityActivity>(
   all: readonly T[],
@@ -228,7 +229,6 @@ export function ensureVisibleForBand<T extends VisibilityActivity>(
     const current: ActivityVisibility = { ...visibility, shownActivities: [...shown] };
     if (visibleRawFor(all, area, band, current).length > 0) continue;
 
-    // Only right-age, non-hidden candidates may ever be restored.
     const candidates = all
       .filter(
         (definition) =>
@@ -335,12 +335,9 @@ export function canHide(target: HideTarget, context: HideContext): CanHideResult
           groups: [...settings.hiddenModules.groups, target.group],
         },
       };
-      const remaining = visibleActivitiesFor(
-        allActivities,
-        'early-learning',
-        resolveActivityVisibility(allActivities, band, nextSettings),
-      );
-      if (remaining.length === 0) return { ok: false, reason: 'would-empty-place' };
+      // Counted before anything is restored: a restored game must not hide that this empties the place.
+      if (visibleRawFor(allActivities, 'early-learning', band, nextSettings).length === 0)
+        return { ok: false, reason: 'would-empty-place' };
       return { ok: true };
     }
     case 'topic': {

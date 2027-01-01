@@ -75,7 +75,6 @@ export function isPrerequisiteMet(prereq: OfferCandidate, band: Band, progress: 
   if (prereq.kind === 'rounds') {
     const range = prereq.difficulty?.[contentBand];
     if (range === undefined) return false;
-    if (saved.grownFrom === band && servesBand(prereq.bands, band)) return true;
     // For a prerequisite already serving this child's band, require being secure at its top.
     // For a prerequisite itself one band up (such as `sight-words` for band-3-5), require the
     // middle of its range (level 4 for sight-words).

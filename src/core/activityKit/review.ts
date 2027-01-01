@@ -58,6 +58,22 @@ export function wantedKeys(queue: ReviewQueue, round: number, difficulty: number
 }
 
 /**
+ * The entry with every saved day later than `today` moved to today. A clock that was once set ahead
+ * would otherwise hold the question until that day comes. Today then counts as used, so moving the
+ * clock back never retires a question.
+ */
+function withoutFutureDays(entry: MissedQuestion, today: string): MissedQuestion {
+  const { missedOn } = entry;
+  const settledMiss = missedOn !== null && missedOn > today ? today : missedOn;
+  const cleanDays = [...new Set(entry.cleanDays.map((day) => (day > today ? today : day)))];
+  return {
+    ...entry,
+    missedOn: settledMiss,
+    cleanDays: cleanDays.filter((day) => settledMiss === null || day > settledMiss),
+  };
+}
+
+/**
  * The queue and the saved entries after a round that asked `key` on local day `today`
  * (`YYYY-MM-DD`). `clean` is a round with no mistakes and no hints. `unreached` are the wanted
  * questions its difficulty could not ask.
@@ -96,29 +112,22 @@ export function reviewAfter(
       missed: saved,
     };
   }
-  // Same day as the miss, or clock moved backward to/before the miss day: never count.
-  if (existing.missedOn !== null && today <= existing.missedOn) {
+  const settled = withoutFutureDays(existing, today);
+  // The day of the miss, and a day already answered cleanly, never count again.
+  if (settled.missedOn === today || settled.cleanDays.includes(today)) {
     return {
       queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
-      missed: saved,
+      missed: saved.map((entry) => (entry.key === key ? settled : entry)),
     };
   }
-  // Same day as the last clean answer, or clock moved backward to/before it: never count.
-  const lastClean = existing.cleanDays.at(-1);
-  if (lastClean !== undefined && today <= lastClean) {
-    return {
-      queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
-      missed: saved,
-    };
-  }
-  const nextCleanDays = [...existing.cleanDays, today];
+  const nextCleanDays = [...settled.cleanDays, today];
   if (nextCleanDays.length >= CLEAN_DAYS_TO_RETIRE) {
     return {
       queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
       missed: others,
     };
   }
-  const updated: MissedQuestion = { ...existing, cleanDays: nextCleanDays };
+  const updated: MissedQuestion = { ...settled, cleanDays: nextCleanDays };
   return {
     queue: { due, missedThisVisit: queue.missedThisVisit, outOfReach },
     missed: saved.map((entry) => (entry.key === key ? updated : entry)),

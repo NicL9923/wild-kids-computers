@@ -9,7 +9,7 @@ import {
   type LookBand,
 } from '../bands.ts';
 import { localDateKey } from '../storage/progress.ts';
-import type { ActivityProgress, RoundOutcome } from '../storage/schemas.ts';
+import type { ActivityProgress, RoundOutcome, SecuredLevel } from '../storage/schemas.ts';
 import type { ActivityDefinition, AreaId, RoundsActivityInput } from './defineActivity.ts';
 import { clampDifficulty, startingDifficulty, STRUGGLE_THRESHOLD, type DifficultyRange } from './difficulty.ts';
 import {
@@ -43,7 +43,9 @@ export {
  *   at L or above, at least 4 are clean, none was a struggle, and they span at least 2 distinct
  *   local calendar days. For two-choice rounds, 7 of the last 8.
  * - Rounds without a saved `lookBand` (migrated from before v3) or played in another band never
- *   count toward readiness. `grownFrom` applies only when it equals the current `lookBand`.
+ *   count toward readiness.
+ * - Once proved, a level stays proved in that look band (`secured`), so finishing a whole session
+ *   in one day never takes back what two days showed.
  * - `per-band` activities never grow in place, and `ahead` does nothing extra for them.
  * - Growth moves at most one band up. `past` is reachable only by growth (never changes where a
  *   new child starts, and never opens under `age`).
@@ -128,28 +130,45 @@ function struggled(round: Pick<RoundOutcome, 'mistakes' | 'hintsUsed'>): boolean
 }
 
 /**
- * True when the child is secure at `level` in their current `lookBand`.
+ * The highest level the recent rounds prove, or null when they prove none.
  * Only rounds saved with `r.lookBand === lookBand` count, so old rounds without a lookBand and
  * rounds played before a band change never trigger readiness.
  */
-export function isSecureAt(progress: ActivityProgress | undefined, level: number, lookBand: Band): boolean {
-  if (progress === undefined) return false;
+function provedByRounds(progress: Pick<ActivityProgress, 'recentRounds'>, lookBand: Band): number | null {
   const eligible = progress.recentRounds.filter((round) => round.lookBand === lookBand);
   const twoChoice = eligible.slice(-SECURE_WINDOW).some((round) => round.choices === 2);
   const windowSize = twoChoice ? TWO_CHOICE_SECURE_WINDOW : SECURE_WINDOW;
   const minClean = twoChoice ? TWO_CHOICE_SECURE_MIN_CLEAN : SECURE_MIN_CLEAN;
-  if (eligible.length < windowSize) return false;
+  if (eligible.length < windowSize) return null;
 
   const window = eligible.slice(-windowSize);
   let cleanCount = 0;
+  let lowest = Number.POSITIVE_INFINITY;
   const days = new Set<string>();
   for (const round of window) {
-    if (round.level === undefined || round.level < level) return false;
-    if (struggled(round)) return false;
+    if (round.level === undefined || struggled(round)) return null;
+    lowest = Math.min(lowest, round.level);
     if (isClean(round)) cleanCount += 1;
     days.add(localDateKey(new Date(round.at)));
   }
-  return cleanCount >= minClean && days.size >= SECURE_MIN_DAYS;
+  return cleanCount >= minClean && days.size >= SECURE_MIN_DAYS ? lowest : null;
+}
+
+type ProvedProgress = Pick<ActivityProgress, 'recentRounds' | 'secured'>;
+
+/** What to save as `secured` after a round: the highest level proved so far in `lookBand`. */
+export function securedAfter(progress: ProvedProgress, lookBand: Band): SecuredLevel | undefined {
+  const proved = provedByRounds(progress, lookBand);
+  const { secured } = progress;
+  if (proved === null || (secured?.lookBand === lookBand && secured.level >= proved)) return secured;
+  return { lookBand, level: proved };
+}
+
+/** True when the child has proved `level` in their current `lookBand`, now or on an earlier day. */
+export function isSecureAt(progress: ProvedProgress | undefined, level: number, lookBand: Band): boolean {
+  if (progress === undefined) return false;
+  const secured = securedAfter(progress, lookBand);
+  return secured?.lookBand === lookBand && secured.level >= level;
 }
 
 type RoundsMeta = Pick<
@@ -200,7 +219,7 @@ function growthTargetFor(definition: RoundsMeta, lookBand: Band): GrowthTarget {
 export function hasGrownIn(definition: RoundsMeta, lookBand: Band, progress: ActivityProgress | undefined): boolean {
   const { baseRange, ceiling } = growthTargetFor(definition, lookBand);
   if (ceiling <= baseRange.max) return false;
-  return progress?.grownFrom === lookBand || isSecureAt(progress, baseRange.max, lookBand);
+  return isSecureAt(progress, baseRange.max, lookBand);
 }
 
 /**
@@ -208,7 +227,7 @@ export function hasGrownIn(definition: RoundsMeta, lookBand: Band, progress: Act
  *
  * - `age`: stays inside the child's own band range.
  * - `grow`: expands to the next band's max (or `past` on the oldest band) once secure at
- *   `baseRange.max` in `lookBand` (or once `grownFrom === lookBand` is saved).
+ *   `baseRange.max` in `lookBand`.
  * - `ahead`: for continuous games with a next band, opens that window immediately and starts a
  *   new game at `baseRange.max`. `per-band` games ignore `ahead`. `past` stays gated on growth
  *   (though `ahead` still starts a new game at `baseRange.max` so the child can grow straight in).
@@ -222,11 +241,7 @@ export function levelWindow(
   const { baseRange, ceiling, isPast } = growthTargetFor(definition, lookBand);
   const canGrow = ceiling > baseRange.max;
   const grown =
-    canGrow &&
-    reach !== 'age' &&
-    ((reach === 'ahead' && !isPast) ||
-      progress?.grownFrom === lookBand ||
-      isSecureAt(progress, baseRange.max, lookBand));
+    canGrow && reach !== 'age' && ((reach === 'ahead' && !isPast) || isSecureAt(progress, baseRange.max, lookBand));
   const min = baseRange.min;
   const max = grown ? ceiling : baseRange.max;
   const start =

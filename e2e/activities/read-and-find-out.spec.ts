@@ -112,7 +112,7 @@ async function openGrownPastLevel(difficulty: 7 | 8): Promise<LaunchedApp> {
         hadCleanRound: true,
         daysPracticed: ['2026-11-10', '2026-11-11'],
         recentRounds: [],
-        grownFrom: 'band-9-12' as const,
+        secured: { lookBand: 'band-9-12' as const, level: 6 },
       },
     },
   };

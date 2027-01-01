@@ -119,6 +119,8 @@ const FILLS_WITHOUT_INK = new Set([
   // Solid shapes in the ink color: dots, the dark of an open doorway, a text caret.
   '--wk-color-text',
   '--wk-color-focus',
+  // The thumb of a switch that is on.
+  '--wk-color-on-primary',
 ]);
 
 describe('fills', () => {

@@ -92,8 +92,7 @@
   .rp-spot-btn[aria-pressed='true'] {
     border-style: solid;
     background: var(--wk-color-selected);
-    outline: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary);
-    outline-offset: 2px;
+    box-shadow: 0 0 0 calc(var(--wk-border-width) * 2) var(--wk-color-primary);
   }
 
   .rp-spot-btn[data-reveal='true'] {
@@ -136,8 +135,7 @@
   .rp-predict-card[aria-pressed='true'] {
     border-color: var(--wk-color-primary);
     background: var(--wk-color-selected);
-    outline: calc(var(--wk-border-width) * 2) solid var(--wk-color-primary);
-    outline-offset: 2px;
+    box-shadow: 0 0 0 calc(var(--wk-border-width) * 2) var(--wk-color-primary);
   }
 
   .rp-predict-card[data-reveal='true'] {
@@ -831,7 +829,7 @@
     margin-left: 0;
   }
 
-  .rp-plan-place[data-carry-over='true'] .rp-plan-block {
+  .rp-plan-place[data-carry-over='true'] .rp-plan-block:not(:focus-visible) {
     outline: calc(var(--wk-border-width) * 2) solid var(--wk-color-text);
     background: var(--wk-color-accent);
   }

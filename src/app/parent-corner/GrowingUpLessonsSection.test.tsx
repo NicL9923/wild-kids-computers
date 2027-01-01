@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLessonAllowed } from '../../core/curriculum/access.ts';
 import { buildTopic, topicStringSpecs, type Topic } from '../../core/curriculum/catalog/buildTopic.ts';
+import { modules } from '../../core/curriculum/catalog/index.ts';
 import type { RawTopic } from '../../core/curriculum/catalog/schema.ts';
 import { settingsDocument, type Profile, type Settings } from '../../core/storage/schemas.ts';
 import {
@@ -80,6 +81,13 @@ const fixtureTopics: readonly Topic[] = [buildTopic(rawFixtureTopic, fixtureStri
 const restrictedLesson = fixtureTopics[0]?.lessons.find((lesson) => lesson.id === 'growing-bodies-band-9-12');
 if (restrictedLesson === undefined) throw new Error('Expected fixture restricted lesson.');
 
+/** Every spoken line held anywhere inside a lesson, found without knowing its shape. */
+function spokenIn(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return [];
+  if (Reflect.get(value, 'kind') === 'spoken') return [String(Reflect.get(value, 'text')).trim()];
+  return Object.values(value).flatMap(spokenIn);
+}
+
 const makeProfile = (band: Profile['band']): Profile => ({
   id: `child-${band}`,
   avatarId: 'fox',
@@ -98,6 +106,14 @@ describe('restrictedLessons helpers', () => {
     expect(paragraphs).toContain('Who is a good person to ask when you have questions about growing up?');
     expect(paragraphs).toContain('A trusted adult or doctor gives accurate, calm answers.');
     expect(paragraphs).toContain('Talk with a trusted grown-up whenever a question comes up.');
+  });
+
+  it('leaves out nothing a child would hear, in any lesson of the guide', () => {
+    for (const lesson of [restrictedLesson, ...modules.flatMap((topic) => topic.lessons)]) {
+      const read = new Set(extractLessonFullText(lesson));
+      const missing = spokenIn({ ...lesson, title: undefined }).filter((text) => !read.has(text));
+      expect(missing, lesson.id).toEqual([]);
+    }
   });
 
   it('toggles lesson IDs cleanly without duplicates', () => {

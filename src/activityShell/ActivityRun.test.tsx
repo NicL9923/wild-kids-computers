@@ -232,7 +232,6 @@ async function run(
         lookBand?: Band;
       }[];
       daysPracticed?: string[];
-      grownFrom?: Band;
     };
     sessionMinutes?: number;
     band?: Band;
@@ -259,7 +258,6 @@ async function run(
       recentRounds: options.initialProgress.recentRounds ?? [],
       daysPracticed: options.initialProgress.daysPracticed ?? [],
       ...(options.initialProgress.difficulty === undefined ? {} : { difficulty: options.initialProgress.difficulty }),
-      ...(options.initialProgress.grownFrom === undefined ? {} : { grownFrom: options.initialProgress.grownFrom }),
     };
   }
   const fake = createFakeBridge({
@@ -1438,7 +1436,7 @@ describe('LookBand and ContentBand separation', () => {
     expect((await level()).textContent).toBe('level 5 round 1');
     expect(seen.at(-1)).toEqual({ round: 1, difficulty: 5, contentBand: 'band-6-8', lookBand: 'band-3-5' });
     const saved = h.store.getSnapshot().progress.activities[growing.id];
-    expect(saved?.grownFrom).toBe('band-3-5');
+    expect(saved?.secured).toEqual({ lookBand: 'band-3-5', level: 4 });
     expect(saved?.difficulty).toBe(5);
     expect(saved?.recentRounds.at(-1)?.lookBand).toBe('band-3-5');
     h.unmount();

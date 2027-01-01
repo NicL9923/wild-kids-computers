@@ -34,6 +34,7 @@ const NUMBERS = {
   order: 2,
   bands: ['band-3-5', 'band-6-8'] as const,
 };
+const OLDER_NUMBERS = { ...NUMBERS, id: 'numbers-older', order: 5, bands: ['band-6-8'] as const };
 const RESTRICTED = {
   id: 'restricted-one',
   area: 'early-learning' as const,
@@ -314,6 +315,15 @@ describe('canHide, openPlacesFor, and toggleModuleHidden', () => {
       canHide(
         { kind: 'group', group: 'letters' },
         { allActivities: ACTIVITIES, band: 'band-3-5', settings: oneGroupLeft },
+      ),
+    ).toEqual({ ok: false, reason: 'would-empty-place' });
+
+    // A group whose own games are all hidden one by one holds nothing, so it does not keep the place open.
+    const numbersEmptied = { ...empty, hiddenActivities: ['numbers-one'] };
+    expect(
+      canHide(
+        { kind: 'group', group: 'letters' },
+        { allActivities: [...ACTIVITIES, OLDER_NUMBERS], band: 'band-3-5', settings: numbersEmptied },
       ),
     ).toEqual({ ok: false, reason: 'would-empty-place' });
 

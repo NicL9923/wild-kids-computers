@@ -502,7 +502,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
         activities: {
           'add-and-subtract': {
             difficulty: 5,
-            grownFrom: 'band-3-5',
+            secured: { lookBand: 'band-3-5', level: 4 },
             recentRounds: [{ mistakes: 0, hintsUsed: 0, at: 10, level: 4, lookBand: 'band-3-5' }],
             daysPracticed: ['2026-12-20'],
             missed: [{ key: 'add 2 3', missedOn: '2026-12-19', cleanDays: ['2026-12-20'] }],
@@ -556,7 +556,7 @@ describe('backup compatibility with v1 and saved works in v2', () => {
       version: 3,
       activities: {
         'add-and-subtract': {
-          grownFrom: 'band-3-5',
+          secured: { lookBand: 'band-3-5', level: 4 },
           missed: [{ key: 'add 2 3', missedOn: '2026-12-19', cleanDays: ['2026-12-20'] }],
         },
       },

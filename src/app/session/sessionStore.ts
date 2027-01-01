@@ -49,6 +49,7 @@ import {
   type PlayDocument,
   type Settings,
   type RoundOutcome,
+  type SecuredLevel,
 } from '../../core/storage/schemas.ts';
 import type { ThemeSettings } from '../theme/theme.ts';
 import { createSerialQueues } from './serialQueues.ts';
@@ -231,15 +232,15 @@ export interface SessionStoreOptions {
 export interface ProfileWrites {
   /**
    * Records a finished round. `difficulty` is the next level, from the activity kit, `missed` the
-   * questions to bring back with their miss and clean days, and `grownFrom` the child's look band
-   * once secure at its ceiling.
+   * questions to bring back with their miss and clean days, and `secured` the highest level the
+   * child has proved.
    */
   readonly recordRound: (
     activityId: string,
     outcome: Omit<RoundOutcome, 'at'>,
     difficulty?: number,
     missed?: readonly MissedQuestion[],
-    grownFrom?: Band,
+    secured?: SecuredLevel,
   ) => void;
   /**
    * Records that the child reached a step of a sequence activity. Pass `solvedLastStepBand` only
@@ -1387,11 +1388,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       change(held?.progress ?? openCell(documentNames.progress(profileId), progressDocumentForBand(band)), apply);
     }
     return {
-      recordRound(activityId, outcome, difficulty, missed, grownFrom) {
+      recordRound(activityId, outcome, difficulty, missed, secured) {
         const finishedAt = new Date(clock.now());
-        changeProgress((current) =>
-          recordRound(current, activityId, outcome, finishedAt, difficulty, missed, grownFrom),
-        );
+        changeProgress((current) => recordRound(current, activityId, outcome, finishedAt, difficulty, missed, secured));
       },
       recordStep(activityId, reachedStep, solvedLastStepBand) {
         const finishedAt = new Date(clock.now());

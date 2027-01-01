@@ -7,6 +7,7 @@ import {
   DEFAULT_REACH,
   defaultReachBySubject,
   hasGrownIn,
+  securedAfter,
   isSecureAt,
   levelWindow,
   subjectForActivity,
@@ -76,6 +77,9 @@ const THREE_BANDS = {
     'band-9-12': { min: 5, max: 10 },
   },
 };
+
+/** Five clean rounds at one level across two days. */
+const twoDaysAt = (level: number) => [DAY_1, DAY_1, DAY_1, DAY_2, DAY_2].map((at) => round(level, { at }));
 
 describe('subjects and default reach', () => {
   it('defaults every subject to grow', () => {
@@ -207,7 +211,11 @@ describe('levelWindow and contentBandAt', () => {
   it('keeps age mode inside the child band and steps back down when switched from grow to age', () => {
     expect(levelWindow(CONTINUOUS, asLookBand('band-3-5'), 'age', secureAt4)).toEqual({ min: 1, max: 4, start: 1 });
     expect(
-      levelWindow(CONTINUOUS, asLookBand('band-3-5'), 'age', { ...secureAt4, difficulty: 7, grownFrom: 'band-3-5' }),
+      levelWindow(CONTINUOUS, asLookBand('band-3-5'), 'age', {
+        ...secureAt4,
+        difficulty: 7,
+        secured: { lookBand: 'band-3-5', level: 4 },
+      }),
     ).toEqual({ min: 1, max: 4, start: 4 });
   });
 
@@ -240,7 +248,7 @@ describe('levelWindow and contentBandAt', () => {
         round(6, { lookBand: 'band-6-8', at: DAY_2 }),
         round(6, { lookBand: 'band-6-8', at: DAY_2 }),
       ],
-      { grownFrom: 'band-6-8' },
+      { secured: { lookBand: 'band-6-8', level: 6 } },
     );
     expect(levelWindow(PER_BAND, asLookBand('band-6-8'), 'grow', secureAt6)).toEqual({ min: 1, max: 6, start: 1 });
     expect(levelWindow(PER_BAND, asLookBand('band-6-8'), 'ahead', undefined)).toEqual({ min: 1, max: 6, start: 1 });
@@ -273,12 +281,39 @@ describe('levelWindow and contentBandAt', () => {
     });
   });
 
-  it('applies grownFrom only when it equals the current lookBand', () => {
-    const grownInOlder = progressWith([], { difficulty: 7, grownFrom: 'band-6-8' });
+  it('counts a saved proof only in the look band it was proved in', () => {
+    const grownInOlder = progressWith([], { difficulty: 7, secured: { lookBand: 'band-6-8', level: 8 } });
     expect(levelWindow(CONTINUOUS, asLookBand('band-3-5'), 'grow', grownInOlder)).toEqual({ min: 1, max: 4, start: 4 });
 
-    const grownInYoung = progressWith([], { difficulty: 6, grownFrom: 'band-3-5' });
+    const grownInYoung = progressWith([], { difficulty: 6, secured: { lookBand: 'band-3-5', level: 4 } });
     expect(levelWindow(CONTINUOUS, asLookBand('band-3-5'), 'grow', grownInYoung)).toEqual({ min: 1, max: 8, start: 6 });
+  });
+
+  it('keeps what two days proved when a whole session then fills the recent rounds', () => {
+    let progress = progressWith([
+      round(4, { at: DAY_1 }),
+      round(4, { at: DAY_1 }),
+      round(4, { at: DAY_1 }),
+      round(4, { at: DAY_2 }),
+    ]);
+    expect(isSecureAt(progress, 4, 'band-3-5')).toBe(false);
+    // Six more rounds on the second day: the last ten no longer matter, the last five share one day.
+    for (let played = 0; played < 6; played += 1) {
+      const next = { ...progress, recentRounds: [...progress.recentRounds, round(4, { at: DAY_2 })] };
+      const secured = securedAfter(next, 'band-3-5');
+      progress = { ...next, ...(secured === undefined ? {} : { secured }) };
+    }
+    expect(progress.secured).toEqual({ lookBand: 'band-3-5', level: 4 });
+    expect(isSecureAt({ recentRounds: progress.recentRounds }, 4, 'band-3-5')).toBe(false);
+    expect(isSecureAt(progress, 4, 'band-3-5')).toBe(true);
+    expect(isSecureAt(progress, 5, 'band-3-5')).toBe(false);
+    expect(isSecureAt(progress, 4, 'band-6-8')).toBe(false);
+  });
+
+  it('raises the saved proof and never lowers it', () => {
+    const saved = { lookBand: 'band-3-5', level: 4 } as const;
+    expect(securedAfter({ recentRounds: twoDaysAt(6), secured: saved }, 'band-3-5')).toEqual({ ...saved, level: 6 });
+    expect(securedAfter({ recentRounds: twoDaysAt(2), secured: saved }, 'band-3-5')).toEqual(saved);
   });
 
   it('computes contentBandAt cleanly across normal, grown, past, and per-band levels', () => {

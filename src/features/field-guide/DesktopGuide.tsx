@@ -4,10 +4,13 @@ import { ACTIVITY_PATH } from '../../activityShell/paths.ts';
 import { useSessionLimit } from '../../app/closing/useSessionLimit.ts';
 import { HOME_PATH, START_PATH } from '../../app/paths.ts';
 import { useActiveProfile, useSessionStatus, useSettings } from '../../app/session/sessionHooks.ts';
+import { isActivityVisible } from '../../core/activityKit/visibility.ts';
 import { isFieldGuideHidden } from '../../core/curriculum/access.ts';
-import type { ProjectTool } from '../../core/curriculum/catalog/schema.ts';
+import type { PaintGuide, ProjectTool } from '../../core/curriculum/catalog/schema.ts';
 import { buildPaintGuide } from '../../core/curriculum/paintGuides.ts';
 import { isSafeId } from '../../core/platform/names.ts';
+import { activityById } from '../../registry/activities.ts';
+import { isPaintStudioOpen, resolvedVisibilityFor } from '../../registry/activityVisibility.ts';
 import { PAINT_BOOK_PATH, PAINT_MOVING_PICTURES_PATH, PAINT_STUDIO_PATH } from '../paint-studio/paths.ts';
 import { openPaintStudioWith } from '../paint-studio/startingPicture.ts';
 import { FieldGuide } from './FieldGuide.tsx';
@@ -15,6 +18,10 @@ import { lessonAccessFromSettings } from './lessonAccess.ts';
 import { parseGuideSearch } from './guideSearch.ts';
 import type { OpenProjectOptions } from './ProjectStep.tsx';
 import type { KeepColoring } from './useColoringKeeper.ts';
+
+/** The games behind the two project tools that are activities. */
+const ROBOT_TOOL = 'robot-free-draw';
+const TABLE_TOOL = 'count-it-and-chart-it';
 
 function readParam(params: unknown, key: string): string | undefined {
   if (typeof params !== 'object' || params === null) return undefined;
@@ -55,6 +62,24 @@ export default function DesktopGuide() {
   const initialTopicId = readParam(params, 'topicId') ?? search.topic;
   const initialLessonId = readParam(params, 'lessonId') ?? search.lesson;
 
+  const paintOpen = isPaintStudioOpen(profile.band, settings);
+  const canOpenActivity = (activityId: string): boolean => {
+    const definition = activityById(activityId);
+    return definition !== undefined && isActivityVisible(definition, resolvedVisibilityFor(profile.band, settings));
+  };
+  const canOpenProjectTool = (tool: ProjectTool): boolean => {
+    switch (tool) {
+      case 'paint':
+      case 'book':
+      case 'movie':
+        return paintOpen;
+      case 'robot':
+        return canOpenActivity(ROBOT_TOOL);
+      case 'toy-table':
+        return canOpenActivity(TABLE_TOOL);
+    }
+  };
+
   const openProjectTool = (tool: ProjectTool, options?: OpenProjectOptions) => {
     switch (tool) {
       case 'paint':
@@ -77,10 +102,10 @@ export default function DesktopGuide() {
         });
         return;
       case 'robot':
-        void navigate({ to: ACTIVITY_PATH('robot-free-draw') });
+        void navigate({ to: ACTIVITY_PATH(ROBOT_TOOL) });
         return;
       case 'toy-table':
-        void navigate({ to: ACTIVITY_PATH('count-it-and-chart-it') });
+        void navigate({ to: ACTIVITY_PATH(TABLE_TOOL) });
         return;
     }
   };
@@ -93,9 +118,12 @@ export default function DesktopGuide() {
       initialTopicId={initialTopicId}
       initialLessonId={initialLessonId}
       exit={() => void navigate({ to: HOME_PATH })}
-      openPaint={(guide) => void navigate({ to: openPaintStudioWith(buildPaintGuide(guide)) })}
+      {...(paintOpen
+        ? { openPaint: (guide: PaintGuide) => void navigate({ to: openPaintStudioWith(buildPaintGuide(guide)) }) }
+        : {})}
       openActivity={(activityId) => void navigate({ to: ACTIVITY_PATH(activityId) })}
       openProjectTool={openProjectTool}
+      canOpenProjectTool={canOpenProjectTool}
       closeIfLimitReached={closeIfLimitReached}
     />
   );

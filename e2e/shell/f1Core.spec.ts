@@ -87,7 +87,7 @@ test('a child grows past a band ceiling in place without the visit restarting', 
   await expect(page.locator('html')).toHaveAttribute('data-band', 'band-3-5');
   await expect(page.locator('html')).toHaveAttribute('data-age-band', 'band-3-5');
 
-  // Saved progress records difficulty 5 and grownFrom band-3-5.
+  // Saved progress records difficulty 5 and the level proved.
   await expect
     .poll(async () => {
       const text = await page.evaluate(async (name) => {
@@ -106,10 +106,10 @@ test('a child grows past a band ceiling in place without the visit restarting', 
       const parsed = progressDocument.schema.parse(JSON.parse(text));
       return {
         difficulty: parsed.activities['add-and-subtract']?.difficulty,
-        grownFrom: parsed.activities['add-and-subtract']?.grownFrom,
+        secured: parsed.activities['add-and-subtract']?.secured,
       };
     })
-    .toEqual({ difficulty: 5, grownFrom: 'band-3-5' });
+    .toEqual({ difficulty: 5, secured: { lookBand: 'band-3-5', level: 4 } });
 
   await settle(page);
   await saveScreen(page, 'band-3-5', 'f1-grown-in-place');
