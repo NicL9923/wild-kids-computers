@@ -19,7 +19,8 @@ export const strings = defineStrings('count-it-and-chart-it', {
   'plural-rabbit': { text: 'rabbits' },
   'plural-snail': { text: 'snails' },
   'plural-ladybug': { text: 'ladybugs' },
-  'plural-duck': { text: 'ducks' },
+  // Spelled out, because the voice says the plain word too close to "docks".
+  'plural-duck': { text: 'ducks', speech: '/dˈəks/' },
   'plural-fish': { text: 'fish' },
   'plural-turtle': { text: 'turtles' },
   'plural-crab': { text: 'crabs' },

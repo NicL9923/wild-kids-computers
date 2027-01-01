@@ -730,11 +730,6 @@
     "why": "A reduced \"and\"."
   },
   {
-    "speech": "ducks",
-    "heard": "Docs.",
-    "why": "A short \"u\" before \"k\" in this voice. The picture shows ducks."
-  },
-  {
     "speech": "/spˈɛkt/",
     "heard": "SPACT",
     "why": "The word part \"spect\" on its own is no word, so the recognizer guesses."
