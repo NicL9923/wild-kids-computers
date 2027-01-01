@@ -501,13 +501,14 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Two same-latitude cities sit coastal versus far inland. What differs?',
+          prompt:
+            'Two cities are the same distance from the equator. One is on the coast, and one is far inland. What differs?',
           choices: [
             { icon: 'wave', label: 'Ocean city has milder shifts' },
             {
               icon: 'sun',
               label: 'Both have identical weather',
-              whyWrong: 'Nearby ocean water steadies coastal temperatures compared to far-inland land.',
+              whyWrong: 'Nearby ocean water keeps the coast from getting as hot or as cold as places far inland.',
             },
             {
               icon: 'snowflake',

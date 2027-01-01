@@ -336,7 +336,7 @@ export const topic = topicSchema.parse({
             { icon: 'seedling', label: 'Bodies grow at different times' },
             {
               icon: 'clock-3-00',
-              label: 'You are behind schedule',
+              label: 'You are behind',
               whyWrong: 'Growth spurts happen years apart among healthy kids of the same age.',
             },
             {
@@ -501,7 +501,7 @@ export const topic = topicSchema.parse({
           situation: 'apply',
           prompt: 'Someone gets a first period during school. What is the best step?',
           choices: [
-            { icon: 'person', label: 'Ask nurse or trusted adult' },
+            { icon: 'person', label: 'Ask a nurse or a trusted adult' },
             {
               icon: 'door',
               label: 'Hide and tell nobody',
@@ -910,7 +910,7 @@ export const topic = topicSchema.parse({
           situation: 'apply',
           prompt: 'An earache lasts several days with mild fever. What comes next?',
           choices: [
-            { icon: 'doctor', label: 'Tell parent, schedule clinic visit' },
+            { icon: 'doctor', label: 'Tell a parent and plan a clinic visit' },
             {
               icon: 'icon-eye-off',
               label: 'Ignore it for a month',

@@ -115,7 +115,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Forward is left, jump, turn. What ends the reverse?',
+          prompt: 'Going forward, you step left, jump, then turn. Going backward, which move comes last?',
           choices: [
             { icon: 'arrow-left-right', label: 'Step left' },
             {

@@ -251,7 +251,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'One batch uses 3 oats, 1 raisin. What fits 3 batches?',
+          prompt: 'One batch uses 3 scoops of oats and 1 scoop of raisins. What do 3 batches need?',
           choices: [
             { icon: 'bowl', label: 'Nine oats, three raisins' },
             {
@@ -363,7 +363,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Report set for Friday, shift Wednesday night. When finish draft?',
+          prompt: 'Your report is due Friday, and you work Wednesday night. When should you finish the draft?',
           choices: [
             { icon: 'calendar', label: 'Tuesday, leaving Thursday to edit' },
             {
@@ -523,7 +523,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'A 14-day free trial bills $10 monthly after. What is smart?',
+          prompt: 'A free trial lasts 14 days, then costs $10 a month. What is the smart move?',
           choices: [
             { icon: 'calendar', label: 'Check cancel steps, set reminder' },
             {

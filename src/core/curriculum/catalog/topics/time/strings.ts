@@ -167,7 +167,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Bus leaves at quarter past four. You arrive at four. Wait?',
+          prompt: 'The bus leaves at quarter past four. You arrive at four. How long do you wait?',
           choices: [
             { icon: 'clock-4-15', label: 'Fifteen minutes' },
             {

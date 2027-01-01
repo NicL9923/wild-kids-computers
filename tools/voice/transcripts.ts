@@ -91,6 +91,25 @@ const HOMOPHONES = new Set([
   "parents parent's",
   "you're your",
   'fax facts',
+  'hey hay',
+  'hi high',
+  'heard herd',
+  'caught cot',
+  'matt mat',
+  'pac pack',
+  'bye buy',
+  'rolls roles',
+  'where wear',
+  'sine sign',
+  'hole whole',
+  'here hear',
+  'right write',
+  'rote wrote',
+  "they're their",
+  'whether weather',
+  'creak creek',
+  'bee b',
+  'eye i',
 ]);
 
 /** Spellings that differ only on paper. */
@@ -122,8 +141,13 @@ function numberWords(value: number): string {
 export function normalizeWords(text: string): string[] {
   const plain = text
     .toLowerCase()
+    // "Résumé" and "resume" are one word to a recognizer.
+    .normalize('NFD')
+    .replaceAll(/\p{M}/gu, '')
     .replaceAll('’', "'")
-    .replaceAll(/\$(\d+)/g, '$1 dollars')
+    .replaceAll(/\$(\d{1,3}(?:,\d{3})+|\d+)/g, '$1 dollars')
+    // A recognizer writes "$1" for "one dollar" and "$25 list" for "twenty-five-dollar list".
+    .replaceAll(/\bdollars\b/g, 'dollar')
     .replaceAll('%', ' percent ')
     .replaceAll(/\b(\d{1,3}),000\b/g, '$1 thousand')
     .replaceAll('-', ' ')

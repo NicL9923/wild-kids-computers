@@ -34,7 +34,7 @@ export const topic = topicSchema.parse({
       demo: 'This kite costs six dollars. I saved four dollars so far. I still need two more.',
       doIt: {
         kind: 'split',
-        prompt: 'Kite costs six dollars. Show four saved and rest needed.',
+        prompt: 'The kite costs six. Show four saved, then the rest.',
         total: 6,
         itemIcon: 'dollar-bill',
         itemLabel: 'One dollar',
@@ -258,7 +258,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'You have $12. A game costs $9, lunch $5. What fits?',
+          prompt: 'You have $12. A game costs $9, and lunch costs $5. What can you do?',
           choices: [
             { icon: 'icon-scale', label: 'Pick one or wait to save' },
             {
@@ -347,7 +347,7 @@ export const topic = topicSchema.parse({
             { icon: 'icon-pause', label: 'Pause and check real quality' },
             {
               icon: 'sneaker',
-              label: 'Buy immediately before thinking',
+              label: 'Buy it before thinking',
               whyWrong: 'Artificial rush is a classic sales tactic designed to skip comparison.',
             },
             {
@@ -443,9 +443,9 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Pretend card limit is $300. Which habit builds clean history?',
+          prompt: 'Pretend your card limit is $300. Which habit builds good credit?',
           choices: [
-            { icon: 'calendar', label: 'Spend $40, pay full on time' },
+            { icon: 'calendar', label: 'Spend $40, pay it all on time' },
             {
               icon: 'trend-up',
               label: 'Max out $300, pay late',
@@ -519,7 +519,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Pretend checking has $50, with $45 pending. You spend $20. Result?',
+          prompt: 'Pretend your account has $50, with $45 pending. You spend $20. What happens?',
           choices: [
             { icon: 'stop-sign', label: 'Declined or overdraft fee' },
             {

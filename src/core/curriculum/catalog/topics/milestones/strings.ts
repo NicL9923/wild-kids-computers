@@ -102,7 +102,7 @@ export const topic = topicSchema.parse({
           kind: 'predict',
           prompt: 'If water cannot drain out, what happens to roots?',
           choices: [
-            ['water-drop', 'Roots sit soaked'],
+            ['water-drop', 'The roots stay soaked'],
             ['sun', 'Soil dries instantly'],
           ],
           revealIcon: 'pot-on-tray',
@@ -317,7 +317,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'say',
           icon: 'rabbit',
-          text: 'Games use if-otherwise rules: if the rabbit touches the carrot, show a flower; otherwise show nothing.',
+          text: 'Games use rules with if and otherwise. If the rabbit touches the carrot, show a flower. Otherwise, show nothing.',
         },
         {
           kind: 'choose',
@@ -347,9 +347,10 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Rule: at bridge chime, otherwise walk. Player stops early. Result?',
+          prompt:
+            'The rule says: if you are at the bridge, chime. Otherwise, keep walking. The player stops before the bridge. What happens?',
           choices: [
-            { icon: 'walking', label: 'Keep walking, no chime' },
+            { icon: 'walking', label: 'No chime plays' },
             {
               icon: 'bell',
               label: 'Chime plays early',

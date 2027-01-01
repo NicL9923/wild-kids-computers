@@ -265,9 +265,9 @@ export const topic = topicSchema.parse({
           kind: 'order',
           prompt: 'Put replacing a drawer handle in sensible order.',
           items: [
-            { id: 'remove', icon: 'screwdriver', label: 'Remove loose handle' },
-            { id: 'measure', icon: 'ruler', label: 'Measure hole gap' },
-            { id: 'match', icon: 'icon-shopping-bag', label: 'Pick matching handle' },
+            { id: 'remove', icon: 'screwdriver', label: 'Take off the loose handle' },
+            { id: 'measure', icon: 'ruler', label: 'Measure between the holes' },
+            { id: 'match', icon: 'icon-shopping-bag', label: 'Pick a matching handle' },
             { id: 'attach', icon: 'wrench', label: 'Fasten tightly' },
           ],
           because: 'Measuring the existing holes first avoids buying hardware that cannot fit.',
@@ -490,14 +490,14 @@ export const topic = topicSchema.parse({
             {
               id: 'clean-filter',
               icon: 'wind',
-              label: 'Check clean vent filters',
+              label: 'Clean the vent filters',
               group: 'diy',
               whyWrong: 'Keeping vents clear and filters clean keeps airflow steady and safe.',
             },
             {
               id: 'gas-smell',
               icon: 'fire',
-              label: 'Smell of gas leak',
+              label: 'The smell of gas',
               group: 'pro',
               whyWrong: 'Leave the building immediately and call emergency or utility services from outside.',
             },
@@ -521,9 +521,9 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'A bathroom sink pipe sprays water under the cabinet. First action?',
+          prompt: 'A pipe under the bathroom sink sprays water. What do you do first?',
           choices: [
-            { icon: 'wrench', label: 'Turn off sink shutoff valve' },
+            { icon: 'wrench', label: 'Turn off the valve under the sink' },
             {
               icon: 'sponge',
               label: 'Wipe floor while spray runs',

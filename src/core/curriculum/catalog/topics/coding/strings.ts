@@ -55,7 +55,7 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'predict',
-          prompt: 'Loop clap and wave three times. How many claps?',
+          prompt: 'Clap and wave, three times over. How many claps?',
           choices: [
             ['digit-3', 'Three claps'],
             ['digit-1', 'One clap'],
@@ -65,7 +65,7 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'choose',
-          prompt: 'Loop clap then wave twice. How many waves happen?',
+          prompt: 'Clap, then wave, two times over. How many waves?',
           choices: [
             { icon: 'digit-2', label: 'Two' },
             {
@@ -104,7 +104,7 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'choose',
-          prompt: 'Robot faces north, turns right to east. We want west. Fix?',
+          prompt: 'The robot faces north, then turns right to face east. We want it to face west. What is the fix?',
           choices: [
             { icon: 'turn-left', label: 'Turn left' },
             {
@@ -130,7 +130,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'Robot draws three sides instead of a square. Cleanest fix?',
+          prompt: 'The robot draws three sides instead of a square. What is the simplest fix?',
           choices: [
             { icon: 'icon-bot', label: 'Change loop count 3 to 4' },
             {

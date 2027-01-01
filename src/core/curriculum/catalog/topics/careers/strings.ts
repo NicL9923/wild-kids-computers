@@ -348,7 +348,7 @@ export const topic = topicSchema.parse({
             {
               id: 'early-notice',
               icon: 'alarm-clock',
-              label: 'Bus delayed, arriving at 3:15',
+              label: 'Bus is late, arriving at 3:15',
               group: 'pro',
               whyWrong: 'Giving early notice with a realistic arrival time helps your manager adjust.',
             },
@@ -385,9 +385,9 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'You wake up sick before a pretend shift. What next?',
+          prompt: 'You wake up sick before a shift. What do you do next?',
           choices: [
-            { icon: 'telephone', label: 'Call manager promptly as trained' },
+            { icon: 'telephone', label: 'Call the manager right away' },
             {
               icon: 'bed',
               label: 'Go back to sleep without calling',
@@ -461,7 +461,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'choose',
           situation: 'apply',
-          prompt: 'A trainer shows a five-step closing routine. What helps remember it?',
+          prompt: 'A trainer shows you five steps for closing up. What helps you remember them?',
           choices: [
             { icon: 'notebook', label: 'Write brief steps, repeat back' },
             {
@@ -555,7 +555,7 @@ export const topic = topicSchema.parse({
             },
             {
               icon: 'icon-eye-off',
-              label: 'Use it quietly without guard',
+              label: 'Use it without the guard',
               whyWrong: 'Never bypass safety guards or run equipment you are not trained or permitted to use.',
             },
           ],

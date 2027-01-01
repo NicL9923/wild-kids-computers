@@ -49,7 +49,7 @@ export const topic = topicSchema.parse({
           kind: 'choose',
           prompt: 'Which direction is clearest for a partner?',
           choices: [
-            { icon: 'book', label: 'Put red book on shelf' },
+            { icon: 'book', label: 'Put the book on the shelf' },
             {
               icon: 'box',
               label: 'Put that thing over there',
@@ -248,7 +248,7 @@ export const topic = topicSchema.parse({
               whyWrong: 'Quitting in frustration leaves the disagreement unresolved.',
             },
           ],
-          because: 'Calm "I" statements and checking understanding move teams toward solutions.',
+          because: 'Saying how you feel, and checking that you understood, helps a team find an answer.',
         },
         {
           kind: 'say',
@@ -261,7 +261,7 @@ export const topic = topicSchema.parse({
           situation: 'apply',
           prompt: 'You and a partner disagree on opening slides. What helps?',
           choices: [
-            { icon: 'icon-handshake', label: 'Hear both ideas, test a blend' },
+            { icon: 'icon-handshake', label: 'Listen to both, then try a mix' },
             {
               icon: 'speaker',
               label: 'Talk louder until they give in',

@@ -27,6 +27,7 @@ export const strings = defineStrings('apply-for-a-first-job', {
   qBuildResume: { text: 'Select the three strong lines that belong on this one-page résumé.' },
   'build-good-library': {
     text: 'Sorted 200+ book returns and shelf labels weekly as a school library volunteer (2025-2026).',
+    speech: 'Sorted more than two hundred book returns and shelf labels weekly as a school library volunteer.',
   },
   'build-good-cashbox': {
     text: 'Tracked snack-stand inventory and made change during weekend youth soccer games.',
@@ -77,7 +78,10 @@ export const strings = defineStrings('apply-for-a-first-job', {
   'rem-keep-volunteer': { text: 'Summer park cleanup volunteer (12 Saturdays, worked on a 5-person crew).' },
   'rem-keep-avail': { text: 'Available 15 hours per week after school and on Saturdays.' },
   'rem-drop-privacy': { text: 'Date of birth and Social Security number printed under the name.' },
-  'rem-drop-email': { text: 'Contact email: fast_skater_99@westbrook.example (casual nickname address).' },
+  'rem-drop-email': {
+    text: 'Contact email: fast_skater_99@westbrook.example (casual nickname address).',
+    speech: 'A contact email with a casual nickname, fast skater ninety-nine.',
+  },
   'rem-drop-vague': { text: 'Hard worker who does whatever is asked and never makes any mistakes.' },
   'why-rem-keep-email': { text: 'A plain name email is clear and professional, so keep that line on the résumé.' },
   'why-rem-keep-volunteer': { text: 'Specific volunteer dates and crew work prove reliability, so keep that line.' },
