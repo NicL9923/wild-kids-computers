@@ -34,8 +34,7 @@ const merge =
   });
 
 it('writes the saved data of this version', async () => {
-  const version = process.env.WKC_FIXTURE_VERSION ?? packageJson.version;
-  const target = path.join(FIXTURES, version);
+  const target = path.join(FIXTURES, packageJson.version);
   expect(existsSync(target), 'Never edit a released folder.').toBe(false);
   const [before = ''] = (await readdir(FIXTURES, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
@@ -61,7 +60,7 @@ it('writes the saved data of this version', async () => {
   for (const file of files) await resave(requireDocumentName(file.split(path.sep).join('/').slice(0, -'.json'.length)));
 
   // New in settings v5 and progress v3: per-subject reach, module hiding, found games, opened
-  // restricted lessons, firstShelf, per-round lookBand, lastStepSolved, grownFrom, and missed
+  // restricted lessons, firstShelf, per-round lookBand, lastStepSolved, secured levels, and missed
   // questions with miss day and clean days.
   await resave(
     'profile/kid-fox/settings',
@@ -69,7 +68,7 @@ it('writes the saved data of this version', async () => {
       reach: { ...settingsDocument.defaults().reach, numbers: 'ahead' },
       hiddenModules: { places: ['paint-studio'], groups: ['our-world'], topics: ['space'] },
       foundActivities: ['sight-words'],
-      openedRestricted: ['anatomy-changes-band-9-12'],
+      openedRestricted: ['growing-at-your-own-pace-band-9-12'],
       firstShelf: true,
     } satisfies Partial<Settings>),
   );
@@ -81,7 +80,7 @@ it('writes the saved data of this version', async () => {
         ...progress.activities,
         'add-and-subtract': {
           difficulty: 5,
-          grownFrom: 'band-3-5',
+          secured: { lookBand: 'band-3-5', level: 4 },
           hadCleanRound: true,
           recentRounds: [{ mistakes: 0, hintsUsed: 0, at: SAVED_AT, level: 4, choices: 4, lookBand: 'band-3-5' }],
           daysPracticed: ['2026-12-21', '2026-12-22'],

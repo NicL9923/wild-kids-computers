@@ -1,11 +1,12 @@
 # Wild Kids - Computers
 
-A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting, and teens get ready for life after school.
+A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting, and teens prepare for life after school.
 
 ## For parents
 
 - **What it is.** A first computer inside one app: painting, letters and numbers, mouse and keyboard practice, a toy desktop with files and windows, a robot to program, and a field guide to the world. Every instruction is spoken aloud.
-- **Who it is for.** Children aged 3 to 12. You choose an age band for each child, and the activities follow it.
+- **Who it is for.** Children aged 3 to 12, and teens for money, home, and life after school. You choose each child's age band.
+- **Yours to shape.** Hide any place, topic, or game. Body change lessons stay closed until you open them.
 - **Free.** No price, ads, purchases, accounts, or subscriptions.
 - **Offline.** The app makes no network requests and collects nothing. Pictures and progress stay on your device.
 - **Calm.** No stars, points, streaks, or countdowns. You can set how long a session lasts, and a parent gate guards the settings.
@@ -16,9 +17,9 @@ It is a current take on the idea behind GCompris and Tux Paint.
 
 ## Status
 
-The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 100 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. See [credits](CREDITS.md).
+The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 167 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. See [credits](CREDITS.md).
 
-Milestone 1 is complete. Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
+Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
 
 ## Install
 
