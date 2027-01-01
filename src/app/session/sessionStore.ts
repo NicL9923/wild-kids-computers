@@ -582,6 +582,13 @@ function isUnreadable({ settings, progress }: OpenProfile): boolean {
   return settings.unreadable || progress.unreadable;
 }
 
+/** Turns off the lessons a grown-up opened that were not made for this age. */
+function closeOutgrownLessons(settings: Settings, band: Band | undefined): Settings {
+  if (band === undefined) return settings;
+  const kept = openedLessonsFor(settings.openedRestricted, band);
+  return kept === settings.openedRestricted ? settings : { ...settings, openedRestricted: [...kept] };
+}
+
 function activityEntries(profile: OpenProfile | null): Record<string, ActivityStateEntry> {
   const entries: Record<string, ActivityStateEntry> = {};
   for (const [activityId, cell] of profile?.activityStates ?? []) {
@@ -866,21 +873,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     return profiles.value.profiles.find((p) => p.id === profileId)?.band;
   }
 
-  /** Turns off the lessons a grown-up opened when the child was another age. */
-  function closeOutgrownLessons(profileId: string, settings: Settings): Settings {
-    const band = bandOf(profileId);
-    if (band === undefined) return settings;
-    const kept = openedLessonsFor(settings.openedRestricted, band);
-    return kept === settings.openedRestricted ? settings : { ...settings, openedRestricted: [...kept] };
-  }
-
   /**
    * A child's settings. A change of age can reach the disk without the settings that go with it,
    * such as when that write fails and the app closes, so opened lessons are checked on every load.
    */
   function openSettings(profileId: string): Cell<Settings> {
     return openCell(documentNames.settings(profileId), settingsDocument, {
-      mend: (saved) => closeOutgrownLessons(profileId, saved),
+      mend: (saved) => closeOutgrownLessons(saved, bandOf(profileId)),
     });
   }
 
@@ -1660,8 +1659,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         const list = current.profiles.with(index, { ...next, id: profileId });
         return { ...current, profiles: list };
       });
-      if (bandOf(profileId) === before) return;
-      updateSettingsFor(profileId, (settings) => closeOutgrownLessons(profileId, settings));
+      const after = bandOf(profileId);
+      if (after === before) return;
+      // The saved list may not have been read since an earlier age, so a lesson must fit the age
+      // the child leaves too. Otherwise one left over from before would open at the new age. Both
+      // ages are fixed here, because another change may come before the settings load.
+      updateSettingsFor(profileId, (settings) => closeOutgrownLessons(closeOutgrownLessons(settings, before), after));
     },
 
     deleteProfile,
