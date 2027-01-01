@@ -39,6 +39,11 @@ test('world map geography lesson renders original SVG maps, places regions, and 
 
     await expect(page.locator('[data-step-kind="show"]')).toBeVisible();
     await expect(page.locator('.fg-visual-card img')).toHaveCount(2);
+    const showMapWidth = await page
+      .locator('.fg-visual-card img')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().width);
+    expect(showMapWidth).toBeGreaterThan(280);
     await expect
       .poll(async () => (await readAudioLog(page)).map((e) => e.name))
       .toContain('curriculum-geography.world-map-climate-band-6-8_s0_text');
@@ -47,13 +52,16 @@ test('world map geography lesson renders original SVG maps, places regions, and 
     await page.getByRole('button', { name: strings.next.text, exact: true }).click();
 
     await expect(page.locator('[data-step-kind="place"]')).toBeVisible();
+    await expect(page.locator('.fg-doit-board[data-board-icon="world-map"]')).toBeVisible();
+    const boardWidth = await page.locator('.fg-doit-board').evaluate((el) => el.getBoundingClientRect().width);
+    expect(boardWidth).toBeGreaterThan(420);
     await snap(page, 'world-map-6-8-place');
     const place = async (itemId: string, targetId: string) => {
       await page.locator(`[data-item-id="${itemId}"]`).click();
       await page.locator(`[data-target-id="${targetId}"]`).click();
     };
-    await place('antarctica', 'poles');
-    await place('arctic', 'poles');
+    await place('antarctica', 'south-pole');
+    await place('arctic', 'north-pole');
     await place('amazon', 'equator');
     await place('coral-sea', 'equator');
     await expect(page.locator('[data-step-solved="true"]')).toBeVisible();

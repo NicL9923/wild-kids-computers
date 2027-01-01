@@ -300,19 +300,20 @@ export const topic = topicSchema.parse({
         {
           kind: 'place',
           prompt: 'Place each continent or ocean on the map.',
+          board: 'world-map',
           items: [
             {
               id: 'antarctica',
               icon: 'penguin',
               label: 'Antarctica',
-              fits: ['poles'],
+              fits: ['south-pole'],
               whyWrong: 'Antarctica is the icy continent at the South Pole.',
             },
             {
               id: 'arctic',
               icon: 'polar-bear',
               label: 'Arctic Ocean',
-              fits: ['poles'],
+              fits: ['north-pole'],
               whyWrong: 'The Arctic Ocean surrounds the icy North Pole.',
             },
             {
@@ -331,8 +332,27 @@ export const topic = topicSchema.parse({
             },
           ],
           targets: [
-            { id: 'equator', icon: 'world-map-equator', label: 'Equator zone', capacity: 2 },
-            { id: 'poles', icon: 'world-map-poles', label: 'Polar zones', capacity: 2 },
+            {
+              id: 'north-pole',
+              icon: 'world-map-poles',
+              label: 'North Pole',
+              capacity: 1,
+              area: { x: 4, y: 4, width: 92, height: 22 },
+            },
+            {
+              id: 'equator',
+              icon: 'world-map-equator',
+              label: 'Equator zone',
+              capacity: 2,
+              area: { x: 4, y: 38, width: 92, height: 24 },
+            },
+            {
+              id: 'south-pole',
+              icon: 'world-map-poles',
+              label: 'South Pole',
+              capacity: 1,
+              area: { x: 4, y: 74, width: 92, height: 22 },
+            },
           ],
           because: 'The map shows warm zones near the middle and icy zones at top and bottom.',
         },

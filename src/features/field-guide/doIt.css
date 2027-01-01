@@ -120,6 +120,118 @@
   object-fit: contain;
 }
 
+.fg-doit-target-art .fg-icon-map {
+  width: min(94cqw, calc(84cqh * 1.5), 460px);
+  height: auto;
+  max-height: 84cqh;
+  aspect-ratio: 3 / 2;
+}
+
+.fg-doit[data-has-board='true'] {
+  grid-template-rows: minmax(180px, 1fr) auto auto;
+}
+
+/* ---- Map or scene board for place steps ---- */
+
+.fg-doit-board-wrap {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.fg-doit-board {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 1.5));
+  height: min(100cqh, calc(100cqw * 2 / 3));
+  min-width: min(100cqw, 240px);
+}
+
+.fg-doit-board-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fg-doit-board-art .fg-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fg-doit-board-zone {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2cqw, var(--wk-space-item));
+  margin: 0;
+  padding: clamp(2px, 0.8cqh, var(--wk-space-unit)) clamp(6px, 1.5cqw, var(--wk-space-item));
+  border: var(--wk-focus-width) dashed var(--wk-color-primary-base);
+  border-radius: var(--wk-radius-control);
+  background: rgb(255 255 255 / 0.24);
+  box-sizing: border-box;
+  transition:
+    border-color var(--wk-duration-quick),
+    background-color var(--wk-duration-quick);
+}
+
+.fg-doit-board-zone[data-carry-valid='true'] {
+  border-color: var(--wk-color-primary);
+  background: rgb(220 232 248 / 0.42);
+}
+
+.fg-doit-board-zone[data-carry-over='true'] {
+  border-style: solid;
+  border-color: var(--wk-color-primary-base);
+  background: rgb(220 232 248 / 0.72);
+}
+
+.fg-doit-board-zone[data-full='true'] {
+  border-style: solid;
+  border-color: var(--wk-color-success);
+  background: rgb(238 245 230 / 0.48);
+}
+
+.fg-doit-board-zone[data-hint='true'] {
+  border-style: solid;
+  border-width: calc(var(--wk-border-width) * 3);
+  border-color: var(--wk-color-primary);
+  background: rgb(220 232 248 / 0.78);
+  box-shadow: inset 0 0 0 var(--wk-focus-width) var(--wk-color-accent);
+  animation: fg-hint-swell calc(var(--wk-duration-calm) * 2) var(--wk-ease-in-out) 4 alternate;
+}
+
+.fg-doit-board-label {
+  padding: 2px clamp(6px, 1.2cqw, 14px);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-round);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font-size: clamp(var(--wk-text-small), 2.5cqh, var(--wk-text-body));
+  font-weight: var(--wk-font-weight-bold);
+  line-height: var(--wk-line-height-tight);
+  white-space: nowrap;
+}
+
+.fg-doit-board-seated {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1cqw, var(--wk-space-unit));
+  height: 100%;
+  min-height: 0;
+}
+
+.fg-doit-board-seated .fg-doit-placed-chip {
+  width: clamp(32px, 13cqh, 68px);
+  height: clamp(32px, 13cqh, 68px);
+}
+
 .fg-doit-item-art {
   display: grid;
   place-items: center;
@@ -354,6 +466,20 @@
     padding: 6px;
   }
 
+  .fg-doit[data-has-board='true'] {
+    grid-template-rows: minmax(128px, 1fr) auto auto;
+  }
+
+  .fg-doit[data-has-board='true'] .fg-doit-item {
+    min-height: 40px;
+    padding: 4px 8px;
+  }
+
+  .fg-doit[data-has-board='true'] .fg-doit-item-art {
+    width: 28px;
+    height: 28px;
+  }
+
   .fg-doit-target,
   .fg-doit-slot,
   .fg-doit-jar {
@@ -408,9 +534,42 @@
   }
 }
 
-/* Narrow portrait tablet: stack 4-slot orders cleanly in a 2x2 grid. */
+/* Narrow portrait screens: stack 3- or 4-column boards cleanly without crushing labels. */
 @container fg-doit (max-width: 600px) {
   .fg-doit-slots[data-count='4'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container fg-doit (max-width: 480px) {
+  .fg-doit-targets[data-count='3'],
+  .fg-doit-jars[data-count='3'],
+  .fg-doit-slots[data-count='3'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fg-doit[data-has-board='true'] .fg-doit-tray {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 0;
+    padding: var(--wk-space-unit);
+    gap: var(--wk-space-unit);
+  }
+
+  .fg-doit[data-has-board='true'] .fg-doit-item {
+    min-width: 0;
+    min-height: 64px;
+    padding: var(--wk-space-unit);
+  }
+
+  .fg-doit[data-has-board='true'] .fg-doit-item-art {
+    width: 36px;
+    height: 36px;
+  }
+
+  .fg-doit-target-label,
+  .fg-doit-item-label,
+  .fg-doit-jar-label {
+    font-size: var(--wk-text-small);
   }
 }
