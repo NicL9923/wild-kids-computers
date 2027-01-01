@@ -1,6 +1,6 @@
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
-export const CHAIN_IDS = [
+const CHAIN_IDS = [
   'clover-caterpillar-bird',
   'clover-rabbit-fox',
   'clover-mouse-owl',
@@ -42,9 +42,3 @@ export const FOOD_CHAINS: readonly FoodChainDef[] = [
     removedIndex: 3,
   },
 ];
-
-export function chainById(id: ChainId): FoodChainDef {
-  const found = FOOD_CHAINS.find((chain) => chain.id === id);
-  if (found === undefined) throw new Error(`Unknown food chain ${id}.`);
-  return found;
-}

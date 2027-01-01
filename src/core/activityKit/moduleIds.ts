@@ -23,7 +23,7 @@ export const MODULE_PLACES = [
 export type ModulePlaceId = (typeof MODULE_PLACES)[number];
 
 /** The youngest age band allowed to see or open each top-level place. */
-export const PLACE_MIN_BAND: Readonly<Record<ModulePlaceId, Band>> = {
+const PLACE_MIN_BAND: Readonly<Record<ModulePlaceId, Band>> = {
   'paint-studio': 'band-3-5',
   'early-learning': 'band-3-5',
   'toy-desktop': 'band-3-5',

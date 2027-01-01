@@ -2,7 +2,7 @@ import type { Band } from '../bands.ts';
 import type { ProgressDocument } from '../storage/schemas.ts';
 
 /**
- * First shelf for new 3 to 5 children (appendix 7, section 6).
+ * First shelf for new 3 to 5 children.
  *
  * When `firstShelf` is on, a new 3 to 5 child sees about ten starter games in a large area
  * (`early-learning` or `computer-skills`), and more games appear naturally as they play. Any game
@@ -12,9 +12,9 @@ import type { ProgressDocument } from '../storage/schemas.ts';
 
 export const FIRST_SHELF_BASE_COUNT = 10;
 /** Extra games unlocked in the area for each game the child has practiced there. */
-export const FIRST_SHELF_STEP_PER_PLAYED = 2;
+const FIRST_SHELF_STEP_PER_PLAYED = 2;
 
-/** Starter activities for a brand-new 3 to 5 child, drawn from appendix 7. */
+/** Starter activities for a brand-new 3 to 5 child. */
 export const FIRST_SHELF_STARTERS: ReadonlySet<string> = new Set([
   // Computer skills (10)
   'shell-buttons',

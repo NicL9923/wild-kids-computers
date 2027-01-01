@@ -15,29 +15,18 @@ import { clampDifficulty, startingDifficulty, STRUGGLE_THRESHOLD, type Difficult
 import {
   DEFAULT_REACH,
   defaultReachBySubject,
-  REACH_MODES,
-  REACH_SUBJECTS,
   type EarlyLearningGroup,
   type Reach,
-  type ReachBySubject,
   type ReachSubject,
 } from './moduleIds.ts';
 
-export {
-  DEFAULT_REACH,
-  defaultReachBySubject,
-  REACH_MODES,
-  REACH_SUBJECTS,
-  type Reach,
-  type ReachBySubject,
-  type ReachSubject,
-};
+export { DEFAULT_REACH, defaultReachBySubject, type Reach, type ReachSubject };
 
 /**
  * Growing in place: pure helpers that compute an activity's allowed level range, the content band
  * for each level, and whether a child is secure at a given level.
  *
- * Rules (build plan & appendix 6 with section 15 corrections):
+ * Rules:
  * - Reach is `age`, `grow`, or `ahead` per subject (default `grow`).
  * - A child is secure at level L when the last 5 rounds played in their current lookBand are all
  *   at L or above, at least 4 are clean, none was a struggle, and they span at least 2 distinct
@@ -52,13 +41,13 @@ export {
  */
 
 /** Standard readiness window and clean count for 3+ choice / open rounds. */
-export const SECURE_WINDOW = 5;
-export const SECURE_MIN_CLEAN = 4;
+const SECURE_WINDOW = 5;
+const SECURE_MIN_CLEAN = 4;
 /** Readiness window and clean count when rounds offer only 2 choices. */
-export const TWO_CHOICE_SECURE_WINDOW = 8;
-export const TWO_CHOICE_SECURE_MIN_CLEAN = 7;
+const TWO_CHOICE_SECURE_WINDOW = 8;
+const TWO_CHOICE_SECURE_MIN_CLEAN = 7;
 /** Distinct local calendar days required to prove readiness rather than one lucky session. */
-export const SECURE_MIN_DAYS = 2;
+const SECURE_MIN_DAYS = 2;
 
 export interface LevelWindow {
   readonly min: number;

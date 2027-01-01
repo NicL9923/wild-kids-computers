@@ -19,7 +19,7 @@ export const LEVEL_POOLS = {
 } as const;
 
 export type HomeRowTier = keyof typeof LEVEL_POOLS;
-export type HomeRowWordKey = (typeof LEVEL_POOLS)[HomeRowTier][number];
+type HomeRowWordKey = (typeof LEVEL_POOLS)[HomeRowTier][number];
 
 /** Keys introduced up to each tier, for fairness tests in English and Spanish. */
 export const ALLOWED_KEYS_BY_TIER: Readonly<Record<HomeRowTier, readonly string[]>> = {

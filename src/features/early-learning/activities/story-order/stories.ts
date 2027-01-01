@@ -1,6 +1,6 @@
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
-export const STORY_IDS = [
+const STORY_IDS = [
   'muddy-boots',
   'pancake-tower',
   'runaway-hat',

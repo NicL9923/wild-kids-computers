@@ -298,7 +298,7 @@ export type HideTarget =
   | { readonly kind: 'topic'; readonly topic: TopicId }
   | { readonly kind: 'activity'; readonly activityId: string };
 
-export type CannotHideReason = 'last-place' | 'would-empty-place' | 'already-hidden' | 'not-available';
+type CannotHideReason = 'last-place' | 'would-empty-place' | 'already-hidden' | 'not-available';
 
 export type CanHideResult = { readonly ok: true } | { readonly ok: false; readonly reason: CannotHideReason };
 

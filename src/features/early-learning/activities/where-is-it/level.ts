@@ -17,12 +17,12 @@ export const CRITTERS = [
   'bee',
   'turtle',
 ] as const satisfies readonly EmojiId[];
-export type Critter = (typeof CRITTERS)[number];
+type Critter = (typeof CRITTERS)[number];
 
-export const PLACES = ['box', 'table', 'chair', 'bed', 'tent'] as const;
+const PLACES = ['box', 'table', 'chair', 'bed', 'tent'] as const;
 export type Place = (typeof PLACES)[number];
 
-export const POSITIONS = ['on', 'in', 'under', 'behind', 'next-to', 'in-front-of'] as const;
+const POSITIONS = ['on', 'in', 'under', 'behind', 'next-to', 'in-front-of'] as const;
 export type Position = (typeof POSITIONS)[number];
 
 /** Only positions that are physically real and visually unmistakable for each prop. */

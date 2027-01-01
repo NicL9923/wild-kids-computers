@@ -2,12 +2,11 @@ import { createRandom } from '../../../../core/activityKit/random.ts';
 import { isBandAtLeast, type Band } from '../../../../core/bands.ts';
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
-export type ChartMode = 'meadow' | 'table' | 'weather-week' | 'scaled-bars' | 'weather-months' | 'investigate';
-export type ChartQuestion = 'most' | 'fewest' | 'how-many-more';
-export type BarScale = 1 | 2 | 5 | 10;
+type ChartQuestion = 'most' | 'fewest' | 'how-many-more';
+type BarScale = 1 | 2 | 5 | 10;
 export type MonthId = 'march' | 'april' | 'may' | 'june' | 'july' | 'august';
 export type DayId = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
-export type WeatherId = 'sun' | 'cloud' | 'rain' | 'wind';
+type WeatherId = 'sun' | 'cloud' | 'rain' | 'wind';
 export type ChartItemId =
   | 'frog'
   | 'butterfly'
@@ -31,13 +30,13 @@ export type ChartItemId =
   | 'cherries'
   | WeatherId;
 
-export interface ChartCategory<Id extends ChartItemId = ChartItemId> {
+interface ChartCategory<Id extends ChartItemId = ChartItemId> {
   readonly id: Id;
   readonly count: number;
   readonly colorIndex: number;
 }
 
-export interface MeadowItem {
+interface MeadowItem {
   readonly key: string;
   readonly id: ChartItemId;
   /** Position in 0..100 percent of the meadow container. */
@@ -45,12 +44,12 @@ export interface MeadowItem {
   readonly y: number;
 }
 
-export interface WeatherDay {
+interface WeatherDay {
   readonly day: DayId;
   readonly weather: WeatherId;
 }
 
-export interface MonthCount {
+interface MonthCount {
   readonly month: MonthId;
   readonly count: number;
   readonly colorIndex: number;
@@ -59,7 +58,7 @@ export interface MonthCount {
 export type InvestigationId = 'meadow-rain' | 'trail-visitors' | 'garden-harvest' | 'sunshine-days';
 export type ChartChoice = 'bar' | 'line';
 
-export interface InvestigationRow {
+interface InvestigationRow {
   readonly id: string;
   readonly emoji: EmojiId;
   /** Shown initially in the table; null means missing value. */

@@ -32,7 +32,7 @@ export const TIER_BANDS: Readonly<Record<Tier, Band>> = {
  * - `order`: scrambled program — all the right blocks are already there in the wrong order.
  * - `predict`: predict then run — read the program, pick where the robot will stop or which drawing it makes, then press go.
  */
-export type PuzzleKind = 'direct' | 'build' | 'fix' | 'order' | 'predict';
+type PuzzleKind = 'direct' | 'build' | 'fix' | 'order' | 'predict';
 
 export const PUZZLE_INTROS = [
   'repeat',
@@ -49,14 +49,14 @@ export const PUZZLE_INTROS = [
 export type PuzzleIntro = (typeof PUZZLE_INTROS)[number];
 
 /** Prediction challenge configuration for a `predict` puzzle. */
-export type PredictSpec =
+type PredictSpec =
   /** The child taps which spot on the paper the robot will stop at. */
   | { readonly kind: 'spot'; readonly spots: readonly Point[] }
   /** The child picks which of two drawings the program will make. */
   | { readonly kind: 'drawing'; readonly decoy: ValidProgram; readonly correctFirst?: boolean };
 
 /** Computed prediction challenge stored on a `Puzzle`. */
-export type PuzzlePredict =
+type PuzzlePredict =
   | { readonly kind: 'spot'; readonly spots: readonly Point[] }
   | { readonly kind: 'drawing'; readonly decoyTarget: readonly Segment[]; readonly correctFirst: boolean };
 

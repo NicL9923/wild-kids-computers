@@ -1,4 +1,4 @@
-import { isBandAtLeast, type Band, type ContentBand } from '../bands.ts';
+import { isBandAtLeast, type Band } from '../bands.ts';
 import { MAX_DIFFICULTY, MIN_DIFFICULTY, type ActivityProgress, type RoundOutcome } from '../storage/schemas.ts';
 
 /**
@@ -32,14 +32,6 @@ export const STRUGGLE_THRESHOLD = 3;
 export const TWO_CHOICE_CLEAN_ROUNDS_TO_RAISE = 4;
 /** How far back a two-answer round looks for a second slip before the level goes down. */
 export const TWO_CHOICE_WINDOW = 3;
-
-/** Looks up an activity's difficulty range for a content band. */
-export function difficultyFor(
-  difficulty: Readonly<Partial<Record<Band, DifficultyRange>>>,
-  band: ContentBand,
-): DifficultyRange | undefined {
-  return difficulty[band as Band];
-}
 
 /** Throws when a range is not whole numbers with 1 <= min <= max <= 20 (and max < past <= 20 when set). */
 export function assertDifficultyRange(range: DifficultyRange, where = 'A difficulty range'): void {

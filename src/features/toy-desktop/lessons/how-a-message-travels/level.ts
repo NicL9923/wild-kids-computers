@@ -19,7 +19,7 @@ export interface PacketPiece {
   readonly tintIndex: number;
 }
 
-export type PictureThemeId = 'meadow' | 'ocean' | 'night' | 'picnic';
+type PictureThemeId = 'meadow' | 'ocean' | 'night' | 'picnic';
 
 const PICTURE_THEMES: Readonly<Record<PictureThemeId, readonly EmojiId[]>> = {
   meadow: ['sun', 'cloud', 'flower', 'frog', 'butterfly', 'tree'],

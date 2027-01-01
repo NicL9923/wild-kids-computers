@@ -1,10 +1,8 @@
 import type { EmojiId } from '../../../../core/strings/shared/emoji.ts';
 
-export type StageVisual =
-  | { readonly kind: 'emoji'; readonly id: EmojiId }
-  | { readonly kind: 'art'; readonly ref: string };
+type StageVisual = { readonly kind: 'emoji'; readonly id: EmojiId } | { readonly kind: 'art'; readonly ref: string };
 
-export const CYCLE_IDS = ['butterfly', 'frog', 'sunflower', 'chicken', 'ladybug', 'apple-tree'] as const;
+const CYCLE_IDS = ['butterfly', 'frog', 'sunflower', 'chicken', 'ladybug', 'apple-tree'] as const;
 export type CycleId = (typeof CYCLE_IDS)[number];
 
 export interface StageDef {
@@ -118,7 +116,7 @@ export function cycleById(id: CycleId): CycleDef {
 export type CompareKey = 'a' | 'x' | 'y';
 export const COMPARE_ANSWER: CompareKey = 'a';
 
-export const COMPARE_IDS = [
+const COMPARE_IDS = [
   'butterfly-frog-chrysalis',
   'butterfly-frog-alike',
   'frog-chicken-water',
@@ -157,9 +155,3 @@ export const COMPARISONS: readonly CompareDef[] = [
   { id: 'apple-chicken-flowers', left: 'apple-tree', right: 'chicken', minTier: 9 },
   { id: 'frog-sunflower-loop', left: 'frog', right: 'sunflower', minTier: 9 },
 ];
-
-export function compareById(id: CompareId): CompareDef {
-  const found = COMPARISONS.find((entry) => entry.id === id);
-  if (found === undefined) throw new Error(`Unknown comparison ${id}.`);
-  return found;
-}

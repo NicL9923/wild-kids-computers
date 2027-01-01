@@ -49,7 +49,7 @@ export interface IsItRealLevel {
   readonly cards: readonly CardId[];
 }
 
-export function cardOf(cardId: CardId): PictureCard {
+function cardOf(cardId: CardId): PictureCard {
   const found = CARDS.find((card) => card.id === cardId);
   if (found === undefined) throw new Error(`is-it-real: unknown card "${cardId}"`);
   return found;

@@ -7,7 +7,7 @@ import { TOPIC_IDS, type TopicId } from './topicIds.ts';
 
 /**
  * Topics that may offer one band up once a child finishes their own band's lessons.
- * Practical, safety, health, money, social, and project topics stay parent-only (appendix 6, 7.9).
+ * Practical, safety, health, money, social, and project topics stay parent-only.
  */
 export const GROWABLE_TOPICS: ReadonlySet<TopicId> = new Set<TopicId>([
   'anatomy',

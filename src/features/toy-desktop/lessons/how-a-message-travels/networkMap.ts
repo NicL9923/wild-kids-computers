@@ -7,18 +7,18 @@ export interface MapPoint {
   readonly y: number;
 }
 
-export const SENDER_ANCHOR: MapPoint = { x: 11, y: 50 };
-export const RECEIVER_ANCHOR: MapPoint = { x: 89, y: 50 };
+const SENDER_ANCHOR: MapPoint = { x: 11, y: 50 };
+const RECEIVER_ANCHOR: MapPoint = { x: 89, y: 50 };
 export const DROP_PROGRESS = 0.62;
 
 /** Vertical center (in percent) of route `index` out of `total` routes, matching equal grid rows. */
-export function routeLaneY(index: number, total: number): number {
+function routeLaneY(index: number, total: number): number {
   if (total <= 0) return 50;
   return ((index + 0.5) / total) * 100;
 }
 
 /** Horizontal router positions (in percent) evenly placed across the route lane for 1, 2, or 3 hops. */
-export function routerXsForHops(hops: 1 | 2 | 3): readonly number[] {
+function routerXsForHops(hops: 1 | 2 | 3): readonly number[] {
   switch (hops) {
     case 1:
       return [50];

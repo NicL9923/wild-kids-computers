@@ -320,7 +320,7 @@ interface CheckedChild {
 }
 
 /** Optional catalog data used to strip age-restricted items when restoring a backup. */
-export interface RestoreBandRules {
+interface RestoreBandRules {
   readonly activities?: readonly Pick<VisibilityActivity, 'id' | 'area' | 'bands' | 'restrictedTo'>[];
   readonly restrictedLessons?: Readonly<Record<string, Band>>;
 }

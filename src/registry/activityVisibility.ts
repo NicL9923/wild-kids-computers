@@ -1,7 +1,5 @@
-import type { ModulePlaceId } from '../core/activityKit/moduleIds.ts';
 import {
   isPlaceOpen,
-  openPlacesFor,
   resolveActivityVisibility,
   type ActivityVisibilityInput,
   type ResolvedVisibility,
@@ -26,9 +24,4 @@ export function resolvedVisibilityFor(band: Band, visibility: ActivityVisibility
  */
 export function isPaintStudioOpen(band: Band, visibility: ActivityVisibilityInput): boolean {
   return isPlaceOpen('paint-studio', allDefinitions, band, visibility);
-}
-
-/** All top-level places open to a child in `band` under saved settings. */
-export function openPlacesForBand(band: Band, visibility: ActivityVisibilityInput): ModulePlaceId[] {
-  return openPlacesFor(allDefinitions, band, visibility);
 }

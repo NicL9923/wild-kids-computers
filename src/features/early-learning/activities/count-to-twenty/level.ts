@@ -8,7 +8,7 @@ import { nearby, pickChoices } from '../../math/choices.ts';
  * longer tracks up to 20 and end by counting backward.
  */
 
-export type Direction = 'up' | 'down';
+type Direction = 'up' | 'down';
 
 interface Tier {
   readonly min: number;

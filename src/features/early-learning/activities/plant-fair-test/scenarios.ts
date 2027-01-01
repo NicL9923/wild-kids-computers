@@ -6,7 +6,7 @@ export interface PlantSettings {
   readonly warmth: boolean;
 }
 
-export const RUN_SCENARIO_IDS = [
+const RUN_SCENARIO_IDS = [
   'sunlight-beans',
   'water-radish',
   'warmth-sprouts',
@@ -40,7 +40,7 @@ export const RUN_SCENARIOS: readonly RunScenario[] = [
   { id: 'warmth-peas', testVar: 'warmth', heightA: 17, heightB: 5, outcomeB: 'tiny' },
 ];
 
-export const EVAL_SCENARIO_IDS = [
+const EVAL_SCENARIO_IDS = [
   'two-changes',
   'different-plants',
   'fair-water',
