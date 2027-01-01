@@ -1270,12 +1270,11 @@ describe('an activity whose component does not load', () => {
       load: () => Promise.resolve({ default: Broken }),
     });
     await run(definition).catch(() => undefined);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => {
+      expect(shown.some((entry) => String(entry).includes('a bug in the activity'))).toBe(true);
     });
     spy.mockRestore();
     expect(screen.queryByRole('heading', { name: shellStrings.notOpened.text })).toBeNull();
-    expect(shown.some((entry) => String(entry).includes('a bug in the activity'))).toBe(true);
   });
 
   it('forgets a failed load when leaving the activity so returning tries loading again', async () => {
