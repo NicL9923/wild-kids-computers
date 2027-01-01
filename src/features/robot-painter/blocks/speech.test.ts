@@ -27,6 +27,8 @@ describe('hintSpeech', () => {
   it.each([
     [{ kind: 'step-limit' }, strings.hintStepLimit],
     [{ kind: 'bumped', blockIds: [] }, strings.hintBumped],
+    [{ kind: 'bumped', blockIds: [], hit: 'edge' }, strings.hintBumped],
+    [{ kind: 'bumped', blockIds: [], hit: 'rock' }, strings.hintBumpedRock],
     [{ kind: 'not-there-yet', at: { x: 0, y: 0 }, goal: { x: 1, y: 0 } }, strings.hintNotThereYet],
     [{ kind: 'nothing-drawn' }, strings.hintNothingDrawn],
     [{ kind: 'empty-definition' }, strings.hintEmptyDefinition],

@@ -3,6 +3,7 @@ import { strings as feedback } from '../../src/core/strings/shared/feedback.ts';
 import { strings as choiceStrings } from '../../src/features/robot-painter/activities/robot-choices/strings.ts';
 import activity from '../../src/features/robot-painter/activities/robot-first-if/activity.ts';
 import { steps } from '../../src/features/robot-painter/activities/robot-first-if/level.ts';
+import { strings as firstIfStrings } from '../../src/features/robot-painter/activities/robot-first-if/strings.ts';
 import { boardWorld } from '../../src/features/robot-painter/engine/choices.ts';
 import { runProgram } from '../../src/features/robot-painter/engine/interpreter.ts';
 import { toDraft } from '../../src/features/robot-painter/engine/program.ts';
@@ -27,7 +28,11 @@ forEachBand(activity.bands, (band) => {
     launched = await openRobot({ activity: activity.id, band });
     const { page } = launched;
     await expect(page.locator('.rc-screen')).toHaveAttribute('data-puzzle', puzzle.id);
-    await expectInstructionSpoken(page, choiceStrings.introIfRock);
+    await expect
+      .poll(() => spokenIds(page))
+      .toEqual(expect.arrayContaining([choiceStrings.introIfRock.id, firstIfStrings.instruction.id]));
+    await expect(page.locator('.wk-instruction-text')).toHaveText(firstIfStrings.instruction.text);
+    await expectInstructionSpoken(page, firstIfStrings.instruction);
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 

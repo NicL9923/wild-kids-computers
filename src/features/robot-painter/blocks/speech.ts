@@ -131,7 +131,7 @@ export function hintSpeech(hint: Hint): SpokenHandle {
     case 'step-limit':
       return strings.hintStepLimit;
     case 'bumped':
-      return strings.hintBumped;
+      return hint.hit === 'rock' ? strings.hintBumpedRock : strings.hintBumped;
     case 'not-there-yet':
       return strings.hintNotThereYet;
     case 'nothing-drawn':

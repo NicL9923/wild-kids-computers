@@ -210,7 +210,9 @@ export interface EventLoopRunState {
   readonly robot: RobotState;
   readonly segments: readonly Segment[];
   readonly fired: readonly ('robot' | 'second')[];
+  readonly fires: number;
   readonly bumped: boolean;
+  readonly bumpedRock: boolean;
   readonly hitStepLimit: boolean;
   readonly hitUntilLimit: boolean;
 }
@@ -229,7 +231,9 @@ export function initialEventLoopRun(puzzle: EventLoopPuzzle): EventLoopRunState 
     robot: puzzle.start,
     segments: [],
     fired: [],
+    fires: 0,
     bumped: false,
+    bumpedRock: false,
     hitStepLimit: false,
     hitUntilLimit: false,
   };
@@ -249,7 +253,9 @@ export function fireEventLoopTrigger(
     robot: run.robot,
     segments: [...state.segments, ...run.segments],
     fired,
+    fires: state.fires + 1,
     bumped: state.bumped || run.bumps.length > 0,
+    bumpedRock: state.bumpedRock || run.bumps.some((bump) => bump.reason === 'rock'),
     hitStepLimit: state.hitStepLimit || run.outcome === 'step-limit',
     hitUntilLimit: state.hitUntilLimit || run.hitUntilLimit === true,
   };

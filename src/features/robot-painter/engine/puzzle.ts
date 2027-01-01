@@ -279,8 +279,8 @@ export type Hint =
   | { readonly kind: 'until-limit' }
   /** The robot stopped at the step cap with blocks still to run. */
   | { readonly kind: 'step-limit' }
-  /** A move would have left the canvas, so the robot stayed put. */
-  | { readonly kind: 'bumped'; readonly blockIds: readonly string[] }
+  /** A move would have left the canvas or hit a rock, so the robot stayed put. */
+  | { readonly kind: 'bumped'; readonly blockIds: readonly string[]; readonly hit?: 'edge' | 'rock' }
   /** Direct puzzles: the robot has not reached the place yet. */
   | { readonly kind: 'not-there-yet'; readonly at: Point; readonly goal: Point }
   | { readonly kind: 'nothing-drawn' }
@@ -323,7 +323,13 @@ export function checkRun(puzzle: Puzzle, run: RunResult): CheckResult {
   if (puzzle.goal.kind === 'reach') {
     // Each press of a direct puzzle is final, so standing on the place is enough.
     if (samePoint(at, puzzle.goal.at)) return { solved: true };
-    if (run.bumps.length > 0) hints.push({ kind: 'bumped', blockIds: run.bumps.map((bump) => bump.blockId) });
+    if (run.bumps.length > 0) {
+      hints.push({
+        kind: 'bumped',
+        blockIds: run.bumps.map((bump) => bump.blockId),
+        hit: run.bumps.some((bump) => bump.reason === 'rock') ? 'rock' : 'edge',
+      });
+    }
     hints.push({ kind: 'not-there-yet', at, goal: puzzle.goal.at });
     return { solved: false, hints };
   }
@@ -341,6 +347,12 @@ export function checkRun(puzzle: Puzzle, run: RunResult): CheckResult {
     pictureHints.push({ kind: 'wrong-end', at, goal: end });
   }
   if (hints.length === 0 && pictureHints.length === 0) return { solved: true };
-  if (run.bumps.length > 0) hints.push({ kind: 'bumped', blockIds: run.bumps.map((bump) => bump.blockId) });
+  if (run.bumps.length > 0) {
+    hints.push({
+      kind: 'bumped',
+      blockIds: run.bumps.map((bump) => bump.blockId),
+      hit: run.bumps.some((bump) => bump.reason === 'rock') ? 'rock' : 'edge',
+    });
+  }
   return { solved: false, hints: [...hints, ...pictureHints] };
 }

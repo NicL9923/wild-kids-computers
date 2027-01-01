@@ -23,12 +23,17 @@ describe('if blocks and rocks/red tiles', () => {
     expect(invalid.ok).toBe(false);
   });
 
-  it('stops a robot that tries to walk into a rock and records a bump', () => {
+  it('stops a robot that tries to walk into a rock and records a rock bump vs an edge bump', () => {
     const world: World = { ...baseWorld, rocks: [{ x: 3, y: 5 }] };
     const result = runProgram(buildProgram([d.forward(2)]), world);
     expect(result.bumps).toHaveLength(1);
+    expect(result.bumps[0]?.reason).toBe('rock');
     expect(result.robot.x).toBe(2);
     expect(result.robot.y).toBe(5);
+
+    const edge = runProgram(buildProgram([d.turnLeft(90), d.forward(10)]), baseWorld);
+    expect(edge.bumps).toHaveLength(1);
+    expect(edge.bumps[0]?.reason).toBe('edge');
   });
 
   it('runs the body of if-rock-ahead only when a rock is immediately ahead', () => {

@@ -61,7 +61,7 @@ type StepEvent =
   /** The robot moved. `segment` is the line it drew, or null with the pen up. */
   | { readonly kind: 'moved'; readonly segment: Segment | null }
   /** The move would leave the canvas or hit a rock. The robot turned to face it and stayed put. */
-  | { readonly kind: 'bumped'; readonly blocked: Point }
+  | { readonly kind: 'bumped'; readonly blocked: Point; readonly reason: 'edge' | 'rock' }
   | { readonly kind: 'turned' }
   | { readonly kind: 'pen-up' }
   | { readonly kind: 'pen-down' }
@@ -92,6 +92,8 @@ interface Bump {
   readonly at: Point;
   /** Where the move would have gone. */
   readonly blocked: Point;
+  /** Whether the robot met a rock or the edge of the canvas. */
+  readonly reason: 'edge' | 'rock';
 }
 
 export interface RunResult {
@@ -345,9 +347,11 @@ class Machine {
     const to = { x: facing.x + step.x * distance, y: facing.y + step.y * distance };
     const hitsRock = this.rocks !== undefined && this.rocks.length > 0 && this.stepsHitsRock(from, step, distance);
     if (!insideCanvas(to, this.canvas) || hitsRock) {
+      const reason = hitsRock ? 'rock' : 'edge';
+      const blocked = hitsRock || to;
       this.robot = facing;
-      this.bumps.push({ blockId, at: from, blocked: hitsRock || to });
-      return { kind: 'bumped', blocked: hitsRock || to };
+      this.bumps.push({ blockId, at: from, blocked, reason });
+      return { kind: 'bumped', blocked, reason };
     }
     this.robot = { ...facing, ...to };
     if (!facing.penDown) {

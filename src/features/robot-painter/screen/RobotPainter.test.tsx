@@ -37,6 +37,8 @@ import orderColorSteps from '../puzzles/tier-2/orderColorSteps.ts';
 import predictRepeatDrawing from '../puzzles/tier-2/predictRepeatDrawing.ts';
 import repeatStairs from '../puzzles/tier-2/repeatStairs.ts';
 import twoColorBox from '../puzzles/tier-2/twoColorBox.ts';
+import fixTriangleTurn from '../puzzles/tier-3/fixTriangleTurn.ts';
+import growingLines from '../puzzles/tier-3/growingLines.ts';
 import rowOfSquares from '../puzzles/tier-3/rowOfSquares.ts';
 import triangle from '../puzzles/tier-3/triangle.ts';
 import turtleSquare from '../puzzles/tier-3/turtleSquare.ts';
@@ -470,18 +472,25 @@ describe('robot free draw and the session length', () => {
   });
 
   it.each([
-    [longLine, 'band-6-8', strings.introRepeat],
-    [repeatStairs, 'band-6-8', strings.introRepeatPair],
-    [dashedLine, 'band-6-8', strings.introPen],
-    [twoColorBox, 'band-6-8', strings.introColor],
-    [turtleSquare, 'band-9-12', strings.introTurtle],
-    [triangle, 'band-9-12', strings.introOutsideCorner],
-    [rowOfSquares, 'band-9-12', strings.introNestedRepeat],
-  ] as const)('sets the first-time block introduction as the instruction on %s', async (puzzle, band, expected) => {
-    const { fake } = await renderScreen({ kind: 'puzzle', puzzle }, band);
-    const instructions = fake.calls.flatMap((call) => (call.call === 'instruction' ? call.ids : []));
-    expect(instructions).toContain(expected.id);
-  });
+    [longLine, 'band-6-8', strings.introRepeat, strings.doBuild],
+    [repeatStairs, 'band-6-8', strings.introRepeatPair, strings.doBuild],
+    [dashedLine, 'band-6-8', strings.introPen, strings.doBuild],
+    [twoColorBox, 'band-6-8', strings.introColor, strings.doBuild],
+    [turtleSquare, 'band-9-12', strings.introTurtle, strings.doBuild],
+    [triangle, 'band-9-12', strings.introOutsideCorner, strings.doBuild],
+    [rowOfSquares, 'band-9-12', strings.introNestedRepeat, strings.doBuild],
+    [fixTriangleTurn, 'band-9-12', strings.introOneStep, strings.doFix],
+    [growingLines, 'band-9-12', strings.introSize, strings.doBuild],
+  ] as const)(
+    'speaks the block introduction then the goal on %s and leaves the goal for Replay',
+    async (puzzle, band, expectedIntro, expectedGoal) => {
+      const { fake } = await renderScreen({ kind: 'puzzle', puzzle }, band);
+      const instructionCalls = fake.calls.filter((call) => call.call === 'instruction');
+      expect(instructionCalls).toHaveLength(2);
+      expect(instructionCalls[0]).toEqual({ call: 'instruction', ids: [expectedIntro.id, expectedGoal.id] });
+      expect(instructionCalls[1]).toEqual({ call: 'instruction', ids: [expectedGoal.id], speak: false });
+    },
+  );
 
   it('says both problems and shows dotted lines on the first try in band-3-5', async () => {
     const { fake, view } = await renderScreen({ kind: 'puzzle', puzzle: planTwoSteps }, 'band-3-5');
@@ -661,5 +670,48 @@ describe('robot free draw and the session length', () => {
     });
     const spoken = fake.calls.filter((call) => call.call === 'say').flatMap((call) => call.ids);
     expect(spoken).toContain(strings.hintUntilLimit.id);
+  });
+
+  it('keeps the drawing on Stop during a trigger run and runs the main program on the next Go', async () => {
+    const band = 'band-9-12';
+    const mode = generateLevel(0, band);
+    const mainBlocks = [d.forward(2)];
+    const triggerBlocks = [d.turnRight(90), d.color('red'), d.forward(3)];
+    const { fake, view } = await renderScreen({ kind: 'free' }, band, {
+      work: {
+        programs: {
+          'free:band-9-12': buildProgram(mainBlocks, [], triggerBlocks),
+        },
+        walks: {},
+      },
+    });
+    const { container } = view;
+
+    // 1. Draw with Go so the robot moves 2 units up from start.
+    const mainRun = runProgram(buildProgram(mainBlocks), mode.world);
+    fireEvent.click(pick(container, '[data-control="go"]'));
+    await act(async () => {
+      fake.scheduler.advance(stepPause(mainRun.steps, band) * 3);
+    });
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('1');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-y')).toBe(mainRun.robot.y.toFixed(3));
+
+    // 2. Start the trigger, then press Stop after its first step (before forward(3) runs).
+    fireEvent.click(pick(container, '[data-control="fire-event"]'));
+    expect(pick(container, '[data-control="go"]').getAttribute('aria-label')).toBe(strings.stop.text);
+    fireEvent.click(pick(container, '[data-control="go"]'), { detail: 1 });
+
+    // Stopping a trigger run keeps the existing drawing and marks the run ended (Go is ready).
+    expect(pick(container, '[data-control="go"]').getAttribute('aria-label')).toBe(strings.go.text);
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('1');
+
+    // 3. Pressing Go now runs the main program from start instead of finishing the halted trigger.
+    fireEvent.click(pick(container, '[data-control="go"]'), { detail: 1 });
+    await act(async () => {
+      fake.scheduler.advance(stepPause(mainRun.steps, band) * 6);
+    });
+    expect(pick(container, '.rp-paper').getAttribute('data-lines')).toBe('1');
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-x')).toBe(mainRun.robot.x.toFixed(3));
+    expect(pick(container, '.rp-paper').getAttribute('data-robot-y')).toBe(mainRun.robot.y.toFixed(3));
   });
 });
