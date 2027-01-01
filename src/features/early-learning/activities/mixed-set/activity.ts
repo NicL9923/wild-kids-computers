@@ -8,6 +8,7 @@ export default defineActivity<MixedSetLevel>({
   group: 'puzzles',
   order: 1740,
   bands: ['band-6-8', 'band-9-12'],
+  restrictedTo: 'band-6-8',
   goal: strings.goal,
   title: strings.title,
   finishLine: strings.finishLine,
