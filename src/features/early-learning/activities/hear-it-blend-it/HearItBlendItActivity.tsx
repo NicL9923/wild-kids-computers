@@ -11,6 +11,7 @@ import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { CheckMark } from '../../reading/CheckMark.tsx';
 import { graphemeSound, soundsOfWord } from '../../reading/phonics.ts';
 import { useRoundInstruction } from '../../reading/useRoundInstruction.ts';
+import { useSpeakHighlight } from '../../useSpeakHighlight.ts';
 import {
   MAX_SYLLABLE_TAPS,
   type BlendLevel,
@@ -27,7 +28,8 @@ type HearKit = ActivityKit;
 function BlendRound({ level, kit }: { level: BlendLevel; kit: HearKit }) {
   const answerWord = emojiNames[level.answer];
   const sounds = soundsOfWord(englishText(answerWord));
-  const [activeDot, setActiveDot] = useState<number | null>(null);
+  const dot = useSpeakHighlight(kit);
+  const { speak: speakDot, clear: clearDot } = dot;
   const interacted = useRef(false);
 
   useEffect(() => {
@@ -36,16 +38,16 @@ function BlendRound({ level, kit }: { level: BlendLevel; kit: HearKit }) {
     kit.setInstruction([strings.instruction, ...roundSounds], { speak: false, shown: strings.instruction });
     kit.scope.setTimeout(() => {
       if (!active || interacted.current) return;
-      void kit.speakSequence([strings.instruction, ...roundSounds], (index) => {
-        if (!active || kit.scope.disposed || interacted.current) return;
-        const dot = index - 1;
-        setActiveDot(dot >= 0 && dot < roundSounds.length ? dot : null);
+      void speakDot([strings.instruction, ...roundSounds], (index) => {
+        if (!active || interacted.current) return null;
+        const next = index - 1;
+        return next >= 0 && next < roundSounds.length ? next : null;
       });
     }, 0);
     return () => {
       active = false;
     };
-  }, [kit, level.answer]);
+  }, [kit, level.answer, speakDot]);
 
   const round = useChoiceRound(kit, {
     choices: level.choices.length,
@@ -53,6 +55,7 @@ function BlendRound({ level, kit }: { level: BlendLevel; kit: HearKit }) {
     onRight: [answerWord],
     onWrong: (word) => {
       interacted.current = true;
+      clearDot();
       return [emojiNames[word]];
     },
     explain: [...sounds.map((sound) => [sound]), [answerWord]],
@@ -60,12 +63,10 @@ function BlendRound({ level, kit }: { level: BlendLevel; kit: HearKit }) {
 
   function replaySounds(): void {
     interacted.current = true;
-    void kit.speakSequence(sounds, (index) => {
-      setActiveDot(index >= 0 && index < sounds.length ? index : null);
-    });
+    void speakDot(sounds, (index) => (index >= 0 && index < sounds.length ? index : null));
   }
 
-  const litDot = round.explaining !== null && round.explaining < sounds.length ? round.explaining : activeDot;
+  const litDot = round.explaining !== null && round.explaining < sounds.length ? round.explaining : dot.active;
 
   return (
     <div className='rd-stage hb-stage' data-mode='blend' data-answer={level.answer}>

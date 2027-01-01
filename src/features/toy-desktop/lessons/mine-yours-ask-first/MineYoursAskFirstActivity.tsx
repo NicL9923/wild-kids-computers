@@ -65,7 +65,7 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
     } else if (phase === 'delete') {
       kit.setInstruction(strings.deleteInstruction);
     } else if (phase === 'done-copy') {
-      kit.setInstruction(strings.copyStays);
+      kit.setInstruction(strings.copyStays, { speak: false });
     }
   }, [phase, cardId, index, kit]);
 
@@ -144,8 +144,8 @@ export default function MineYoursAskFirstActivity({ level, band, kit }: Activity
                   type='button'
                   className='sl-button mya-action'
                   data-copy-action='delete'
-                  onClick={() => {
-                    kit.feedback.correct({ say: strings.copyStays });
+                  onClick={(event) => {
+                    kit.feedback.correct({ at: event.currentTarget, say: strings.copyStays });
                     setPhase('done-copy');
                   }}
                 >

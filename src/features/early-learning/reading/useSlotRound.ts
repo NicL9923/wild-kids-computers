@@ -3,6 +3,7 @@ import { useCarry, type Carry } from '../../../activityShell/carry/useCarry.ts';
 import type { ActivityKit } from '../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings as feedback } from '../../../core/strings/shared/feedback.ts';
+import { afterSpeech } from '../../toy-desktop/lessons/harness/afterSpeech.ts';
 import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../choice/rules.ts';
 
 export type SlotId = `slot-${number}`;
@@ -107,11 +108,8 @@ export function useSlotRound<T extends string>(kit: RoundKit, options: SlotRound
       setMisses(0);
       if (next.every((each) => each !== null)) {
         kit.feedback.correct({ at });
-        void kit.speakSequence(options.onDone);
-        kit.scope.setTimeout(() => {
-          if (options.onComplete !== undefined) options.onComplete();
-          else kit.roundComplete();
-        }, ANSWER_PAUSE_MS * 2);
+        const finish = options.onComplete ?? (() => kit.roundComplete());
+        afterSpeech(kit, options.onDone, ANSWER_PAUSE_MS * 2, finish);
       } else {
         void kit.speakSequence(options.onPlaced(tile.value));
       }

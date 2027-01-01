@@ -3,6 +3,7 @@ import { useCarry, type Carry } from '../../../../activityShell/carry/useCarry.t
 import type { ActivityKit } from '../../../../activityShell/kit.ts';
 import type { SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { strings as feedback } from '../../../../core/strings/shared/feedback.ts';
+import { afterSpeech } from '../../../toy-desktop/lessons/harness/afterSpeech.ts';
 import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 
 export interface StageSortOptions<I extends string, T extends string> {
@@ -103,9 +104,8 @@ export function useStageSort<I extends string, T extends string>(
       setMisses(nextMisses);
       if (options.required.every((each) => next.has(each))) {
         kit.feedback.correct({ at });
-        void kit.speakSequence(options.onDone(item, target));
         const finish = options.onFinished ?? (() => kit.roundComplete());
-        kit.scope.setTimeout(finish, ANSWER_PAUSE_MS * 2);
+        afterSpeech(kit, options.onDone(item, target), ANSWER_PAUSE_MS * 2, finish);
       } else {
         void kit.speakSequence(options.onPlaced(item, target));
       }
