@@ -753,5 +753,15 @@
     "speech": "frogs sat on a mossy log. Some more jumped up. Now there are",
     "heard": "Frog sat on a mossy log. Some more jumped up. Now there are.",
     "why": "The \"s\" of \"frogs\" runs into \"sat\", as in natural speech."
+  },
+  {
+    "speech": "Bloq Mayús está activado. Presiona Bloq Mayús para apagarlo.",
+    "heard": "Block My Use está activado. Presiona Block My Use para apagarlo.",
+    "why": "The recognizer writes the Spanish key name \"Bloq Mayús\" as English words with the same sounds."
+  },
+  {
+    "speech": "Siente las marquitas en F y J. Presiona F y J para empezar.",
+    "heard": "Siente las marquitas en FIJ. Presiona FIJ para empezar.",
+    "why": "\"F y J\" sounds the same as the letters F, I, J."
   }
 ]
