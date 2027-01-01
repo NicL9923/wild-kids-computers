@@ -209,64 +209,66 @@ export default function HomeRowBridgeActivity({ level, kit }: ActivityProps<Home
       data-resting={place.between}
       data-caps-lock={capsLock}
     >
-      <div className='hrb-top'>
-        <fieldset
-          className='hrb-word'
-          ref={area}
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- typing area takes focus so Space types instead of activating a shell button
-          tabIndex={0}
-          data-waiting={place.wrong > 0}
-        >
-          <legend className='wk-visually-hidden'>{t(strings.wordArea)}</legend>
-          {place.phase === 'rest' ? (
-            <div className='hrb-rest-badges'>
-              <span className='hrb-rest-badge' data-key-check='f' data-checked={place.restedF}>
-                {t(strings.restBadgeF)}
-              </span>
-              <span className='hrb-rest-badge' data-key-check='j' data-checked={place.restedJ}>
-                {t(strings.restBadgeJ)}
-              </span>
-            </div>
-          ) : (
-            chars.map((char, index) => {
-              const state = index < place.typed ? 'typed' : index === place.typed ? 'next' : 'waiting';
-              return (
-                <span key={index} className='hrb-char' data-state={state} data-space={char === ' '}>
-                  {char}
+      <div className='hrb-layout'>
+        <div className='hrb-top'>
+          <fieldset
+            className='hrb-word'
+            ref={area}
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- typing area takes focus so Space types instead of activating a shell button
+            tabIndex={0}
+            data-waiting={place.wrong > 0}
+          >
+            <legend className='wk-visually-hidden'>{t(strings.wordArea)}</legend>
+            {place.phase === 'rest' ? (
+              <div className='hrb-rest-badges'>
+                <span className='hrb-rest-badge' data-key-check='f' data-checked={place.restedF}>
+                  {t(strings.restBadgeF)}
                 </span>
-              );
-            })
-          )}
-        </fieldset>
+                <span className='hrb-rest-badge' data-key-check='j' data-checked={place.restedJ}>
+                  {t(strings.restBadgeJ)}
+                </span>
+              </div>
+            ) : (
+              chars.map((char, index) => {
+                const state = index < place.typed ? 'typed' : index === place.typed ? 'next' : 'waiting';
+                return (
+                  <span key={index} className='hrb-char' data-state={state} data-space={char === ' '}>
+                    {char}
+                  </span>
+                );
+              })
+            )}
+          </fieldset>
 
-        <div className='hrb-pages' aria-hidden='true'>
-          {level.words.map((wordKey, index) => (
-            <span
-              key={wordKey}
-              className='hrb-page'
-              data-current={place.phase === 'type' && index === place.wordIndex}
-              data-done={place.phase === 'type' && index < place.wordIndex}
-            />
-          ))}
+          <div className='hrb-pages' aria-hidden='true'>
+            {level.words.map((wordKey, index) => (
+              <span
+                key={wordKey}
+                className='hrb-page'
+                data-current={place.phase === 'type' && index === place.wordIndex}
+                data-done={place.phase === 'type' && index < place.wordIndex}
+              />
+            ))}
+          </div>
         </div>
+
+        <figure className='hrb-hands-figure'>
+          <Hands active={fingers} />
+          <figcaption className='hrb-finger-name'>
+            {fingers.map((finger) => t(FINGER_LABELS[finger])).join(', ')}
+          </figcaption>
+        </figure>
+
+        <ActivityKeyboard
+          className='hrb-keyboard'
+          face={face}
+          keys='typing'
+          label={t(emojiNames.keyboard)}
+          kit={kit}
+          onStroke={onStroke}
+          marks={marks}
+        />
       </div>
-
-      <figure className='hrb-hands-figure'>
-        <Hands active={fingers} />
-        <figcaption className='hrb-finger-name'>
-          {fingers.map((finger) => t(FINGER_LABELS[finger])).join(', ')}
-        </figcaption>
-      </figure>
-
-      <ActivityKeyboard
-        className='hrb-keyboard'
-        face={face}
-        keys='typing'
-        label={t(emojiNames.keyboard)}
-        kit={kit}
-        onStroke={onStroke}
-        marks={marks}
-      />
     </div>
   );
 }

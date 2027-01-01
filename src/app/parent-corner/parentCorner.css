@@ -374,6 +374,17 @@
     }
   }
 
+  /* On wide short screens (such as a phone held sideways), place summary and suggestion side by side. */
+  @media (height < 700px) and (width >= 800px) {
+    .wk-overview {
+      grid-template-areas:
+        'summary together'
+        'games pictures'
+        'games lessons';
+      grid-template-rows: auto auto 1fr;
+    }
+  }
+
   /* Narrower than a tablet held upright, one column. */
   @media (width < 800px) {
     .wk-overview {

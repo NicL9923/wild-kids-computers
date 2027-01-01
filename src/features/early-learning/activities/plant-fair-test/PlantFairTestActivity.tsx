@@ -133,74 +133,80 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
 
   return (
     <div className='pft-stage' data-phase={phase}>
-      <p className='pft-question'>{t(question)}</p>
+      <div className='pft-layout'>
+        <p className='pft-question'>{t(question)}</p>
 
-      <div className='pft-plants'>
-        <section className='pft-card' aria-label={t(strings.plantA)}>
-          <h2 className='pft-card-title'>{t(strings.plantA)}</h2>
-          <PlantPotArt settings={level.plantA} state='start' />
-          <ul className='pft-settings'>
-            {level.variables.map((variable) => (
-              <li key={variable} className='pft-setting-static'>
-                <span>{t(VAR_LABELS[variable])}</span>
-                <strong>{t(settingLabel(variable, level.plantA[variable]))}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <div className='pft-plants'>
+          <section className='pft-card' aria-label={t(strings.plantA)}>
+            <div className='pft-card-head'>
+              <h2 className='pft-card-title'>{t(strings.plantA)}</h2>
+              <PlantPotArt settings={level.plantA} state='start' />
+            </div>
+            <ul className='pft-settings'>
+              {level.variables.map((variable) => (
+                <li key={variable} className='pft-setting-static'>
+                  <span>{t(VAR_LABELS[variable])}</span>
+                  <strong>{t(settingLabel(variable, level.plantA[variable]))}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-        <section className='pft-card' aria-label={t(strings.plantB)}>
-          <h2 className='pft-card-title'>{t(strings.plantB)}</h2>
-          <PlantPotArt settings={plantB} state='start' />
-          <div className='pft-settings'>
-            {level.variables.map((variable) => (
+          <section className='pft-card' aria-label={t(strings.plantB)}>
+            <div className='pft-card-head'>
+              <h2 className='pft-card-title'>{t(strings.plantB)}</h2>
+              <PlantPotArt settings={plantB} state='start' />
+            </div>
+            <div className='pft-settings'>
+              {level.variables.map((variable) => (
+                <button
+                  key={variable}
+                  type='button'
+                  className='pft-toggle'
+                  data-toggle={variable}
+                  data-value={String(plantB[variable])}
+                  data-hint={phase === 'setup' && hintVar === variable}
+                  disabled={phase !== 'setup'}
+                  onClick={() => toggleVar(variable)}
+                >
+                  <span>{t(VAR_LABELS[variable])}</span>
+                  <strong>{t(settingLabel(variable, plantB[variable]))}</strong>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {phase === 'setup' ? (
+          <div className='pft-actions'>
+            {tip !== null && <p className='pft-tip'>{t(tip)}</p>}
+            <button
+              type='button'
+              className='pft-run-btn'
+              data-action='run-test'
+              onClick={(event) => checkSetup(event.currentTarget)}
+            >
+              {t(strings.runTest)}
+            </button>
+          </div>
+        ) : (
+          <fieldset className='pft-predictions' aria-label={t(strings.predictionsLabel)}>
+            {PREDICTIONS.map((item) => (
               <button
-                key={variable}
+                key={item.key}
                 type='button'
-                className='pft-toggle'
-                data-toggle={variable}
-                data-value={String(plantB[variable])}
-                data-hint={phase === 'setup' && hintVar === variable}
-                disabled={phase !== 'setup'}
-                onClick={() => toggleVar(variable)}
+                className='pft-pred-btn'
+                data-predict={item.key}
+                onPointerEnter={() => void kit.speakLabel(item.handle)}
+                onFocus={() => void kit.speakLabel(item.handle)}
+                onClick={() => choosePrediction(item.key)}
               >
-                <span>{t(VAR_LABELS[variable])}</span>
-                <strong>{t(settingLabel(variable, plantB[variable]))}</strong>
+                {t(item.handle)}
               </button>
             ))}
-          </div>
-        </section>
+          </fieldset>
+        )}
       </div>
-
-      {phase === 'setup' ? (
-        <div className='pft-actions'>
-          {tip !== null && <p className='pft-tip'>{t(tip)}</p>}
-          <button
-            type='button'
-            className='pft-run-btn'
-            data-action='run-test'
-            onClick={(event) => checkSetup(event.currentTarget)}
-          >
-            {t(strings.runTest)}
-          </button>
-        </div>
-      ) : (
-        <fieldset className='pft-predictions' aria-label={t(strings.predictionsLabel)}>
-          {PREDICTIONS.map((item) => (
-            <button
-              key={item.key}
-              type='button'
-              className='pft-pred-btn'
-              data-predict={item.key}
-              onPointerEnter={() => void kit.speakLabel(item.handle)}
-              onFocus={() => void kit.speakLabel(item.handle)}
-              onClick={() => choosePrediction(item.key)}
-            >
-              {t(item.handle)}
-            </button>
-          ))}
-        </fieldset>
-      )}
     </div>
   );
 }
@@ -231,38 +237,40 @@ function ConcludeStep({
 
   return (
     <div className='pft-stage' data-phase='conclude' data-prediction={prediction ?? ''} data-resting={round.resting}>
-      <p className='pft-question'>{t(strings.afterTwoWeeks)}</p>
+      <div className='pft-layout'>
+        <p className='pft-question'>{t(strings.afterTwoWeeks)}</p>
 
-      <div className='pft-plants pft-results'>
-        <section className='pft-card' aria-label={t(strings.plantA)}>
-          <h2 className='pft-card-title'>{t(strings.plantA)}</h2>
-          <PlantPotArt settings={level.plantA} state='healthy' />
-          <p className='pft-measure'>
-            <span>{t(numberHandle(scenario.heightA))}</span>
-            <span>{t(strings.cmUnit)}</span>
-          </p>
-        </section>
+        <div className='pft-plants pft-results'>
+          <section className='pft-card' aria-label={t(strings.plantA)}>
+            <h2 className='pft-card-title'>{t(strings.plantA)}</h2>
+            <PlantPotArt settings={level.plantA} state='healthy' />
+            <p className='pft-measure'>
+              <span>{t(numberHandle(scenario.heightA))}</span>
+              <span>{t(strings.cmUnit)}</span>
+            </p>
+          </section>
 
-        <section className='pft-card' aria-label={t(strings.plantB)}>
-          <h2 className='pft-card-title'>{t(strings.plantB)}</h2>
-          <PlantPotArt settings={plantB} state={scenario.outcomeB} />
-          <p className='pft-measure'>
-            <span>{t(numberHandle(scenario.heightB))}</span>
-            <span>{t(strings.cmUnit)}</span>
-          </p>
-        </section>
+          <section className='pft-card' aria-label={t(strings.plantB)}>
+            <h2 className='pft-card-title'>{t(strings.plantB)}</h2>
+            <PlantPotArt settings={plantB} state={scenario.outcomeB} />
+            <p className='pft-measure'>
+              <span>{t(numberHandle(scenario.heightB))}</span>
+              <span>{t(strings.cmUnit)}</span>
+            </p>
+          </section>
+        </div>
+
+        <ChoiceRow
+          kind='sentence'
+          label={t(strings.answersLabel)}
+          items={level.choices.map((key) => {
+            const handle = runOption(level.scenarioId, key);
+            return { key, content: t(handle), say: [handle] };
+          })}
+          round={round}
+          kit={kit}
+        />
       </div>
-
-      <ChoiceRow
-        kind='sentence'
-        label={t(strings.answersLabel)}
-        items={level.choices.map((key) => {
-          const handle = runOption(level.scenarioId, key);
-          return { key, content: t(handle), say: [handle] };
-        })}
-        round={round}
-        kit={kit}
-      />
     </div>
   );
 }
@@ -287,76 +295,78 @@ function EvaluateView({ level, kit }: { level: EvalLevel; kit: ActivityKit }) {
 
   return (
     <div className='pft-stage pft-eval-stage' data-phase='evaluate' data-resting={round.resting}>
-      <p className='pft-question'>{t(question)}</p>
+      <div className='pft-layout'>
+        <p className='pft-question'>{t(question)}</p>
 
-      {scenario.kind === 'trials' && scenario.trials !== undefined ? (
-        <div className='pft-trials-panel'>
-          <table className='pft-trials-table'>
-            <thead>
-              <tr>
-                <th scope='col'>{t(strings.pairLabel)}</th>
-                <th scope='col'>{t(strings.plantA)}</th>
-                <th scope='col'>{t(strings.plantB)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {scenario.trials.map((trial, index) => (
-                <tr key={index}>
-                  <td>{t(numberHandle(index + 1))}</td>
-                  <td>
-                    <span>{t(numberHandle(trial.a))}</span> <span>{t(strings.cmUnit)}</span>
-                  </td>
-                  <td>
-                    <span>{t(numberHandle(trial.b))}</span> <span>{t(strings.cmUnit)}</span>
-                  </td>
+        {scenario.kind === 'trials' && scenario.trials !== undefined ? (
+          <div className='pft-trials-panel'>
+            <table className='pft-trials-table'>
+              <thead>
+                <tr>
+                  <th scope='col'>{t(strings.pairLabel)}</th>
+                  <th scope='col'>{t(strings.plantA)}</th>
+                  <th scope='col'>{t(strings.plantB)}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className='pft-eval-summary'>
-          <div className='pft-plants'>
-            <section className='pft-card pft-card-compact' aria-label={t(strings.plantA)}>
-              <h2 className='pft-card-title'>{t(strings.plantA)}</h2>
-              <PlantPotArt settings={scenario.plantA} state='start' />
-              <ul className='pft-settings'>
-                {ALL_VARS.map((variable) => (
-                  <li key={variable} className='pft-setting-static'>
-                    <span>{t(VAR_LABELS[variable])}</span>
-                    <strong>{t(settingLabel(variable, scenario.plantA[variable]))}</strong>
-                  </li>
+              </thead>
+              <tbody>
+                {scenario.trials.map((trial, index) => (
+                  <tr key={index}>
+                    <td>{t(numberHandle(index + 1))}</td>
+                    <td>
+                      <span>{t(numberHandle(trial.a))}</span> <span>{t(strings.cmUnit)}</span>
+                    </td>
+                    <td>
+                      <span>{t(numberHandle(trial.b))}</span> <span>{t(strings.cmUnit)}</span>
+                    </td>
+                  </tr>
                 ))}
-              </ul>
-            </section>
-
-            <section className='pft-card pft-card-compact' aria-label={t(strings.plantB)}>
-              <h2 className='pft-card-title'>{t(strings.plantB)}</h2>
-              <PlantPotArt settings={scenario.plantB} state='start' />
-              <ul className='pft-settings'>
-                {ALL_VARS.map((variable) => (
-                  <li key={variable} className='pft-setting-static'>
-                    <span>{t(VAR_LABELS[variable])}</span>
-                    <strong>{t(settingLabel(variable, scenario.plantB[variable]))}</strong>
-                  </li>
-                ))}
-              </ul>
-            </section>
+              </tbody>
+            </table>
           </div>
-          <p className='pft-kind-note'>{t(scenario.samePlantKind ? strings.sameKindNote : strings.diffKindNote)}</p>
-        </div>
-      )}
+        ) : (
+          <div className='pft-eval-summary'>
+            <div className='pft-plants'>
+              <section className='pft-card pft-card-compact' aria-label={t(strings.plantA)}>
+                <h2 className='pft-card-title'>{t(strings.plantA)}</h2>
+                <PlantPotArt settings={scenario.plantA} state='start' />
+                <ul className='pft-settings'>
+                  {ALL_VARS.map((variable) => (
+                    <li key={variable} className='pft-setting-static'>
+                      <span>{t(VAR_LABELS[variable])}</span>
+                      <strong>{t(settingLabel(variable, scenario.plantA[variable]))}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </section>
 
-      <ChoiceRow
-        kind='sentence'
-        label={t(strings.answersLabel)}
-        items={level.choices.map((key) => {
-          const handle = evalOption(level.scenarioId, key);
-          return { key, content: t(handle), say: [handle] };
-        })}
-        round={round}
-        kit={kit}
-      />
+              <section className='pft-card pft-card-compact' aria-label={t(strings.plantB)}>
+                <h2 className='pft-card-title'>{t(strings.plantB)}</h2>
+                <PlantPotArt settings={scenario.plantB} state='start' />
+                <ul className='pft-settings'>
+                  {ALL_VARS.map((variable) => (
+                    <li key={variable} className='pft-setting-static'>
+                      <span>{t(VAR_LABELS[variable])}</span>
+                      <strong>{t(settingLabel(variable, scenario.plantB[variable]))}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+            <p className='pft-kind-note'>{t(scenario.samePlantKind ? strings.sameKindNote : strings.diffKindNote)}</p>
+          </div>
+        )}
+
+        <ChoiceRow
+          kind='sentence'
+          label={t(strings.answersLabel)}
+          items={level.choices.map((key) => {
+            const handle = evalOption(level.scenarioId, key);
+            return { key, content: t(handle), say: [handle] };
+          })}
+          round={round}
+          kit={kit}
+        />
+      </div>
     </div>
   );
 }

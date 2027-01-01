@@ -499,10 +499,20 @@
       --wk-pages-gap: var(--wk-space-item);
     }
 
+    .wk-pages .wk-tile {
+      padding-block: var(--wk-space-unit);
+      gap: var(--wk-space-unit);
+    }
+
     /* The youngest band's names are only spoken, so their tiles can be as narrow as pictures. */
     [data-band='band-3-5'] .wk-pages {
       --wk-tile-picture: calc(var(--wk-target-large) * 0.75);
       --wk-tile-width: var(--wk-target-large);
+    }
+
+    /* Keep one row of 6-8 tiles inside short phone viewports even when recent tiles wrap below tabs. */
+    [data-band='band-6-8'] .wk-pages {
+      --wk-tile-picture: calc(var(--wk-target-large) * 0.65);
     }
   }
 

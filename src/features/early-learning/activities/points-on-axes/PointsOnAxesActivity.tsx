@@ -64,10 +64,10 @@ export default function PointsOnAxesActivity({ level, kit }: ActivityProps<AxesL
     }
   }, [kit, mode, target, reflect]);
 
-  // SVG coordinates: 60..420 inside a 480x480 viewBox so axis numbers and edge targets have generous room.
+  // SVG coordinates: 48..432 inside a 480x480 viewBox so axis numbers fit and 5x5 touch targets stay 44 pt on phones with captions.
   const VIEW = 480;
-  const PAD = 60;
-  const INNER = 360;
+  const PAD = 48;
+  const INNER = 384;
   const posX = (x: number) => PAD + ((x - minCoord) / span) * INNER;
   const posY = (y: number) => PAD + ((maxCoord - y) / span) * INNER;
   const pctX = (x: number) => `${String((posX(x) / VIEW) * 100)}%`;
@@ -99,21 +99,21 @@ export default function PointsOnAxesActivity({ level, kit }: ActivityProps<AxesL
               <g className='pa-meadow-art'>
                 <rect x={PAD} y={PAD} width={INNER} height={INNER} rx='8' className='pa-meadow-fill' />
                 <path
-                  d='M 60 328 C 145 304, 210 364, 295 330 C 350 308, 390 278, 420 264 L 420 294 C 388 308, 348 338, 295 358 C 210 390, 145 332, 60 356 Z'
+                  d='M 48 336 C 140 310, 210 374, 300 338 C 356 314, 400 284, 432 268 L 432 298 C 398 314, 354 344, 300 366 C 210 400, 140 340, 48 364 Z'
                   className='pa-meadow-brook'
                 />
-                <path d='M 60 120 Q 130 92 210 116 T 420 108 L 420 60 L 60 60 Z' className='pa-meadow-hill' />
+                <path d='M 48 112 Q 126 84 212 108 T 432 100 L 432 48 L 48 48 Z' className='pa-meadow-hill' />
                 {/* Quiet pine trees tucked near top-right corner */}
-                <polygon points='384,106 396,76 408,106' className='pa-meadow-tree' />
-                <polygon points='362,114 372,88 382,114' className='pa-meadow-tree' />
+                <polygon points='394,98 406,68 418,98' className='pa-meadow-tree' />
+                <polygon points='372,106 382,80 392,106' className='pa-meadow-tree' />
                 {/* Quiet meadow pond & wildflower dots near bottom-left */}
-                <ellipse cx='112' cy='386' rx='26' ry='12' className='pa-meadow-pond' />
-                <circle cx='96' cy='144' r='4' className='pa-meadow-bloom' />
-                <circle cx='112' cy='156' r='3.5' className='pa-meadow-bloom' />
-                <circle cx='356' cy='378' r='4' className='pa-meadow-bloom' />
-                <circle cx='372' cy='390' r='3.5' className='pa-meadow-bloom' />
+                <ellipse cx='104' cy='394' rx='26' ry='12' className='pa-meadow-pond' />
+                <circle cx='90' cy='138' r='4' className='pa-meadow-bloom' />
+                <circle cx='106' cy='150' r='3.5' className='pa-meadow-bloom' />
+                <circle cx='366' cy='386' r='4' className='pa-meadow-bloom' />
+                <circle cx='382' cy='398' r='3.5' className='pa-meadow-bloom' />
                 {/* Small quiet compass pointer in the top-right margin */}
-                <g className='pa-compass' transform='translate(448, 34)'>
+                <g className='pa-compass' transform='translate(456, 26)'>
                   <polygon points='0,-14 5,2 0,-2 -5,2' className='pa-compass-north' />
                   <polygon points='0,14 5,2 0,6 -5,2' className='pa-compass-south' />
                 </g>
@@ -154,10 +154,10 @@ export default function PointsOnAxesActivity({ level, kit }: ActivityProps<AxesL
               {/* Axis numbers along the edges so they never collide with interior points */}
               {values.map((v) => (
                 <g key={`lbl-${String(v)}`}>
-                  <text x={posX(v)} y={PAD + INNER + 34} textAnchor='middle' className='pa-axis-label'>
+                  <text x={posX(v)} y={PAD + INNER + 32} textAnchor='middle' className='pa-axis-label'>
                     {formatInteger(v)}
                   </text>
-                  <text x={PAD - 18} y={posY(v) + 8} textAnchor='end' className='pa-axis-label'>
+                  <text x={PAD - 14} y={posY(v) + 8} textAnchor='end' className='pa-axis-label'>
                     {formatInteger(v)}
                   </text>
                 </g>

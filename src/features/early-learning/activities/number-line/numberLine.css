@@ -41,3 +41,19 @@
 .nl-legend-warm {
   color: var(--wk-color-danger);
 }
+
+/* Keep the mark button over the ticks so wide end labels like 1000 never sit under a neighbor. */
+.nl-stage .line-spot {
+  height: 58%;
+  min-height: var(--wk-target-min);
+}
+
+.nl-stage .line-placed {
+  top: 107%;
+}
+
+/* A phone boosts --wk-target-min for touch targets; cap label text so 4-digit ends stay clear. */
+:root[data-device='phone'] .nl-stage .line-area {
+  --line-text: clamp(var(--wk-text-body), 2.8cqw, 36px);
+  gap: var(--wk-space-container);
+}

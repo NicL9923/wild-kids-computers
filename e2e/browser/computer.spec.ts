@@ -26,6 +26,7 @@ const ACTIVITIES: Readonly<Record<string, Band>> = {
   'find-the-key': 'band-3-5',
   'fix-the-sentence': 'band-6-8',
   'follow-the-trail': 'band-3-5',
+  'home-row-bridge': 'band-6-8',
   'knock-knock': 'band-6-8',
   'number-row': 'band-3-5',
   'pack-the-picnic': 'band-3-5',
@@ -155,6 +156,17 @@ test.describe('with only a finger', () => {
       await stage.locator(`.screen-key[data-key="Key${letter}"]`).tap();
       await expect(board).toHaveAttribute('data-found', 'true');
     }
+  });
+
+  test('feels F and J on the screen keyboard in home-row bridge', async ({ page }) => {
+    await start(page, 'band-6-8');
+    const stage = await open(page, 'home-row-bridge');
+    const board = stage.locator('.hrb-stage');
+    await expect(board).toHaveAttribute('data-phase', 'rest');
+    await stage.locator('.screen-key[data-key="KeyF"]').tap();
+    await expect(stage.locator('[data-key-check="f"]')).toHaveAttribute('data-checked', 'true');
+    await stage.locator('.screen-key[data-key="KeyJ"]').tap();
+    await expect(board).toHaveAttribute('data-phase', 'type');
   });
 
   test('sends things to both boxes with a tap and with touch and hold', async ({ page }) => {

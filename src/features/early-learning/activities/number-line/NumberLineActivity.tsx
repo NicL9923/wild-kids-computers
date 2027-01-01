@@ -95,7 +95,7 @@ export default function NumberLineActivity({ level, kit }: ActivityProps<LineLev
   const zeroMark = level.thermometer ? level.marks.find((m) => m.value === 0) : undefined;
 
   return (
-    <div className='math-stage line-stage' data-mode={level.mode} data-thermometer={level.thermometer}>
+    <div className='math-stage line-stage nl-stage' data-mode={level.mode} data-thermometer={level.thermometer}>
       <div className='math-board'>
         <div className='line-area'>
           {placing && (

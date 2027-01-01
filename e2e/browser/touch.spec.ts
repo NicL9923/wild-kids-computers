@@ -84,6 +84,8 @@ for (const [device, size] of Object.entries(DEVICES)) {
       await tap(next);
       await tap(page.getByRole('radio', { name: new RegExp(profiles['band-band-3-5'].text) }), { force: true });
       await tap(next);
+      await expect(page.getByRole('heading', { name: firstLaunch.sessionHeading.text })).toBeVisible();
+      await tap(next);
       await tap(page.getByRole('button', { name: firstLaunch.playSound.text }));
       await tap(page.getByRole('button', { name: firstLaunch.heardNo.text }));
       await tap(page.getByRole('button', { name: firstLaunch.heardYes.text }));

@@ -38,6 +38,19 @@
   --bs-height: calc(36cqh + var(--wk-caption-space) * 0.15);
 }
 
+/* With captions on a phone, reclaim edge padding so the smallest item in order rounds stays 44 pt. */
+:root[data-captions][data-device='phone'] .bs-stage {
+  padding-bottom: var(--wk-space-unit);
+}
+
+:root[data-captions][data-device='phone'] .bs-row {
+  padding-bottom: var(--wk-space-unit);
+}
+
+:root[data-captions][data-device='phone'] .bs-stage[data-mode='order'] .bs-row {
+  --bs-height: calc(50cqh - 12px);
+}
+
 .bs-spot {
   display: block;
   flex: none;

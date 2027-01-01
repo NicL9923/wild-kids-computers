@@ -109,87 +109,89 @@ function OrderView({ level, showLabels, kit }: { level: OrderLevel; showLabels: 
 
   return (
     <div className='lc-stage' data-mode='order' data-loop={level.loop} data-count={level.stages.length}>
-      {showLabels && <p className='lc-cycle-title'>{t(CYCLE_NAMES[level.cycleId])}</p>}
+      <div className='lc-order-layout' data-labels={showLabels}>
+        {showLabels && <p className='lc-cycle-title'>{t(CYCLE_NAMES[level.cycleId])}</p>}
 
-      <ul ref={attachTray} className='lc-tray' aria-label={t(strings.trayLabel)}>
-        {level.tray.map((id) => {
-          const stage = stageById.get(id);
-          if (stage === undefined) return null;
-          return (
-            <li key={id} className='lc-tray-spot'>
-              {!placed.has(id) && (
-                <button
-                  type='button'
-                  className='lc-card'
-                  data-stage={id}
-                  data-hint={hint?.item === id}
-                  aria-label={t(stageName(id))}
-                  onPointerEnter={() => void kit.speakLabel(stageName(id))}
-                  onFocus={() => void kit.speakLabel(stageName(id))}
-                  {...carry.item(id)}
-                >
-                  <StageVisualView stage={stage} />
-                  {showLabels && <span className='lc-card-label'>{t(stageName(id))}</span>}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      <ol className='lc-slots' aria-label={t(strings.slotsLabel)}>
-        {level.stages.map((stage, index) => {
-          const target = slotId(index);
-          const anchored = level.anchorFirst && index === 0;
-          const placedStage = anchored ? stage : openStages.find((candidate) => placed.get(candidate.id) === target);
-          const label = SLOT_LABELS[index] ?? strings.slot1;
-          return (
-            <li key={target} className='lc-slot-step' aria-label={t(label)}>
-              <div
-                className='lc-slot'
-                data-cycle-slot={index}
-                data-filled={placedStage !== undefined}
-                data-hint={!anchored && hint?.target === target}
-                onPointerEnter={() => void kit.speakLabel(label)}
-                {...(anchored ? {} : carry.target(target))}
-              >
-                <span className='lc-slot-num' aria-hidden='true'>
-                  {t(numberHandle(index + 1))}
-                </span>
-                {placedStage !== undefined && (
-                  <span className='lc-placed' data-placed-stage={placedStage.id}>
-                    <StageVisualView stage={placedStage} />
-                    {showLabels && <span className='lc-card-label'>{t(stageName(placedStage.id))}</span>}
-                  </span>
+        <ul ref={attachTray} className='lc-tray' aria-label={t(strings.trayLabel)}>
+          {level.tray.map((id) => {
+            const stage = stageById.get(id);
+            if (stage === undefined) return null;
+            return (
+              <li key={id} className='lc-tray-spot'>
+                {!placed.has(id) && (
+                  <button
+                    type='button'
+                    className='lc-card'
+                    data-stage={id}
+                    data-hint={hint?.item === id}
+                    aria-label={t(stageName(id))}
+                    onPointerEnter={() => void kit.speakLabel(stageName(id))}
+                    onFocus={() => void kit.speakLabel(stageName(id))}
+                    {...carry.item(id)}
+                  >
+                    <StageVisualView stage={stage} />
+                    {showLabels && <span className='lc-card-label'>{t(stageName(id))}</span>}
+                  </button>
                 )}
-              </div>
-              {(index < level.stages.length - 1 || level.loop) && (
-                <svg className='lc-arrow' viewBox='0 0 32 24' aria-hidden='true' focusable='false'>
-                  {index < level.stages.length - 1 ? (
-                    <path
-                      d='M4 12h20m-7-7 7 7-7 7'
-                      fill='none'
-                      stroke='currentColor'
-                      strokeWidth='3.5'
-                      strokeLinecap='round'
-                      strokeLinejoin='round'
-                    />
-                  ) : (
-                    <path
-                      d='M6 16c12 4 20-2 18-10-2-6-10-6-14-1m0-5v6h6'
-                      fill='none'
-                      stroke='currentColor'
-                      strokeWidth='3'
-                      strokeLinecap='round'
-                      strokeLinejoin='round'
-                    />
+              </li>
+            );
+          })}
+        </ul>
+
+        <ol className='lc-slots' aria-label={t(strings.slotsLabel)}>
+          {level.stages.map((stage, index) => {
+            const target = slotId(index);
+            const anchored = level.anchorFirst && index === 0;
+            const placedStage = anchored ? stage : openStages.find((candidate) => placed.get(candidate.id) === target);
+            const label = SLOT_LABELS[index] ?? strings.slot1;
+            return (
+              <li key={target} className='lc-slot-step' aria-label={t(label)}>
+                <div
+                  className='lc-slot'
+                  data-cycle-slot={index}
+                  data-filled={placedStage !== undefined}
+                  data-hint={!anchored && hint?.target === target}
+                  onPointerEnter={() => void kit.speakLabel(label)}
+                  {...(anchored ? {} : carry.target(target))}
+                >
+                  <span className='lc-slot-num' aria-hidden='true'>
+                    {t(numberHandle(index + 1))}
+                  </span>
+                  {placedStage !== undefined && (
+                    <span className='lc-placed' data-placed-stage={placedStage.id}>
+                      <StageVisualView stage={placedStage} />
+                      {showLabels && <span className='lc-card-label'>{t(stageName(placedStage.id))}</span>}
+                    </span>
                   )}
-                </svg>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                </div>
+                {(index < level.stages.length - 1 || level.loop) && (
+                  <svg className='lc-arrow' viewBox='0 0 32 24' aria-hidden='true' focusable='false'>
+                    {index < level.stages.length - 1 ? (
+                      <path
+                        d='M4 12h20m-7-7 7 7-7 7'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeWidth='3.5'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                      />
+                    ) : (
+                      <path
+                        d='M6 16c12 4 20-2 18-10-2-6-10-6-14-1m0-5v6h6'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeWidth='3'
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                      />
+                    )}
+                  </svg>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }
@@ -217,48 +219,50 @@ function CompareView({ level, kit }: { level: CompareLevel; kit: ActivityKit }) 
 
   return (
     <div className='lc-compare-stage' data-mode='compare' data-resting={round.resting}>
-      <div className='lc-compare-boards'>
-        {[left, right].map((cycle) => (
-          <section key={cycle.id} className='lc-cycle-panel' aria-label={t(CYCLE_NAMES[cycle.id])}>
-            <h2 className='lc-panel-title'>{t(CYCLE_NAMES[cycle.id])}</h2>
-            <ol className='lc-panel-strip'>
-              {cycle.fullStages.map((stage, idx) => (
-                <li key={stage.id} className='lc-panel-stage'>
-                  <span className='lc-panel-pic'>
-                    <StageVisualView stage={stage} />
-                  </span>
-                  <span className='lc-panel-name'>{t(stageName(stage.id))}</span>
-                  {idx < cycle.fullStages.length - 1 && (
-                    <svg className='lc-mini-arrow' viewBox='0 0 20 16' aria-hidden='true' focusable='false'>
-                      <path
-                        d='M2 8h13m-5-5 5 5-5 5'
-                        fill='none'
-                        stroke='currentColor'
-                        strokeWidth='2.5'
-                        strokeLinecap='round'
-                        strokeLinejoin='round'
-                      />
-                    </svg>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
-        ))}
+      <div className='lc-compare-layout'>
+        <div className='lc-compare-boards'>
+          {[left, right].map((cycle) => (
+            <section key={cycle.id} className='lc-cycle-panel' aria-label={t(CYCLE_NAMES[cycle.id])}>
+              <h2 className='lc-panel-title'>{t(CYCLE_NAMES[cycle.id])}</h2>
+              <ol className='lc-panel-strip'>
+                {cycle.fullStages.map((stage, idx) => (
+                  <li key={stage.id} className='lc-panel-stage'>
+                    <span className='lc-panel-pic'>
+                      <StageVisualView stage={stage} />
+                    </span>
+                    <span className='lc-panel-name'>{t(stageName(stage.id))}</span>
+                    {idx < cycle.fullStages.length - 1 && (
+                      <svg className='lc-mini-arrow' viewBox='0 0 20 16' aria-hidden='true' focusable='false'>
+                        <path
+                          d='M2 8h13m-5-5 5 5-5 5'
+                          fill='none'
+                          stroke='currentColor'
+                          strokeWidth='2.5'
+                          strokeLinecap='round'
+                          strokeLinejoin='round'
+                        />
+                      </svg>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+
+        <p className='lc-compare-q'>{t(question)}</p>
+
+        <ChoiceRow
+          kind='sentence'
+          label={t(strings.answersLabel)}
+          items={level.choices.map((key) => {
+            const handle = compareOption(level.compareId, key);
+            return { key, content: t(handle), say: [handle] };
+          })}
+          round={round}
+          kit={kit}
+        />
       </div>
-
-      <p className='lc-compare-q'>{t(question)}</p>
-
-      <ChoiceRow
-        kind='sentence'
-        label={t(strings.answersLabel)}
-        items={level.choices.map((key) => {
-          const handle = compareOption(level.compareId, key);
-          return { key, content: t(handle), say: [handle] };
-        })}
-        round={round}
-        kit={kit}
-      />
     </div>
   );
 }
