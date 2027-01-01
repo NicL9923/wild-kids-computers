@@ -79,6 +79,23 @@ function splitTensOnes(n: number): number[] {
   return ones === 0 ? [tens] : [tens, ones];
 }
 
+/**
+ * Visual track shares for the parts of a split side. Draws tens visibly larger than ones in
+ * rough proportion while keeping the smallest part at least ~28% so its expression and partial
+ * product stay readable across a table.
+ */
+export function proportionalShares(parts: readonly number[]): number[] {
+  if (parts.length <= 1) return parts.map(() => 1);
+  const total = parts.reduce((sum, part) => sum + part, 0);
+  if (total <= 0) return parts.map(() => 1 / parts.length);
+  const MIN_SHARE = 0.27;
+  const raw = parts.map((part) => part / total);
+  // Blend true proportion with an equal floor so ratios stay strictly monotonic and never tiny.
+  const floorWeight = MIN_SHARE * parts.length;
+  const flex = Math.max(0, 1 - floorWeight);
+  return raw.map((fraction) => MIN_SHARE + fraction * flex);
+}
+
 const FRACTION_PROBLEMS: readonly {
   readonly aNum: number;
   readonly aDen: number;
@@ -167,29 +184,40 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Sp
   const partChoices =
     missingCell === null
       ? []
-      : pickChoices(
-          random,
-          missingCell.product,
-          4,
-          [
-            missingCell.rowPart + missingCell.colPart,
-            missingCell.product + missingCell.rowPart,
-            missingCell.product - missingCell.rowPart,
-            missingCell.product + 10,
-            missingCell.product - 10,
-          ].filter((v) => v >= 2 && v <= 999),
-          nearby(missingCell.product, 12, 2, 999),
-        );
+      : (() => {
+          const { rowPart, colPart, product } = missingCell;
+          const bothTens = rowPart % 10 === 0 && colPart % 10 === 0;
+          const oneTen = rowPart % 10 === 0 || colPart % 10 === 0;
+          const step = bothTens ? 10 : oneTen ? 5 : 1;
+          const traps = [
+            rowPart + colPart,
+            product + rowPart,
+            product - rowPart,
+            product + colPart,
+            product - colPart,
+            product + 10,
+            product - 10,
+          ].filter((v) => v >= 2 && v <= 999);
+          const roundPool =
+            step > 1
+              ? Array.from({ length: 10 }, (_, i) => product + (i - 5) * step).filter(
+                  (v) => v !== product && v >= 2 && v <= 999,
+                )
+              : nearby(product, 10, 2, 999);
+          return pickChoices(random, product, 4, traps, roundPool, nearby(product, 16, 2, 999));
+        })();
 
+  // Every total choice must be strictly bigger than the largest single box so none looks absurd.
+  const minTotal = Math.max(10, Math.max(...cells.map((cell) => cell.product)) + 1);
   // Classic 2x2 mistake: multiplying only tens×tens + ones×ones and skipping the cross terms.
   const cornersOnly =
     rowParts.length === 2 && colParts.length === 2
       ? (rowParts[0] ?? 0) * (colParts[0] ?? 0) + (rowParts[1] ?? 0) * (colParts[1] ?? 0)
       : answer - 10;
   const totalTraps = [cornersOnly, answer - 10, answer + 10, answer - 20, answer + 20, answer - 2, answer + 2].filter(
-    (v) => v >= 10 && v <= 999,
+    (v) => v >= minTotal && v <= 999,
   );
-  const choices = pickChoices(random, answer, 4, totalTraps, nearby(answer, 25, 10, 999));
+  const choices = pickChoices(random, answer, 4, totalTraps, nearby(answer, 25, minTotal, 999));
 
   return {
     mode: 'whole',

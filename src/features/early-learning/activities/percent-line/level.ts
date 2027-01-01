@@ -81,11 +81,21 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Pe
   const { percent, whole, part } = picked;
 
   if (tier.mode === 'find-percent') {
-    const traps = [part, 100 - percent, percent + 10, percent - 10, percent + 25, percent - 25].filter(
+    const traps = [
+      part % 5 === 0 && part >= 5 && part <= 95 && Math.abs(part - percent) <= 40 ? part : -1,
+      percent >= 25 && percent <= 75 ? 100 - percent : -1,
+      percent + 10,
+      percent - 10,
+      percent + 20,
+      percent - 20,
+      percent + 25,
+      percent - 25,
+    ].filter((v) => v >= 5 && v <= 95);
+    const nearPool = [percent - 15, percent - 5, percent + 5, percent + 15, percent - 30, percent + 30].filter(
       (v) => v >= 5 && v <= 95,
     );
     const pool = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95];
-    const choices = pickChoices(random, percent, 4, traps, pool);
+    const choices = pickChoices(random, percent, 4, traps, nearPool, pool);
     return {
       mode: 'find-percent',
       percent,
@@ -99,10 +109,24 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Pe
   }
 
   if (tier.mode === 'find-whole') {
-    const traps = [part * 2, part * 4, part * 5, part * 10, whole - 20, whole + 20, whole - 40, whole + 40].filter(
-      (v) => v >= 10 && v <= 500,
+    // The 100% whole must always be strictly larger than the known part.
+    const minWhole = part + 1;
+    const maxWhole = Math.min(600, Math.max(whole * 2, whole + 80));
+    const step = whole % 20 === 0 ? 20 : 10;
+    const traps = [
+      part * 2,
+      part * 4,
+      part * 5,
+      part * 10,
+      whole - step,
+      whole + step,
+      whole - step * 2,
+      whole + step * 2,
+    ].filter((v) => v >= minWhole && v <= maxWhole);
+    const roundPool = Array.from({ length: 12 }, (_, i) => whole + (i - 5) * step).filter(
+      (v) => v !== whole && v >= minWhole && v <= maxWhole,
     );
-    const choices = pickChoices(random, whole, 4, traps, nearby(whole, 30, 10, 500));
+    const choices = pickChoices(random, whole, 4, traps, roundPool, nearby(whole, 30, minWhole, maxWhole));
     return {
       mode: 'find-whole',
       percent,
@@ -115,11 +139,25 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Pe
     };
   }
 
-  // `find-part`: include `percent` itself as a plausible trap when distinct from `part`!
-  const traps = [percent, whole - part, part + 10, part - 10, Math.round(whole / 2), Math.round(whole / 4)].filter(
-    (v) => v >= 2 && v <= 400,
+  // `find-part`: every wrong choice must lie strictly between 0 and `whole` and stay in scale.
+  const minPart = 1;
+  const maxPart = whole - 1;
+  const step = whole >= 40 && part % 10 === 0 ? 10 : whole >= 40 && part % 5 === 0 ? 5 : 2;
+  const traps = [
+    // Include `percent` itself as a classic trap only when it is strictly below `whole` and plausible.
+    percent < whole && Math.abs(percent - part) <= Math.max(30, whole * 0.45) ? percent : -1,
+    percent >= 25 && percent <= 75 ? whole - part : -1,
+    part + step,
+    part - step,
+    part + step * 2,
+    part - step * 2,
+    Math.abs(Math.round(whole / 2) - part) <= Math.max(30, whole * 0.4) ? Math.round(whole / 2) : -1,
+    Math.abs(Math.round(whole / 4) - part) <= Math.max(30, whole * 0.4) ? Math.round(whole / 4) : -1,
+  ].filter((v) => v >= minPart && v <= maxPart);
+  const roundPool = Array.from({ length: 12 }, (_, i) => part + (i - 5) * step).filter(
+    (v) => v !== part && v >= minPart && v <= maxPart,
   );
-  const choices = pickChoices(random, part, 4, traps, nearby(part, 12, 2, 400));
+  const choices = pickChoices(random, part, 4, traps, roundPool, nearby(part, 12, minPart, maxPart));
   return {
     mode: 'find-part',
     percent,
