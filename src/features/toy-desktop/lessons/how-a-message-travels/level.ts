@@ -41,23 +41,18 @@ export interface MessageTravelLevel {
 }
 
 /**
- * Computes arrival order from the routes each packet took. Longer routes arrive later, and if all
- * packets still happened to land in exact 1..N order, swaps the first two so the child always
- * experiences reassembling out-of-order packets.
+ * Computes the true arrival order from the routes each packet took. Longer routes arrive later,
+ * and packets on routes with equal hops stay in the order they were sent.
  */
 export function arrivalOrder(
   sent: readonly { readonly num: number; readonly hops: number; readonly order: number }[],
 ): number[] {
-  const ordered = [...sent].toSorted((a, b) => a.hops - b.hops || a.order - b.order).map((entry) => entry.num);
-  const inExactOrder = ordered.every((num, idx) => num === idx + 1);
-  if (inExactOrder && ordered.length >= 2) {
-    const first = ordered[0];
-    const second = ordered[1];
-    if (first !== undefined && second !== undefined) {
-      return [second, first, ...ordered.slice(2)];
-    }
-  }
-  return ordered;
+  return [...sent].toSorted((a, b) => a.hops - b.hops || a.order - b.order).map((entry) => entry.num);
+}
+
+/** True when `order` is strictly 1, 2, ..., N with no inversions. */
+export function isInSequenceOrder(order: readonly number[]): boolean {
+  return order.every((num, idx) => num === idx + 1);
 }
 
 export function generateLevel(seed: number, difficulty: number, _band: Band): MessageTravelLevel {

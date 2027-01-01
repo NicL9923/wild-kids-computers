@@ -43,7 +43,7 @@ describe('how-a-message-travels level generator', () => {
     expect(l6.dropPacketNum).not.toBeNull();
   });
 
-  it('delivers packets out of order by route hops', () => {
+  it('delivers packets in true route-hop arrival order without fabricating swaps', () => {
     const order = arrivalOrder([
       { num: 1, hops: 3, order: 0 },
       { num: 2, hops: 1, order: 1 },
@@ -52,14 +52,13 @@ describe('how-a-message-travels level generator', () => {
     ]);
     expect(order).toEqual([2, 4, 1, 3]);
 
-    // Even if all packets took equal hops, arrivalOrder guarantees scrambled order.
-    const sameHops = arrivalOrder([
+    // When faster routes carry earlier packets or all hops are equal, packets stay honestly in 1..N order.
+    const inOrder = arrivalOrder([
       { num: 1, hops: 1, order: 0 },
       { num: 2, hops: 1, order: 1 },
       { num: 3, hops: 1, order: 2 },
-      { num: 4, hops: 1, order: 3 },
+      { num: 4, hops: 3, order: 3 },
     ]);
-    expect(sameHops).not.toEqual([1, 2, 3, 4]);
-    expect([...sameHops].toSorted((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+    expect(inOrder).toEqual([1, 2, 3, 4]);
   });
 });

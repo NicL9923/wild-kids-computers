@@ -19,7 +19,7 @@ export default defineActivity<ToyWebLevel>({
     'band-9-12': { min: 2, max: 7, past: 8 },
   },
   roundsPerSession: 4,
-  questionKey: (level) => `${level.mode}:${level.feedTopic ?? level.topicId ?? level.targetPage}`,
+  questionKey: (level) => `${level.mode}:${level.feedTopic ?? level.topicId ?? level.targetPage}:${level.targetPage}`,
   generateLevel,
   instruction: strings.instruction,
   load: () => import('./TheToyWebActivity.tsx'),

@@ -243,4 +243,92 @@ describe('TheToyWebActivity', () => {
 
     expect(document.querySelector('[data-browser-page]')?.getAttribute('data-browser-page')).toBe(`search:${topicId}`);
   });
+
+  it('completes a level 8 search-download round from typed search through Downloads', () => {
+    const level = (() => {
+      for (let seed = 1; seed <= 100; seed += 1) {
+        const candidate = generateLevel(seed, 8, 'band-9-12');
+        if (candidate.mode === 'search-download' && candidate.topicId !== null) return candidate;
+      }
+      throw new Error('No level 8 search-download seed found');
+    })();
+    const fake = setup(level, 'band-9-12');
+
+    const input = document.querySelector<HTMLInputElement>('.td-browser-address-input');
+    const go = document.querySelector<HTMLElement>('[data-browser-go]');
+    if (input === null || go === null || level.topicId === null) throw new Error('missing controls');
+    fireEvent.change(input, { target: { value: level.topicId } });
+    fireEvent.click(go);
+
+    const helpful = document.querySelector<HTMLElement>(`[data-browser-result="${level.targetPage}"]`);
+    if (helpful === null) throw new Error('missing helpful result');
+    fireEvent.click(helpful);
+
+    const download = document.querySelector<HTMLElement>('[data-browser-download]');
+    if (download === null) throw new Error('missing download button');
+    fireEvent.click(download);
+
+    const filesIcon = document.querySelector<HTMLElement>('[data-desktop-icon="app:file-explorer"]');
+    if (filesIcon === null) throw new Error('missing Files icon');
+    fireEvent.click(filesIcon);
+
+    const downloads = document.querySelector<HTMLElement>('[data-item="Downloads"] .td-item-open');
+    if (downloads === null) throw new Error('missing Downloads folder');
+    fireEvent.click(downloads);
+
+    const note = document.querySelector<HTMLElement>(`[data-item="${level.downloadName ?? ''}"] .td-item-open`);
+    if (note === null) throw new Error('missing downloaded note');
+    fireEvent.click(note);
+
+    act(() => {
+      fake.scheduler.advance(LESSON_DONE_PAUSE_MS);
+    });
+    expect(fake.roundComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('completes a level 8 feed-and-tab round from Start through Videos and a new tab', () => {
+    const level = (() => {
+      for (let seed = 1; seed <= 100; seed += 1) {
+        const candidate = generateLevel(seed, 8, 'band-9-12');
+        if (candidate.mode === 'feed-and-tab' && candidate.feedTopic !== null) return candidate;
+      }
+      throw new Error('No level 8 feed-and-tab seed found');
+    })();
+    const fake = setup(level, 'band-9-12');
+    const topic = level.feedTopic;
+    if (topic === null) throw new Error('missing feedTopic');
+    const otherTopic = topic === 'animals' ? 'space' : 'animals';
+
+    const videosLink = document.querySelector<HTMLElement>('[data-browser-link="videos"]');
+    if (videosLink === null) throw new Error('missing videos link');
+    fireEvent.click(videosLink);
+
+    const topicBtn = document.querySelector<HTMLElement>(
+      `[data-testid="browser-all-topics"] [data-browse-topic="${topic}"]`,
+    );
+    if (topicBtn === null) throw new Error('missing topic button');
+    fireEvent.click(topicBtn);
+    fireEvent.click(topicBtn);
+
+    const otherBtn = document.querySelector<HTMLElement>(
+      `[data-testid="browser-all-topics"] [data-browse-topic="${otherTopic}"]`,
+    );
+    if (otherBtn === null) throw new Error('missing other topic button');
+    fireEvent.click(otherBtn);
+
+    const newTab = document.querySelector<HTMLElement>('[data-browser-new-tab]');
+    if (newTab === null) throw new Error('missing new tab button');
+    fireEvent.click(newTab);
+
+    const input = document.querySelector<HTMLInputElement>('.td-browser-address-input');
+    const go = document.querySelector<HTMLElement>('[data-browser-go]');
+    if (input === null || go === null) throw new Error('missing address bar');
+    fireEvent.change(input, { target: { value: level.targetPage } });
+    fireEvent.click(go);
+
+    act(() => {
+      fake.scheduler.advance(LESSON_DONE_PAUSE_MS);
+    });
+    expect(fake.roundComplete).toHaveBeenCalledTimes(1);
+  });
 });

@@ -184,27 +184,63 @@ export function generateLevel(
   }
 
   if (level === 4) {
-    // Nearby lower-wage job beats distant higher-wage job on effective hourly rate when commute hours count.
+    // Compare effective hourly rate across varied wages, hours, commute costs, and commute times.
+    // Either the nearby lower-wage job or the farther higher-wage job can earn more per committed hour.
+    const l4Hours = rng.pick([20, 24, 25, 30, 35]);
+    const nearbyWins = rng.pick([true, false]);
+    const nearbyRate = nearbyWins ? rng.pick([1_600, 1_750, 1_800, 1_900]) : rng.pick([1_500, 1_600, 1_700]);
+    const nearbyCommuteCost = nearbyWins ? rng.pick([3_000, 4_000, 5_000]) : rng.pick([4_000, 5_000, 6_000]);
+    const nearbyCommuteHours = nearbyWins ? rng.pick([1, 2, 3]) : rng.pick([2, 3]);
     const nearby = buildOffer({
       id: swap ? 'B' : 'A',
       employer: swap ? empB : empA,
-      hourlyRateCents: 1_800,
-      hoursPerWeek: 25,
+      hourlyRateCents: nearbyRate,
+      hoursPerWeek: l4Hours,
       healthBenefitCents: 0,
-      commuteCostCents: 4_000,
-      commuteHoursPerWeek: 2,
+      commuteCostCents: nearbyCommuteCost,
+      commuteHoursPerWeek: nearbyCommuteHours,
       schedule: 'fixed',
     });
-    const distant = buildOffer({
+
+    let distantRate = nearbyWins ? nearbyRate + rng.pick([150, 200, 250]) : nearbyRate + rng.pick([400, 500, 600]);
+    const distantCommuteCost = nearbyWins ? rng.pick([16_000, 18_000, 22_000]) : rng.pick([10_000, 12_000, 14_000]);
+    let distantCommuteHours = nearbyWins ? rng.pick([8, 10, 12]) : rng.pick([4, 5, 6]);
+    let distant = buildOffer({
       id: swap ? 'A' : 'B',
       employer: swap ? empA : empB,
-      hourlyRateCents: 2_000,
-      hoursPerWeek: 25,
+      hourlyRateCents: distantRate,
+      hoursPerWeek: l4Hours,
       healthBenefitCents: 0,
-      commuteCostCents: 18_000,
-      commuteHoursPerWeek: 10,
+      commuteCostCents: distantCommuteCost,
+      commuteHoursPerWeek: distantCommuteHours,
       schedule: 'fixed',
     });
+    if (nearbyWins && nearby.effectiveHourlyCents - distant.effectiveHourlyCents < 50) {
+      distantCommuteHours += 4;
+      distant = buildOffer({
+        id: distant.id,
+        employer: distant.employer,
+        hourlyRateCents: distantRate,
+        hoursPerWeek: l4Hours,
+        healthBenefitCents: 0,
+        commuteCostCents: distantCommuteCost + 4_000,
+        commuteHoursPerWeek: distantCommuteHours,
+        schedule: 'fixed',
+      });
+    } else if (!nearbyWins && distant.effectiveHourlyCents - nearby.effectiveHourlyCents < 50) {
+      distantRate += 150;
+      distant = buildOffer({
+        id: distant.id,
+        employer: distant.employer,
+        hourlyRateCents: distantRate,
+        hoursPerWeek: l4Hours,
+        healthBenefitCents: 0,
+        commuteCostCents: distantCommuteCost,
+        commuteHoursPerWeek: distantCommuteHours,
+        schedule: 'fixed',
+      });
+    }
+
     const offerA = nearby.id === 'A' ? nearby : distant;
     const offerB = nearby.id === 'B' ? nearby : distant;
     const answer = offerA.effectiveHourlyCents > offerB.effectiveHourlyCents ? 'offer-a-rate' : 'offer-b-rate';
@@ -222,25 +258,117 @@ export function generateLevel(
     };
   }
 
-  // Level 5 (past): Schedule fit + total value trade-off.
+  // Level 5 (past): Schedule fit + total monthly value trade-off across three realistic cases.
+  const l5Hours = rng.pick([20, 24, 25, 28, 30]);
+  const caseKind = rng.pick(['one-fits', 'both-fit', 'neither-fits'] as const);
+  const baseRate = rng.pick([1_600, 1_700, 1_750, 1_800, 1_900]);
+
+  if (caseKind === 'neither-fits') {
+    const first = buildOffer({
+      id: swap ? 'B' : 'A',
+      employer: swap ? empB : empA,
+      hourlyRateCents: baseRate,
+      hoursPerWeek: l5Hours,
+      healthBenefitCents: rng.pick([10_000, 15_000, 20_000]),
+      commuteCostCents: rng.pick([5_000, 7_000, 9_000]),
+      commuteHoursPerWeek: rng.pick([2, 3]),
+      schedule: 'evenings',
+    });
+    const second = buildOffer({
+      id: swap ? 'A' : 'B',
+      employer: swap ? empA : empB,
+      hourlyRateCents: baseRate + rng.pick([100, 200]),
+      hoursPerWeek: l5Hours,
+      healthBenefitCents: rng.pick([0, 10_000]),
+      commuteCostCents: rng.pick([10_000, 14_000, 16_000]),
+      commuteHoursPerWeek: rng.pick([5, 6, 7]),
+      schedule: 'evenings',
+    });
+    const offerA = first.id === 'A' ? first : second;
+    const offerB = first.id === 'B' ? first : second;
+    return {
+      difficulty: level,
+      offerA,
+      offerB,
+      ask: 'schedule-fit',
+      amountAnswer: null,
+      amountChoices: [],
+      deltaAnswerId: null,
+      deltaChoices: [],
+      keyAnswer: 'neither-fits',
+      keyChoices: rng.shuffle(['offer-a-fixed', 'offer-b-fixed', 'neither-fits']),
+    };
+  }
+
+  if (caseKind === 'both-fit') {
+    const withBenefit = buildOffer({
+      id: swap ? 'B' : 'A',
+      employer: swap ? empB : empA,
+      hourlyRateCents: baseRate,
+      hoursPerWeek: l5Hours,
+      healthBenefitCents: rng.pick([15_000, 20_000, 25_000]),
+      commuteCostCents: rng.pick([4_000, 6_000, 8_000]),
+      commuteHoursPerWeek: rng.pick([2, 3]),
+      schedule: 'fixed',
+    });
+    let higherWage = buildOffer({
+      id: swap ? 'A' : 'B',
+      employer: swap ? empA : empB,
+      hourlyRateCents: baseRate + rng.pick([100, 200, 300]),
+      hoursPerWeek: l5Hours,
+      healthBenefitCents: rng.pick([0, 5_000]),
+      commuteCostCents: rng.pick([10_000, 14_000, 18_000]),
+      commuteHoursPerWeek: rng.pick([4, 5, 6]),
+      schedule: 'fixed',
+    });
+    if (Math.abs(withBenefit.totalMonthlyValueCents - higherWage.totalMonthlyValueCents) < 5_000) {
+      const nudgeCommute = withBenefit.totalMonthlyValueCents >= higherWage.totalMonthlyValueCents ? 10_000 : -6_000;
+      higherWage = buildOffer({
+        id: higherWage.id,
+        employer: higherWage.employer,
+        hourlyRateCents: higherWage.hourlyRateCents,
+        hoursPerWeek: l5Hours,
+        healthBenefitCents: higherWage.healthBenefitCents,
+        commuteCostCents: Math.max(2_000, higherWage.commuteCostCents + nudgeCommute),
+        commuteHoursPerWeek: higherWage.commuteHoursPerWeek,
+        schedule: 'fixed',
+      });
+    }
+    const offerA = withBenefit.id === 'A' ? withBenefit : higherWage;
+    const offerB = withBenefit.id === 'B' ? withBenefit : higherWage;
+    const answer = offerA.totalMonthlyValueCents > offerB.totalMonthlyValueCents ? 'offer-a-fixed' : 'offer-b-fixed';
+    return {
+      difficulty: level,
+      offerA,
+      offerB,
+      ask: 'schedule-fit',
+      amountAnswer: null,
+      amountChoices: [],
+      deltaAnswerId: null,
+      deltaChoices: [],
+      keyAnswer: answer,
+      keyChoices: rng.shuffle(['offer-a-fixed', 'offer-b-fixed', 'neither-fits']),
+    };
+  }
+
   const fits = buildOffer({
     id: swap ? 'B' : 'A',
     employer: swap ? empB : empA,
-    hourlyRateCents: 1_750,
-    hoursPerWeek: 24,
-    healthBenefitCents: 15_000,
-    commuteCostCents: 5_000,
-    commuteHoursPerWeek: 2,
+    hourlyRateCents: baseRate,
+    hoursPerWeek: l5Hours,
+    healthBenefitCents: rng.pick([10_000, 15_000, 20_000]),
+    commuteCostCents: rng.pick([4_000, 5_000, 7_000]),
+    commuteHoursPerWeek: rng.pick([2, 3]),
     schedule: 'fixed',
   });
   const conflicts = buildOffer({
     id: swap ? 'A' : 'B',
     employer: swap ? empA : empB,
-    hourlyRateCents: 1_900,
-    hoursPerWeek: 24,
-    healthBenefitCents: 0,
-    commuteCostCents: 14_000,
-    commuteHoursPerWeek: 6,
+    hourlyRateCents: baseRate + rng.pick([150, 200, 250]),
+    hoursPerWeek: l5Hours,
+    healthBenefitCents: rng.pick([0, 10_000]),
+    commuteCostCents: rng.pick([10_000, 14_000, 16_000]),
+    commuteHoursPerWeek: rng.pick([5, 6, 7]),
     schedule: 'evenings',
   });
   const offerA = fits.id === 'A' ? fits : conflicts;

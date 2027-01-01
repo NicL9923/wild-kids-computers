@@ -37,7 +37,7 @@ export const strings = defineStrings('compare-two-offers', {
     text: 'Count commute hours as part of your weekly time committed to the job. Tap the offer letter that pays more per committed hour.',
   },
   qFullTradeoff: {
-    text: 'Jordan has evening classes three nights a week. Tap the offer letter that fits fixed daytime shifts with strong monthly value.',
+    text: 'Jordan has evening classes three nights a week. Tap the offer letter that fits daytime shifts with higher total monthly value, or choose Neither if both conflict.',
   },
   tapLetterHint: { text: 'Tap Offer A or Offer B directly above.', silent: 'decorative' },
   byWord: { text: 'by', silent: 'decorative' },
@@ -53,7 +53,7 @@ export const strings = defineStrings('compare-two-offers', {
     text: 'You picked the right offer. Subtract the two monthly totals again to find the exact difference.',
   },
   whyRateWrongOffer: {
-    text: 'That offer has a higher sticker wage, yet its longer commute lowers what you earn per committed hour.',
+    text: 'Divide 4-week pay minus commute cost by total work plus commute hours. The other offer earns more per committed hour.',
   },
   whyRateNotEqual: {
     text: 'Divide 4-week pay minus commute cost by total work plus commute hours. One offer pays clearly more.',
@@ -61,8 +61,14 @@ export const strings = defineStrings('compare-two-offers', {
   whyScheduleWrongOffer: {
     text: 'Rotating evening shifts conflict with Jordan having evening classes three nights a week.',
   },
+  whyScheduleBothConflict: {
+    text: 'Both offer letters require rotating evening shifts, so neither fits around Jordan having evening classes.',
+  },
+  whyScheduleBothFitLowerValue: {
+    text: 'Both offers fit daytime shifts. Add 4-week gross pay plus health benefits minus commute cost to see which totals more.',
+  },
   whyScheduleOneFits: {
-    text: 'One of the two offer letters lists fixed daytime shifts that fit around evening classes.',
+    text: 'At least one offer letter lists fixed daytime shifts that fit around evening classes.',
   },
   explainNetA: { text: 'Multiply hourly pay by weekly hours times 4 weeks, then subtract the monthly commute cost.' },
   explainCompareNet: {
