@@ -90,7 +90,7 @@
     border-radius: var(--wk-radius-round);
     background: var(--wk-color-surface);
     color: var(--wk-color-text);
-    font-size: var(--wk-text-body);
+    font-size: var(--wk-text-title);
     font-weight: var(--wk-font-weight-bold);
   }
 
@@ -113,7 +113,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--wk-space-item);
+    gap: min(var(--wk-space-container), 2.6vh);
     width: 100%;
     height: 100%;
     padding: var(--wk-space-item) var(--wk-space-container);
@@ -125,7 +125,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--wk-space-item);
-    max-width: 780px;
+    max-width: 920px;
     padding: calc(var(--wk-space-unit) * 2) var(--wk-space-container);
     border: var(--wk-border-width) solid var(--wk-color-divider);
     border-radius: var(--wk-radius-card);
@@ -134,8 +134,8 @@
 
   .dp-slip-avatar {
     flex: none;
-    width: var(--wk-target-min);
-    height: var(--wk-target-min);
+    width: min(calc(var(--wk-target-min) * 1.5), 11vh);
+    height: min(calc(var(--wk-target-min) * 1.5), 11vh);
   }
 
   .dp-slip-prompt {
@@ -155,12 +155,12 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    max-width: 880px;
+    max-width: 1080px;
   }
 
   .dp-slip-steps[data-layout='column'] {
     flex-direction: column;
-    width: min(100%, 640px);
+    width: min(100%, 760px);
   }
 
   .dp-slip-step {
@@ -169,13 +169,13 @@
     justify-content: space-between;
     gap: var(--wk-space-item);
     min-width: var(--wk-target-min);
-    min-height: var(--wk-target-min);
+    min-height: max(var(--wk-target-min), min(calc(var(--wk-target-min) * 1.35), 10vh));
     padding: calc(var(--wk-space-unit) * 2) var(--wk-space-container);
     border: var(--wk-border-width) solid var(--wk-color-border);
     border-radius: var(--wk-radius-control);
     background: var(--wk-color-surface);
     color: var(--wk-color-text);
-    font-size: var(--wk-text-body);
+    font-size: var(--wk-text-title);
     font-weight: var(--wk-font-weight-bold);
     line-height: var(--wk-line-height-tight);
     box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-secondary-base);
@@ -241,7 +241,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--wk-space-item);
-    max-width: 880px;
+    max-width: 1080px;
   }
 
   .dp-slip-fix {
@@ -249,13 +249,13 @@
     align-items: center;
     justify-content: center;
     min-width: var(--wk-target-min);
-    min-height: var(--wk-target-min);
+    min-height: max(var(--wk-target-min), min(calc(var(--wk-target-min) * 1.35), 10vh));
     padding: calc(var(--wk-space-unit) * 2) var(--wk-space-container);
     border: var(--wk-border-width) solid var(--wk-color-primary);
     border-radius: var(--wk-radius-control);
     background: var(--wk-color-surface);
     color: var(--wk-color-text);
-    font-size: var(--wk-text-body);
+    font-size: var(--wk-text-title);
     font-weight: var(--wk-font-weight-bold);
     box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-primary-base);
     cursor: pointer;
