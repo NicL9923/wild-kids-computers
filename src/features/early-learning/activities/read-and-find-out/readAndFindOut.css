@@ -277,3 +277,40 @@
     padding-block: 0;
   }
 }
+
+/*
+ * A roomy stage opens the lines up, so the ring around the sentence being read or pointed out never
+ * crosses the line above, and lets a short story grow into the space.
+ */
+@container (min-height: 621px) {
+  .rf-stage {
+    gap: var(--wk-space-container);
+  }
+
+  .rf-story {
+    padding-block: var(--wk-space-container);
+    line-height: 1.5;
+  }
+
+  .rf-stage[data-kind='short'] .rf-story {
+    font-size: clamp(var(--wk-text-title), 3.6cqh, calc(var(--wk-text-title) * 1.4));
+    line-height: 1.7;
+  }
+
+  .rf-stage[data-kind='short'] .rf-story p[data-lit='true'] {
+    outline-offset: -2px;
+  }
+
+  .rf-picture {
+    width: 16cqh;
+    height: 16cqh;
+  }
+
+  .rf-question {
+    font-size: var(--wk-text-title);
+  }
+
+  .rf-stage .el-choices[data-kind='sentence'] .el-choice {
+    padding-block: var(--wk-space-item);
+  }
+}
