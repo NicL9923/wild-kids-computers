@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 import type { Page } from '../../core/curriculum/journal.ts';
 import type { TopicId } from '../../core/curriculum/topicIds.ts';
 import { t } from '../../core/strings/defineStrings.ts';
@@ -17,7 +17,8 @@ interface Props {
 
 export function ColoringScreen({ topic, page, save, checkpoint, keepRef }: Props) {
   const { change, hold, keep, failed } = useColoringKeeper(topic);
-  useEffect(() => {
+  // In the same step as the page itself, so nobody can leave a page on screen without saving it.
+  useLayoutEffect(() => {
     keepRef.current = keep;
     return () => {
       keepRef.current = null;
