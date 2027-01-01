@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { documentNames } from '../../src/core/platform/names.ts';
 import { localDateKey } from '../../src/core/storage/progress.ts';
+import { settingsDocument } from '../../src/core/storage/schemas.ts';
 import { GUIDE_LESSON_PATH } from '../../src/features/field-guide/paths.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
@@ -62,6 +63,10 @@ test('growing stepped lessons complete cleanly at band-3-5, band-6-8, and band-9
     await place('whale', 'water');
     await place('sailboat', 'water');
 
+    // The last step says its reason before the practice.
+    await expect(page.locator('[data-step-solved="true"]')).toBeVisible();
+    await page.getByRole('button', { name: strings.next.text, exact: true }).click();
+
     // Step 2: try it for real
     await expect(page.getByText('With a grown-up, find an ocean and some land on a globe.')).toBeVisible();
     await expectAccessible(page);
@@ -99,7 +104,7 @@ test('growing stepped lessons complete cleanly at band-3-5, band-6-8, and band-9
       .toContain('curriculum-anatomy.muscles-band-6-8_s2_w1');
     await page.getByRole('button', { name: 'By pulling it', exact: true }).click();
 
-    // Step 3: try
+    // Step 3: try. This step's reason is the lesson's own, so it is said once, with the practice.
     await expect(page.getByText(/rest a hand on your upper arm/i)).toBeVisible();
     await expectAccessible(page);
   } finally {
@@ -139,6 +144,9 @@ test('growing stepped lessons complete cleanly at band-3-5, band-6-8, and band-9
     await expect(page.getByText(/Two neighbors disagree/i)).toBeVisible();
     await snap(page, 'stepped-9-12-apply');
     await page.getByRole('button', { name: 'The courts', exact: true }).click();
+
+    await expect(page.locator('[data-step-solved="true"]')).toBeVisible();
+    await page.getByRole('button', { name: strings.next.text, exact: true }).click();
 
     // Step 4: try
     await expect(page.getByText(/Draw three columns for lawmakers/i)).toBeVisible();
@@ -285,5 +293,49 @@ test('a restricted lesson stays locked by direct address for younger bands', asy
     await expectAccessible(page);
   } finally {
     await app.close();
+  }
+});
+
+test('offers "Paint it" only while the paint studio is open to the child', async () => {
+  const profile = { ...FIXTURE_PROFILE, band: 'band-3-5' as const };
+  const reachPractice = async (hiddenPlaces: 'paint-studio'[]) => {
+    const app = await launchApp(
+      { band: profile.band, seed: 61 },
+      {
+        documents: {
+          ...savedProfiles([profile], profile.id),
+          [documentNames.settings(profile.id)]: JSON.stringify({
+            ...settingsDocument.defaults(),
+            hiddenModules: { places: hiddenPlaces, groups: [], topics: [] },
+          }),
+        },
+      },
+    );
+    const { page } = app;
+    await waitForHome(page);
+    await page.evaluate(
+      (hash) => {
+        window.location.hash = hash;
+      },
+      `#${GUIDE_LESSON_PATH('drawing', 'thick-and-thin-band-3-5')}`,
+    );
+    await page.getByRole('button', { name: strings.check.text, exact: true }).click();
+    await page.getByRole('button', { name: 'Thick line', exact: true }).click();
+    await expect(page.locator('[data-view="practice"]')).toBeVisible();
+    return app;
+  };
+
+  const open = await reachPractice([]);
+  try {
+    await expect(open.page.getByRole('button', { name: strings.paintIt.text, exact: true })).toBeVisible();
+  } finally {
+    await open.close();
+  }
+  const closed = await reachPractice(['paint-studio']);
+  try {
+    await expect(closed.page.getByText('Paint a thick trunk and thin leaves.')).toBeVisible();
+    await expect(closed.page.getByRole('button', { name: strings.paintIt.text, exact: true })).toHaveCount(0);
+  } finally {
+    await closed.close();
   }
 });

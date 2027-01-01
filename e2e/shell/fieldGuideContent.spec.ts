@@ -61,6 +61,8 @@ test('world map geography lesson renders original SVG maps, places regions, and 
 
     await expect(page.locator('[data-step-kind="choose"]')).toBeVisible();
     await page.getByRole('button', { name: 'Light shirt and sun hat', exact: true }).click();
+    await expect(page.locator('[data-step-solved="true"]')).toBeVisible();
+    await page.getByRole('button', { name: strings.next.text, exact: true }).click();
     await expect(page.getByText(/Find the equator and both poles on a world map/i)).toBeVisible();
     await expectAccessible(page);
   } finally {
@@ -89,6 +91,8 @@ test('fire safety lesson teaches smoke alarm sound, crawling low, and trapped-do
     await expect(page.getByText(/Smoke blocks your door/i)).toBeVisible();
     await snap(page, 'fire-safety-6-8-trapped');
     await page.getByRole('button', { name: 'Shut door, call, signal', exact: true }).click();
+    await expect(page.locator('[data-step-solved="true"]')).toBeVisible();
+    await page.getByRole('button', { name: strings.next.text, exact: true }).click();
     await expect(page.getByText(/test your smoke alarm with a grown-up/i)).toBeVisible();
     await expectAccessible(page);
   } finally {
@@ -184,6 +188,8 @@ test('teen band-13-17 lessons complete cleanly in an adult voice', async () => {
     await expect(page.locator('[data-step-kind="choose"]')).toBeVisible();
     await snap(page, 'teen-money-13-17-apply');
     await page.getByRole('button', { name: 'Spend $40, pay full on time', exact: true }).click();
+    await expect(page.locator('[data-step-solved="true"]')).toBeVisible();
+    await page.getByRole('button', { name: strings.next.text, exact: true }).click();
 
     await expect(page.getByText(/credit rules vary by country and age/i)).toBeVisible();
     await expectAccessible(page);
