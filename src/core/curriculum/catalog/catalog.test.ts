@@ -626,7 +626,7 @@ describe('field guide catalog', () => {
 
   it('keeps every lesson that names genitals or explains reproduction off until a parent opens it', () => {
     const sensitive =
-      /\b(penis|testicles?|scrotum|foreskin|vulva|vagina|vaginal|labia|clitoris|uterus|ovar(y|ies)|sperm|semen|erections?)\b/i;
+      /\b(penis|testicles?|scrotum|foreskin|vulva|vagina|vaginal|labia|clitoris|anus|uterus|cervix|endometrium|fallopian|ovar(y|ies)|ovulation|sperm|semen|seminal|prostate|epididymis|vas deferens|erections?|placenta|umbilical|amniotic|pregnan(t|cy))\b/i;
     const gated = modules.flatMap((topic) => topic.lessons).filter((lesson) => lesson.parentOpens === true);
     const open = modules.flatMap((topic) => topic.lessons).filter((lesson) => lesson.parentOpens !== true);
     const wordsOf = (lesson: (typeof open)[number]) => JSON.stringify(lesson);

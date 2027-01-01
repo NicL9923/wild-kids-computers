@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/ui/Button.tsx';
 import { Dialog } from '../../components/ui/Dialog.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
@@ -36,9 +36,8 @@ export function GrowingUpLessonsSection({
   const [confirmedRead, setConfirmedRead] = useState(false);
   const confirmId = useId();
   const headingId = useId();
-  const allRestricted = useMemo(() => parentOpenedLessons(topics), [topics]);
 
-  const listed = lessonsToReview(allRestricted, profile.band, settings.openedRestricted);
+  const listed = lessonsToReview(parentOpenedLessons(topics), profile.band);
   if (listed.length === 0) return null;
   const topicGroups = Map.groupBy(listed, (lesson) => lesson.topicId);
 

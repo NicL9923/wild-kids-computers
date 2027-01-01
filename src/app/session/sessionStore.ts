@@ -3,6 +3,7 @@ import { withDeadline } from '../../core/activityKit/deadline.ts';
 import type { MissedQuestion } from '../../core/activityKit/review.ts';
 import { type Cancel, systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
 import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
+import { openedLessonsFor } from '../../core/curriculum/openedLessons.ts';
 import {
   BridgeError,
   isBridgeError,
@@ -963,7 +964,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (!cell.required && cell.unreadable) return;
     if (cell.loaded && cell.early.length === 0) {
       // Parsing first throws on a bad value before anything changes, and applies the schema's trims.
-      cell.value = cell.spec.schema.parse(applyUpdate(cell.value, update));
+      const next = applyUpdate(cell.value, update);
+      // An update that hands back the same value changed nothing, so there is nothing to write.
+      if (next === cell.value) return;
+      cell.value = cell.spec.schema.parse(next);
       queueWrite(cell);
       emit();
       return;
@@ -985,7 +989,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       let changed = false;
       for (const early of cell.early.splice(0)) {
         try {
-          cell.value = cell.spec.schema.parse(early.apply(cell.value));
+          const next = early.apply(cell.value);
+          if (next === cell.value) continue;
+          cell.value = cell.spec.schema.parse(next);
           changed = true;
         } catch (error) {
           // A bad value can no longer throw to the caller, so it is logged as the bug it is.
@@ -1086,6 +1092,16 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       profile.play.value = { ...profile.play.value, day: today(), playedMs: 0, grantedMs: 0 };
       savePlay(profile, true);
     }
+  }
+
+  function updateSettingsFor(profileId: string, update: Update<Settings>): void {
+    if (!isListed(profileId)) return;
+    const held = heldProfile(profileId);
+    if (held !== null) {
+      updateSettingsOf(held, update);
+      return;
+    }
+    change(openCell(documentNames.settings(profileId), settingsDocument), update);
   }
 
   // ---- play time --------------------------------------------------------------------------
@@ -1593,6 +1609,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     adoptProfile: addProfile,
 
     updateProfile(profileId, update) {
+      const bandNow = () => profiles.value.profiles.find((p) => p.id === profileId)?.band;
+      const before = bandNow();
       change(profiles, (current) => {
         const index = current.profiles.findIndex((p) => p.id === profileId);
         const profile = current.profiles[index];
@@ -1600,6 +1618,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         const next = applyUpdate<NewProfile>(profile, update);
         const list = current.profiles.with(index, { ...next, id: profileId });
         return { ...current, profiles: list };
+      });
+      const band = bandNow();
+      if (band === undefined || band === before) return;
+      updateSettingsFor(profileId, (settings) => {
+        const kept = openedLessonsFor(settings.openedRestricted, band);
+        return kept === settings.openedRestricted ? settings : { ...settings, openedRestricted: [...kept] };
       });
     },
 
@@ -1619,15 +1643,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       await readInto(cell);
       return cell.loaded ? cell.value : null;
     },
-    updateSettingsFor(profileId, update) {
-      if (!isListed(profileId)) return;
-      const held = heldProfile(profileId);
-      if (held !== null) {
-        updateSettingsOf(held, update);
-        return;
-      }
-      change(openCell(documentNames.settings(profileId), settingsDocument), update);
-    },
+    updateSettingsFor,
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],
 

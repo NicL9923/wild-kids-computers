@@ -298,6 +298,25 @@ describe('band updates and visibility invariants', () => {
     }
   });
 
+  it('turns off lessons a grown-up opened for another age when the age changes, even for a child who is away', async () => {
+    const { store, settled, stored } = await start();
+    store.updateSettings({ openedRestricted: ['male-anatomy-band-13-17', 'private-parts-and-privacy-band-6-8'] });
+    store.updateSettingsFor(OWL.id, { openedRestricted: ['female-anatomy-band-13-17'] });
+    await settled();
+
+    store.updateProfile(FOX.id, { name: 'Ada' });
+    await settled();
+    expect(stored(documentNames.settings(FOX.id))).toMatchObject({
+      openedRestricted: ['male-anatomy-band-13-17', 'private-parts-and-privacy-band-6-8'],
+    });
+
+    store.updateProfile(FOX.id, { band: 'band-9-12' });
+    store.updateProfile(OWL.id, { band: OWL.band === 'band-3-5' ? 'band-6-8' : 'band-3-5' });
+    await settled();
+    expect(stored(documentNames.settings(FOX.id))).toMatchObject({ openedRestricted: [] });
+    expect(stored(documentNames.settings(OWL.id))).toMatchObject({ openedRestricted: [] });
+  });
+
   it('preserves mute when switching children while a band update is held (finding 2)', async () => {
     const { fake, store, settled, stored } = await start();
     fake.holdWrites();

@@ -321,11 +321,11 @@ export const topic = topicSchema.parse({
       restrictedTo: 'band-9-12',
       parentOpens: true,
       title: 'The male reproductive system',
-      demoIcon: 'icon-stethoscope',
+      demoIcon: 'man',
       steps: [
         {
           kind: 'say',
-          icon: 'person',
+          icon: 'man',
           text: 'The male reproductive system makes sperm. A sperm is a tiny cell that can join an egg cell to start a pregnancy.',
         },
         {
@@ -404,11 +404,11 @@ export const topic = topicSchema.parse({
       restrictedTo: 'band-9-12',
       parentOpens: true,
       title: 'The female reproductive system',
-      demoIcon: 'icon-stethoscope',
+      demoIcon: 'woman',
       steps: [
         {
           kind: 'say',
-          icon: 'person',
+          icon: 'woman',
           text: 'The female reproductive system stores egg cells and can carry a pregnancy. The vulva is the outside part. The rest is inside.',
         },
         {
@@ -517,7 +517,7 @@ export const topic = topicSchema.parse({
           kind: 'say',
           role: 'why',
           icon: 'heart',
-          text: 'A baby in the uterus cannot eat or breathe air. The umbilical cord brings it food and oxygen from the placenta.',
+          text: 'A baby in the uterus cannot eat or breathe air. The umbilical cord brings it nutrients and oxygen from the placenta.',
         },
         {
           kind: 'choose',
@@ -553,11 +553,16 @@ export const topic = topicSchema.parse({
       restrictedTo: 'band-13-17',
       parentOpens: true,
       title: 'Male anatomy in detail',
-      demoIcon: 'icon-stethoscope',
+      demoIcon: 'man',
       steps: [
         {
+          kind: 'say',
+          icon: 'man',
+          text: 'Sperm start in the testicles. Glands add fluid to make semen, which leaves through a tube called the urethra.',
+        },
+        {
           kind: 'order',
-          prompt: 'Put the path of sperm in order, from start to finish.',
+          prompt: 'Put the path of sperm in order.',
           items: [
             { id: 'made', icon: 'gear', label: 'Made in the testicles' },
             { id: 'mature', icon: 'clipboard', label: 'Mature in the epididymis' },
@@ -584,7 +589,7 @@ export const topic = topicSchema.parse({
               leftIcon: 'digit-2',
               leftLabel: 'Prostate',
               rightIcon: 'gear',
-              rightLabel: 'Adds fluid that helps sperm work',
+              rightLabel: 'Small gland below the bladder',
               whyWrong: 'The prostate is a gland below the bladder that adds more fluid to semen.',
             },
             {
@@ -596,7 +601,7 @@ export const topic = topicSchema.parse({
               whyWrong: 'The foreskin covers the tip of the penis. Circumcision removes it, so some people have none.',
             },
           ],
-          because: 'Most of semen is fluid from these glands, not sperm.',
+          because: 'Most of semen is this fluid, not sperm.',
         },
         {
           kind: 'say',
@@ -627,7 +632,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'notebook',
-          text: 'Learn what is normal for your body. See a doctor about any lump, swelling or change.',
+          text: 'See a doctor about any lump, swelling or change you notice.',
         },
       ],
       because: 'Sperm form in the testicles, mix with fluid from glands, and leave through the urethra.',
@@ -638,11 +643,11 @@ export const topic = topicSchema.parse({
       restrictedTo: 'band-13-17',
       parentOpens: true,
       title: 'Female anatomy in detail',
-      demoIcon: 'icon-stethoscope',
+      demoIcon: 'woman',
       steps: [
         {
           kind: 'say',
-          icon: 'person',
+          icon: 'woman',
           text: 'The vulva is the outside part. It includes the labia, the clitoris, and the openings of the urethra and vagina.',
         },
         {
@@ -740,7 +745,7 @@ export const topic = topicSchema.parse({
               leftIcon: 'digit-2',
               leftLabel: 'Estrogen',
               rightIcon: 'trend-up',
-              rightLabel: 'Builds the uterus lining',
+              rightLabel: 'Thickens the lining, grows breasts',
               whyWrong: 'Estrogen thickens the lining of the uterus each cycle. It also makes breasts grow.',
             },
             {
@@ -748,7 +753,7 @@ export const topic = topicSchema.parse({
               leftIcon: 'digit-3',
               leftLabel: 'Progesterone',
               rightIcon: 'nest',
-              rightLabel: 'Prepares the lining for pregnancy',
+              rightLabel: 'Rises after an egg is released',
               whyWrong: 'Progesterone rises after an egg is released and gets the lining ready.',
             },
           ],
@@ -821,8 +826,8 @@ export const topic = topicSchema.parse({
               leftIcon: 'digit-1',
               leftLabel: 'Placenta',
               rightIcon: 'icon-handshake',
-              rightLabel: 'Trades food and oxygen for waste',
-              whyWrong: 'The placenta passes food and oxygen to the baby and takes waste away.',
+              rightLabel: 'Trades nutrients and oxygen for waste',
+              whyWrong: 'The placenta passes nutrients and oxygen to the baby and takes waste away.',
             },
             {
               id: 'cord',
@@ -867,7 +872,7 @@ export const topic = topicSchema.parse({
             },
           ],
           answer: 0,
-          because: 'Most babies are born through the vagina. About one in three in America is born by C-section.',
+          because: 'In the United States, about one in three babies is born by C-section. The rest are born vaginally.',
         },
         {
           kind: 'try',
@@ -888,13 +893,13 @@ export const topic = topicSchema.parse({
         {
           kind: 'say',
           icon: 'soap',
-          text: 'Private parts need simple care. Wash the outside gently with warm water and mild soap that has no scent.',
+          text: 'Private parts need simple care. Wash the outside gently with warm water, or a mild soap with no scent.',
         },
         {
           kind: 'sort',
-          prompt: 'Sort each one into everyday care or a reason to see a doctor.',
+          prompt: 'Sort each one into normal care or a reason to see a doctor.',
           groups: [
-            { id: 'care', icon: 'bathtub', label: 'Everyday care' },
+            { id: 'care', icon: 'bathtub', label: 'Normal or everyday care' },
             { id: 'doctor', icon: 'doctor', label: 'See a doctor' },
           ],
           items: [
@@ -903,7 +908,8 @@ export const topic = topicSchema.parse({
               icon: 'water-drop',
               label: 'Rinsing under a foreskin that moves easily',
               group: 'care',
-              whyWrong: 'Rinse under the foreskin once it pulls back easily. Never force it.',
+              whyWrong:
+                'Rinse under a foreskin that pulls back easily, then slide it back over the tip. Never force it.',
             },
             {
               id: 'clear-discharge',

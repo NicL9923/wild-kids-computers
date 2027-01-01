@@ -161,7 +161,7 @@ describe('GrowingUpLessonsSection', () => {
       .flatMap((topic) => topic.lessons)
       .filter((lesson) => lesson.parentOpens === true && servesBand([lesson.band], band))
       .map((lesson) => lesson.id);
-    expect(expected.length).toBeGreaterThanOrEqual(2);
+    expect(expected.filter((id) => id.endsWith(band)).length).toBeGreaterThanOrEqual(2);
     expect(new Set(listedIds(container))).toEqual(new Set(expected));
     expect(screen.queryAllByRole('switch', { checked: true })).toEqual([]);
   });
@@ -176,13 +176,6 @@ describe('GrowingUpLessonsSection', () => {
     expect(
       within(screen.getByRole('region', { name: 'Life skills' })).getByRole('switch', { name: 'Checkups as you grow' }),
     ).toBeTruthy();
-  });
-
-  it('keeps the switch for a lesson still on from a younger band, so it can be turned off', () => {
-    const { container } = render(sectionFor('band-6-8', ['private-parts-band-3-5']));
-    expect(listedIds(container)).toContain('private-parts-band-3-5');
-    expect(listedIds(container)).not.toContain('doctor-checkup-band-3-5');
-    expect(screen.getByRole('switch', { name: 'Private parts', checked: true })).toBeTruthy();
   });
 
   it('never lists an opened lesson to a child who moved below its age', () => {

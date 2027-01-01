@@ -153,20 +153,9 @@ export function parentOpenedLessons(topics: readonly Topic[] = defaultTopics): R
   return items;
 }
 
-/**
- * The lessons a grown-up may turn on or off for a child in `band`: those made for that band, plus
- * any still on from a younger band. An opened lesson keeps feeding warm-up questions after the
- * child moves up, so its switch has to stay in reach.
- */
-export function lessonsToReview(
-  lessons: readonly RestrictedLessonItem[],
-  band: Band,
-  opened: readonly string[],
-): RestrictedLessonItem[] {
-  return lessons.filter(
-    (lesson) =>
-      isBandAtLeast(band, lesson.restrictedTo) && (servesBand([lesson.band], band) || opened.includes(lesson.id)),
-  );
+/** The lessons a grown-up may turn on or off for a child in `band`: those made for that age. */
+export function lessonsToReview(lessons: readonly RestrictedLessonItem[], band: Band): RestrictedLessonItem[] {
+  return lessons.filter((lesson) => isBandAtLeast(band, lesson.restrictedTo) && servesBand([lesson.band], band));
 }
 
 /** Returns the updated sorted `openedRestricted` list after turning one lesson on or off. */

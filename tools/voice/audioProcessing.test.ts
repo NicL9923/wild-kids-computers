@@ -211,6 +211,7 @@ describe('synthesisInput', () => {
     'What pulls the bone': 'wˌʌt pˈʊlz ðə bˈoʊn',
     'A full pool': 'ɐ fˈʊl pˈuːl',
     'Push and pull': 'pˈʊʃ ænd pˈʊl',
+    'The vas deferens': 'ðə vˈæs dˈɛfɚɹənz',
     'Swipe and find the': 'swˈaɪp ænd fˈaɪnd ðə',
     the: 'ðə',
   };
@@ -277,6 +278,10 @@ describe('synthesisInput', () => {
   });
 
   // Said last, the other vowel came out as "Paul".
+  it('ends the "vas" of "vas deferens" in a sound the model does not turn into "vast"', async () => {
+    await expect(synthesisInput('The vas deferens', phonemize)).resolves.toMatch(/ðə vˈæz dˈɛf/u);
+  });
+
   it('leaves a "pull" that ends a phrase as espeak writes it', async () => {
     await expect(synthesisInput('Push and pull', phonemize)).resolves.toBe('ɹˈɛdi? pˈʊʃ ænd pˈʊl.');
   });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isAgeRestricted, type VisibilityActivity } from '../activityKit/visibility.ts';
-import { isBandAtLeast, type Band } from '../bands.ts';
+import type { Band } from '../bands.ts';
+import { openedLessonsFor } from '../curriculum/openedLessons.ts';
 import { BridgeError, type DocumentStore, type PictureStore, type WorkStore } from '../platform/bridge.ts';
 import { MAX_BACKUP_BYTES, MAX_DOCUMENT_BYTES, MAX_WORK_ASSETS } from '../platform/limits.ts';
 import { documentNames, WORK_KINDS, type DocumentName, type WorkKind } from '../platform/names.ts';
@@ -322,27 +323,22 @@ interface CheckedChild {
 /** Optional catalog data used to strip age-restricted items when restoring a backup. */
 interface RestoreBandRules {
   readonly activities?: readonly Pick<VisibilityActivity, 'id' | 'area' | 'bands' | 'restrictedTo'>[];
-  readonly restrictedLessons?: Readonly<Record<string, Band>>;
 }
 
 /** Removes any age-restricted activity or lesson entries that are not allowed for `band`. */
 function validateSettingsForBand(settings: Settings, band: Band, rules?: RestoreBandRules): Settings {
-  if (rules === undefined) return settings;
+  const openedRestricted = [...openedLessonsFor(settings.openedRestricted, band)];
+  if (rules === undefined) return { ...settings, openedRestricted };
   const activitiesById = new Map((rules.activities ?? []).map((activity) => [activity.id, activity]));
   const allowedActivity = (id: string): boolean => {
     const activity = activitiesById.get(id);
     return activity === undefined || !isAgeRestricted(activity, band);
   };
-  const restrictedLessons = rules.restrictedLessons ?? {};
-  const allowedLesson = (lessonId: string): boolean => {
-    const minBand = restrictedLessons[lessonId];
-    return minBand === undefined || isBandAtLeast(band, minBand);
-  };
   return {
     ...settings,
     shownActivities: settings.shownActivities.filter(allowedActivity),
     foundActivities: settings.foundActivities.filter(allowedActivity),
-    openedRestricted: settings.openedRestricted.filter(allowedLesson),
+    openedRestricted,
   };
 }
 

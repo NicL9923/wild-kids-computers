@@ -526,7 +526,7 @@ export const topic = topicSchema.parse({
               icon: 'eye',
               label: 'Someone asks to see them',
               group: 'tell',
-              whyWrong: 'Nobody should ask to see them for fun. A grown-up can help.',
+              whyWrong: 'Nobody should ask to see private parts, except a doctor with your parent there.',
             },
             {
               id: 'secret-touch',
@@ -1065,7 +1065,7 @@ export const topic = topicSchema.parse({
             {
               id: 'explained-exam',
               icon: 'doctor',
-              label: 'An exam the doctor explains first',
+              label: 'A checkup explained, with a parent there',
               group: 'okay',
               whyWrong: 'A doctor may check private parts for your health, with a parent or another adult there.',
             },
@@ -1274,7 +1274,7 @@ export const topic = topicSchema.parse({
             },
           ],
           answer: 0,
-          because: 'A chaperone is a trained staff member. You can ask for one, or a parent, beforehand.',
+          because: 'A chaperone is a trained staff member. You can ask for one, or a parent, anytime.',
         },
         {
           kind: 'try',

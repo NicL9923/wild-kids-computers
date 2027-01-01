@@ -6,7 +6,7 @@ At most one warm-up question from an earlier lesson waits on the shelf, and the 
 
 ## What a grown-up controls
 
-A grown-up can hide a topic or the whole guide. A lesson with `restrictedTo` never opens below that band. A lesson with `parentOpens` also needs a switch in the parent corner, which shows every word the child will hear. These lessons use both: private parts and doctor visits from age 3, body changes and the reproductive system from age 9, and detailed anatomy, pregnancy and birth from age 13. Ordinary body safety lessons are open at every age. A test fails if an open lesson names genitals or explains reproduction. `src/core/curriculum/access.ts` is the only gate.
+A grown-up can hide a topic or the whole guide. A lesson with `restrictedTo` never opens below that band. A lesson with `parentOpens` also needs a switch in the parent corner, which shows every word the child will hear. These lessons use both: private parts and doctor visits from age 3, body changes, the reproductive system and how a pregnancy begins from age 9, and detailed anatomy, pregnancy and birth from age 13. Changing a child's age, or restoring a backup, turns off any made for another age. Ordinary body safety lessons are open at every age. A test fails if an open lesson names genitals or explains reproduction. `src/core/curriculum/access.ts` is the only gate.
 
 ## One source for every device
 

@@ -1,12 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { strings as cornerStrings } from '../../src/app/parent-corner/strings.ts';
 import { GUIDE_LESSON_PATH } from '../../src/features/field-guide/paths.ts';
 import { strings } from '../../src/features/field-guide/strings.ts';
 import { expectAccessible } from '../support/accessibility.ts';
 import { readAudioLog } from '../support/audioLog.ts';
 import { FIXTURE_PROFILE, launchApp } from '../support/launchApp.ts';
-import { savedProfiles, waitForHome } from './shellSupport.ts';
+import { openParentCorner, openCornerTab, savedProfiles, waitForHome } from './shellSupport.ts';
 
 const SCREENSHOT_DIR = path.resolve(import.meta.dirname, '../../reports/screens/field-guide-c5');
 
@@ -162,6 +163,59 @@ test('body changes lessons stay hidden until parent-opened at 9-12 while body sa
     await expectAccessible(page);
   } finally {
     await open912.close();
+  }
+});
+
+test('a private parts lesson stays out of sight until a grown-up reads it and turns it on', async () => {
+  const app = await launchApp({ band: 'band-3-5', seed: 67 });
+  try {
+    const { page } = app;
+    const lessonButton = page.getByRole('button', { name: 'Private parts', exact: true });
+    const openLifeSkills = async () => {
+      await page.getByRole('button', { name: strings.title.text, exact: true }).click();
+      await page.locator('[data-key="life-skills"] button').click();
+      await expect(page.locator('[data-view="topic"]')).toBeVisible();
+    };
+    await waitForHome(page);
+    await openLifeSkills();
+    await expect(page.getByRole('button', { name: 'My body belongs to me', exact: true })).toBeVisible();
+    await expect(lessonButton).toHaveCount(0);
+
+    await page.evaluate(() => {
+      window.location.hash = '#/';
+    });
+    await waitForHome(page);
+    await openParentCorner(page);
+    await openCornerTab(page, 'settings');
+    const section = page.locator('[data-section="growing-up-lessons"]');
+    await section.scrollIntoViewIfNeeded();
+    const lessonSwitch = section.getByRole('switch', { name: 'Private parts', exact: true });
+    await expect(lessonSwitch).not.toBeChecked();
+    await snap(page, 'parent-corner-body-lessons-3-5');
+    await expectAccessible(page);
+
+    await lessonSwitch.click();
+    const dialog = page.getByRole('dialog', { name: 'Private parts', exact: true });
+    await expect(dialog.getByText('A boy has a penis', { exact: true })).toBeVisible();
+    const turnOn = dialog.getByRole('button', { name: cornerStrings.growingUpTurnOn.text });
+    await expect(turnOn).toBeDisabled();
+    await dialog.getByLabel(cornerStrings.growingUpReadConfirm.text).check();
+    await snap(page, 'parent-corner-read-first-3-5');
+    await expectAccessible(page);
+    await turnOn.click();
+    await expect(lessonSwitch).toBeChecked();
+
+    await page.evaluate(() => {
+      window.location.hash = '#/';
+    });
+    await waitForHome(page);
+    await openLifeSkills();
+    await lessonButton.click();
+    await expect(page.locator('.fg-lesson-text')).toContainText('A swimsuit covers private parts.');
+    await snap(page, 'private-parts-3-5');
+    await expectAccessible(page);
+  } finally {
+    await app.close();
   }
 });
 
