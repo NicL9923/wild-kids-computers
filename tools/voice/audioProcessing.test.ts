@@ -278,12 +278,12 @@ describe('synthesisInput', () => {
   });
 
   // Said last, the other vowel came out as "Paul".
-  it('ends the "vas" of "vas deferens" in a sound the model does not turn into "vast"', async () => {
-    await expect(synthesisInput('The vas deferens', phonemize)).resolves.toMatch(/ðə vˈæz dˈɛf/u);
-  });
-
   it('leaves a "pull" that ends a phrase as espeak writes it', async () => {
     await expect(synthesisInput('Push and pull', phonemize)).resolves.toBe('ɹˈɛdi? pˈʊʃ ænd pˈʊl.');
+  });
+
+  it('ends the "vas" of "vas deferens" in a sound the model does not turn into "vast"', async () => {
+    await expect(synthesisInput('The vas deferens', phonemize)).resolves.toMatch(/ðə vˈæz dˈɛf/u);
   });
 
   it.each([

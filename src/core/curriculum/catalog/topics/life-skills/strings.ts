@@ -536,7 +536,7 @@ export const topic = topicSchema.parse({
               whyWrong: 'Nobody may ask you to keep a touch secret. You can tell.',
             },
           ],
-          because: 'Touching private parts is never a secret, no matter who it is.',
+          because: 'If someone touches private parts, it is never a secret, no matter who.',
         },
         {
           kind: 'choose',

@@ -459,6 +459,11 @@ interface EarlyUpdate<T> {
   apply(current: T): T;
 }
 
+/** Corrects a saved value as it loads. Returns the same value when nothing is wrong. A method, as in `EarlyUpdate`. */
+interface Mender<T> {
+  mend(saved: T): T;
+}
+
 /** Lifecycle of one saved document cell: never both loaded and unreadable. */
 type CellPhase = 'loading' | 'unreadable' | 'loaded';
 
@@ -484,11 +489,17 @@ class Cell<T> {
   readonly spec: DocumentSpec<T>;
   /** The app cannot go on without the saved value: defaults would hide or overwrite it. */
   readonly required: boolean;
+  private readonly mender: Mender<T> | undefined;
 
-  constructor(name: DocumentName, spec: DocumentSpec<T>, required = false) {
+  constructor(
+    name: DocumentName,
+    spec: DocumentSpec<T>,
+    { required = false, mender }: { readonly required?: boolean; readonly mender?: Mender<T> | undefined } = {},
+  ) {
     this.name = name;
     this.spec = spec;
     this.required = required;
+    this.mender = mender;
     this.value = spec.defaults();
     this.ready = new Promise((resolve) => {
       this.markReady = resolve;
@@ -516,7 +527,7 @@ class Cell<T> {
   /** Commits a successful read. No-op if the cell is already loaded. */
   finishLoad(value: T): boolean {
     if (this.phase === 'loaded') return false;
-    this.value = value;
+    this.value = this.mender === undefined ? value : this.mender.mend(value);
     this.phase = 'loaded';
     this.markReady();
     return true;
@@ -621,8 +632,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const listeners = new Set<() => void>();
   // Defaults in place of either would hide the children's profiles, and the next write would
   // replace them, so the app waits for both.
-  const app = new Cell(documentNames.app, appDocument, true);
-  const profiles = new Cell(documentNames.profiles, profilesDocument, true);
+  const app = new Cell(documentNames.app, appDocument, { required: true });
+  const profiles = new Cell(documentNames.profiles, profilesDocument, { required: true });
   /** Profiles removed from the list this session. Their pictures take no more changes. */
   const removed = new Set<string>();
   /**
@@ -808,7 +819,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (result.status === 'reset' || result.status === 'restored') {
       loadProblems = [...loadProblems, { document: cell.name, status: result.status, problem: result.problem ?? '' }];
     }
-    if (result.status === 'migrated' || result.status === 'restored') queueWrite(cell);
+    const mended = cell.value !== result.value;
+    if (mended || result.status === 'migrated' || result.status === 'restored') queueWrite(cell);
     emit();
   }
 
@@ -842,12 +854,34 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * queued and has not failed to read, that cell is the truth, so it is used again; otherwise a
    * new cell reads the file.
    */
-  function openCell<T>(name: DocumentName, spec: DocumentSpec<T>): Cell<T> {
+  function openCell<T>(name: DocumentName, spec: DocumentSpec<T>, mender?: Mender<T>): Cell<T> {
     const kept = unsaved.get(name) ?? busyCells.get(name);
     if (kept !== undefined && !kept.unreadable && isCellOf(kept, spec)) return kept;
-    const cell = new Cell(name, spec);
+    const cell = new Cell(name, spec, { mender });
     load(cell);
     return cell;
+  }
+
+  function bandOf(profileId: string): Band | undefined {
+    return profiles.value.profiles.find((p) => p.id === profileId)?.band;
+  }
+
+  /** Turns off the lessons a grown-up opened when the child was another age. */
+  function closeOutgrownLessons(profileId: string, settings: Settings): Settings {
+    const band = bandOf(profileId);
+    if (band === undefined) return settings;
+    const kept = openedLessonsFor(settings.openedRestricted, band);
+    return kept === settings.openedRestricted ? settings : { ...settings, openedRestricted: [...kept] };
+  }
+
+  /**
+   * A child's settings. A change of age can reach the disk without the settings that go with it,
+   * such as when that write fails and the app closes, so opened lessons are checked on every load.
+   */
+  function openSettings(profileId: string): Cell<Settings> {
+    return openCell(documentNames.settings(profileId), settingsDocument, {
+      mend: (saved) => closeOutgrownLessons(profileId, saved),
+    });
   }
 
   /** The value changed: save it, and keep trying until it is on disk. */
@@ -1023,10 +1057,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   // ---- profiles ---------------------------------------------------------------------------
 
   function openProfile(profileId: string): OpenProfile {
-    const band = profiles.value.profiles.find((p) => p.id === profileId)?.band;
+    const band = bandOf(profileId);
     return {
       profileId,
-      settings: openCell(documentNames.settings(profileId), settingsDocument),
+      settings: openSettings(profileId),
       progress: openCell(documentNames.progress(profileId), progressDocumentForBand(band)),
       activityStates: new Map(),
       play: openCell(documentNames.play(profileId), playDocument),
@@ -1101,7 +1135,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       updateSettingsOf(held, update);
       return;
     }
-    change(openCell(documentNames.settings(profileId), settingsDocument), update);
+    change(openSettings(profileId), update);
   }
 
   // ---- play time --------------------------------------------------------------------------
@@ -1201,6 +1235,14 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       removed.delete(id);
       emit();
       return { ok: true, value: created };
+    });
+  }
+
+  /** The folder may hold settings from when the child was another age. Opening them puts them right. */
+  function adoptProfile(id: string, profile: NewProfile): Promise<BridgeResult<Profile>> {
+    return addProfile(id, profile).then((added) => {
+      if (added.ok) openSettings(id);
+      return added;
     });
   }
 
@@ -1606,11 +1648,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     setKioskLock,
 
     createProfile,
-    adoptProfile: addProfile,
+    adoptProfile,
 
     updateProfile(profileId, update) {
-      const bandNow = () => profiles.value.profiles.find((p) => p.id === profileId)?.band;
-      const before = bandNow();
+      const before = bandOf(profileId);
       change(profiles, (current) => {
         const index = current.profiles.findIndex((p) => p.id === profileId);
         const profile = current.profiles[index];
@@ -1619,12 +1660,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         const list = current.profiles.with(index, { ...next, id: profileId });
         return { ...current, profiles: list };
       });
-      const band = bandNow();
-      if (band === undefined || band === before) return;
-      updateSettingsFor(profileId, (settings) => {
-        const kept = openedLessonsFor(settings.openedRestricted, band);
-        return kept === settings.openedRestricted ? settings : { ...settings, openedRestricted: [...kept] };
-      });
+      if (bandOf(profileId) === before) return;
+      updateSettingsFor(profileId, (settings) => closeOutgrownLessons(profileId, settings));
     },
 
     deleteProfile,
@@ -1639,7 +1676,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         await readInto(held.settings);
         return held.settings.loaded ? held.settings.value : null;
       }
-      const cell = openCell(documentNames.settings(profileId), settingsDocument);
+      const cell = openSettings(profileId);
       await readInto(cell);
       return cell.loaded ? cell.value : null;
     },

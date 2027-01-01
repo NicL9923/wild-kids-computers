@@ -317,6 +317,42 @@ describe('band updates and visibility invariants', () => {
     expect(stored(documentNames.settings(OWL.id))).toMatchObject({ openedRestricted: [] });
   });
 
+  it('turns off lessons saved for another age when it opens a child, and saves that', async () => {
+    const documents = family();
+    for (const id of [FOX.id, OWL.id]) {
+      documents[documentNames.settings(id)] = json({
+        ...settingsDocument.defaults(),
+        voiceVolume: 0.3,
+        openedRestricted: ['private-parts-band-3-5', 'private-parts-and-privacy-band-6-8', 'male-anatomy-band-13-17'],
+      });
+    }
+    const { store, settled, stored } = await start({ documents });
+    await settled();
+    const fox = { voiceVolume: 0.3, openedRestricted: ['private-parts-and-privacy-band-6-8'] };
+    expect(store.getSnapshot().settings).toMatchObject(fox);
+    expect(stored(documentNames.settings(FOX.id))).toMatchObject(fox);
+
+    expect(await store.readSettingsFor(OWL.id)).toMatchObject({ openedRestricted: [] });
+    await settled();
+    expect(stored(documentNames.settings(OWL.id))).toMatchObject({ voiceVolume: 0.3, openedRestricted: [] });
+  });
+
+  it('turns off lessons saved for another age in an adopted folder, before the child is ever opened', async () => {
+    const documents = family();
+    documents[documentNames.settings('lost-kid')] = json({
+      ...settingsDocument.defaults(),
+      voiceVolume: 0.3,
+      openedRestricted: ['body-privacy-band-9-12', 'private-parts-band-3-5'],
+    });
+    const { store, settled, stored } = await start({ documents });
+    await store.adoptProfile('lost-kid', { avatarId: 'bee', colorId: 'sun', band: 'band-3-5' });
+    await settled();
+    expect(stored(documentNames.settings('lost-kid'))).toMatchObject({
+      voiceVolume: 0.3,
+      openedRestricted: ['private-parts-band-3-5'],
+    });
+  });
+
   it('preserves mute when switching children while a band update is held (finding 2)', async () => {
     const { fake, store, settled, stored } = await start();
     fake.holdWrites();
