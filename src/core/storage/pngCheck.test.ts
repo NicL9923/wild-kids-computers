@@ -78,11 +78,12 @@ function pngjsSample(width: number, height: number, colorType: 0 | 2 | 4 | 6): U
   return new Uint8Array(PNG.sync.write(img, { colorType }));
 }
 
+/** Installed packages and ignored output. Screenshot folders grow without limit on a work machine. */
+const NOT_IN_REPO = new Set(['node_modules', '.git', 'dist', 'release', 'reports', 'test-results']);
+
 function collectRepoPngs(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist' || entry.name === 'release') {
-      continue;
-    }
+    if (NOT_IN_REPO.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) collectRepoPngs(full, out);
     else if (entry.name.endsWith('.png')) out.push(full);

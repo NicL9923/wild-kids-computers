@@ -25,14 +25,14 @@ Installers for Linux, macOS, and Windows are on the [releases page](https://gith
 
 Download the file for your system from the [releases page](https://github.com/NicL9923/wild-kids-computers/releases). The installers are not signed, so each system warns before it opens the app the first time; the steps below say what you will see. To check a download, put it beside the release's `SHA256SUMS` file and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
-Replace `0.5.0` below with the version you downloaded..
+Replace `0.6.0` below with the version you downloaded..
 
 ### Omarchy and Arch Linux
 
 Install the Arch package:
 
 ```sh
-sudo pacman -U ./wild-kids-computers-0.5.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./wild-kids-computers-0.6.0-1-x86_64.pkg.tar.zst
 ```
 
 Open it from the app launcher (Super + Space on Omarchy) as Wild Kids - Computers, or run `wild-kids-computers`. Remove it with `sudo pacman -R wild-kids-computers`.
@@ -44,7 +44,7 @@ On Omarchy the app runs as a native Wayland window, with no setting needed. Supe
 ### Debian and Ubuntu
 
 ```sh
-sudo apt install ./wild-kids-computers-0.5.0-linux-amd64.deb
+sudo apt install ./wild-kids-computers-0.6.0-linux-amd64.deb
 ```
 
 This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and later, the package also installs the AppArmor permission the app's sandbox needs. Remove it with `sudo apt remove wild-kids-computers`.
@@ -52,7 +52,7 @@ This works on Debian 12 and 13 and Ubuntu 22.04 and later. On Ubuntu 24.04 and l
 ### Fedora
 
 ```sh
-sudo dnf install ./wild-kids-computers-0.5.0-linux-x86_64.rpm
+sudo dnf install ./wild-kids-computers-0.6.0-linux-x86_64.rpm
 ```
 
 Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove it with `sudo dnf remove wild-kids-computers`. The package names libraries rather than Fedora package names, so it may also install on openSUSE with `zypper`, which has not been tested.
@@ -60,8 +60,8 @@ Use `dnf`. Plain `rpm -i` refuses an unsigned package on current Fedora. Remove 
 ### AppImage, for other Linux systems
 
 ```sh
-chmod +x wild-kids-computers-0.5.0-linux-x86_64.AppImage
-./wild-kids-computers-0.5.0-linux-x86_64.AppImage
+chmod +x wild-kids-computers-0.6.0-linux-x86_64.AppImage
+./wild-kids-computers-0.6.0-linux-x86_64.AppImage
 ```
 
 It needs FUSE 3 (`fusermount3`, from the `fuse3` package), which most desktops already have. Without FUSE, add `--appimage-extract-and-run`. Remove it by deleting the file.
@@ -71,8 +71,8 @@ Do not use the AppImage on Ubuntu 24.04 or later. Ubuntu blocks the sandbox the 
 ### Tarball
 
 ```sh
-tar -xzf wild-kids-computers-0.5.0-linux-x64.tar.gz
-./wild-kids-computers-0.5.0-linux-x64/wild-kids-computers
+tar -xzf wild-kids-computers-0.6.0-linux-x64.tar.gz
+./wild-kids-computers-0.6.0-linux-x64/wild-kids-computers
 ```
 
 It needs the same libraries as any desktop browser, which a desktop system already has. Remove it by deleting the folder.

@@ -67,7 +67,7 @@ async function install(version: string) {
 
 describe('saved data from earlier releases', () => {
   it('has a folder for every release so far', () => {
-    expect(versions).toEqual(expect.arrayContaining(['0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0']));
+    expect(versions).toEqual(expect.arrayContaining(['0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0', '0.6.0']));
   });
 
   it('holds every kind of document in the folder of the version in package.json', async () => {

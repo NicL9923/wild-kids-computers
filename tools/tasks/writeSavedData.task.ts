@@ -2,6 +2,7 @@ import { cp, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
+import { z } from 'zod';
 import packageJson from '../../package.json' with { type: 'json' };
 import { createFileStore } from '../../electron/main/fileStore.ts';
 import type { DocumentName } from '../../src/core/platform/names.ts';
@@ -58,6 +59,27 @@ it('writes the saved data of this version', async () => {
     (file) => file.endsWith('.json') && !file.includes(`${path.sep}works${path.sep}`) && !file.includes('/works/'),
   );
   for (const file of files) await resave(requireDocumentName(file.split(path.sep).join('/').slice(0, -'.json'.length)));
+
+  // New saved state in this version: puzzles a child made for someone, a shortlist, and two robot games.
+  const maze = { columns: 5, rows: 4, walls: ['1,0', '1,1', '3,2'], critter: 'rabbit', snack: 'carrot' };
+  const madeMazes = { puzzles: [{ id: 'maze-1', createdAt: SAVED_AT, puzzle: maze }] };
+  const turnProgram = { blocks: [{ id: 'b0', kind: 'move', direction: 'right' }], definitions: [] };
+  const states: Readonly<Record<string, object>> = {
+    mazes: madeMazes,
+    'arrow-key-maze': madeMazes,
+    'paths-after-school': { shortlist: ['trade-school', 'community-college'] },
+    'robot-first-if': { programs: { 'first-if:0': turnProgram }, walks: {} },
+    'robot-event-loops': { programs: { 'eventloop:flower-button:robot': turnProgram }, walks: {} },
+  };
+  for (const [id, state] of Object.entries(states)) {
+    await resave(requireDocumentName(`profile/kid-fox/activity/${id}`), merge({ state }));
+  }
+  await resave('profile/kid-fox/activity/robot-free-draw', (current) => {
+    const saved = z.looseObject({ state: z.looseObject({}) }).parse(current);
+    const puzzle = { steps: ['right', 'down', 'left'] };
+    const customPuzzles = { puzzles: [{ id: 'robot-1', createdAt: SAVED_AT, puzzle }] };
+    return { ...saved, state: { ...saved.state, customPuzzles } };
+  });
 
   // New in settings v5 and progress v3: per-subject reach, module hiding, found games, opened
   // restricted lessons, firstShelf, per-round lookBand, lastStepSolved, secured levels, and missed
