@@ -7,18 +7,24 @@
 .hrb-stage {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  justify-items: center;
-  align-items: center;
-  gap: var(--wk-space-item);
-  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
   container-type: size;
   --hrb-little: color-mix(in srgb, var(--wk-profile-marigold) 38%, var(--wk-color-surface));
   --hrb-ring: color-mix(in srgb, var(--wk-profile-clover) 38%, var(--wk-color-surface));
   --hrb-middle: color-mix(in srgb, var(--wk-profile-sky) 38%, var(--wk-color-surface));
   --hrb-pointer: color-mix(in srgb, var(--wk-profile-fern) 30%, var(--wk-color-surface));
   --hrb-thumb: var(--wk-color-surface-sunken);
+}
+
+.hrb-layout {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: var(--wk-space-item);
+  padding: max(var(--wk-space-unit), var(--wk-space-container) - var(--wk-phone-floor, 0px));
 }
 
 .hrb-top {
@@ -222,43 +228,46 @@
 }
 
 @container (max-height: 600px) {
-  .hrb-stage:has(.screen-keys) {
+  .hrb-layout:has(.screen-keys) {
     grid-template-rows: auto auto auto;
     align-content: space-between;
     gap: var(--wk-space-unit);
     padding: var(--wk-space-unit) var(--wk-space-item);
   }
 
-  .hrb-stage:has(.screen-keys) .hrb-top {
-    gap: var(--wk-space-unit);
+  .hrb-layout:has(.screen-keys) .hrb-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wk-space-item);
   }
 
-  .hrb-stage:has(.screen-keys) .hrb-word {
-    font-size: clamp(20px, min(3.2cqw, 5.5cqh), 36px);
+  .hrb-layout:has(.screen-keys) .hrb-word {
+    font-size: clamp(20px, min(3.2cqw, 6cqh), 34px);
     line-height: 1.15;
     padding: 2px var(--wk-space-item);
   }
 
-  .hrb-stage:has(.screen-keys) .hrb-hands-figure .tc-hands {
+  .hrb-layout:has(.screen-keys) .hrb-hands-figure .tc-hands {
     display: none;
   }
 
-  .hrb-stage:has(.screen-keys) .hrb-hands-figure {
+  .hrb-layout:has(.screen-keys) .hrb-hands-figure {
     height: auto;
     min-height: 0;
   }
 
-  .hrb-stage:has(.screen-keys) .hrb-finger-name {
+  .hrb-layout:has(.screen-keys) .hrb-finger-name {
     min-height: 1em;
-    font-size: clamp(var(--wk-text-body), 2.8cqh, 22px);
+    font-size: clamp(19px, 4.5cqh, 24px);
     line-height: 1.1;
   }
 
-  .hrb-stage:has(.screen-keys) .screen-keys {
+  .hrb-layout:has(.screen-keys) .screen-keys {
     --sk-gap: var(--wk-space-unit);
     --sk-height: clamp(
       36px,
-      max(11cqh, min(var(--wk-target-floor, 0px), (84cqh - var(--sk-gap) * (var(--sk-rows) - 1)) / var(--sk-rows))),
+      min(var(--wk-target-floor, 92px), (100cqh - 92px - var(--sk-gap) * (var(--sk-rows) - 1)) / var(--sk-rows)),
       92px
     );
   }

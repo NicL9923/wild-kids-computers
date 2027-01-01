@@ -57,8 +57,9 @@
 
 .pa-plane {
   position: relative;
-  width: min(92cqw, 96cqh, 700px);
+  width: min(92cqw, 98cqh, 700px);
   aspect-ratio: 1;
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
   background: var(--wk-color-surface);
@@ -67,8 +68,9 @@
   box-shadow: var(--wk-shadow-raised);
 }
 
-.pa-stage[data-mode='place'] .pa-plane {
-  width: min(68cqw, 96cqh, 740px);
+.pa-stage[data-mode='place'] .pa-plane,
+.pa-stage[data-mode='reflect'] .pa-plane {
+  width: min(68cqw, 99cqh, 740px);
 }
 
 .pa-svg {

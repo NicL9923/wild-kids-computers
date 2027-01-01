@@ -4,8 +4,19 @@
  */
 
 .wp-stage {
+  display: block;
+  padding: 0;
+  container-type: size;
+}
+
+.wp-layout {
   --rd-size: max(var(--wk-target-large), min(20vh, 14vw));
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
   gap: clamp(var(--wk-space-item), 3.5vh, var(--wk-space-section) * 1.2);
   padding: 0 var(--wk-space-container) clamp(var(--wk-space-item), 4vh, var(--wk-space-section));
 }
@@ -35,6 +46,10 @@
 }
 
 .wp-split-word {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--wk-target-min);
+  min-height: var(--wk-target-min);
   cursor: pointer;
   letter-spacing: 0.02em;
 }
@@ -52,9 +67,9 @@
   font-size: max(var(--wk-text-title), calc(var(--rd-size) * 0.34));
 }
 
-@container (max-height: 520px) {
-  .wp-stage {
-    --rd-size: max(var(--wk-target-min), min(15vh, 11vw));
+@container (max-height: 540px) {
+  .wp-layout {
+    --rd-size: max(var(--wk-target-min), min(18cqh, 11cqw));
     gap: var(--wk-space-item);
     padding-bottom: var(--wk-space-item);
   }
@@ -64,8 +79,8 @@
   }
 
   .wp-clue {
-    font-size: max(var(--wk-text-body), 16px);
-    padding: var(--wk-space-unit) var(--wk-space-item);
+    font-size: clamp(var(--wk-text-body), 5cqh, var(--wk-text-title));
+    padding: var(--wk-space-unit) var(--wk-space-container);
   }
 
   .wp-slot,
