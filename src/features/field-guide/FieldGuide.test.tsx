@@ -848,6 +848,14 @@ describe('growing lessons, topic growth, warm-up, and projects', () => {
     await press(controls.goBack.text);
     await press('My picture book');
     expect(await screen.findByRole('button', { name: strings.projectReturn.text })).toBeTruthy();
+
+    // A linked book that was deleted since is not offered, and the tool starts a new one.
+    await fake.bridge.works.trash(PROFILE.id, 'book', 'my-first-book');
+    await press(controls.goBack.text);
+    await press('My picture book');
+    await waitFor(() => expect(screen.queryByRole('button', { name: strings.projectReturn.text })).toBeNull());
+    await press(strings['tool-book'].text);
+    expect(openProjectTool).toHaveBeenLastCalledWith('book', {});
     await press(strings.projectSittingDone.text);
     await press(strings.projectSittingDone.text);
     expect(screen.queryByRole('button', { name: strings.projectSittingDone.text })).toBeNull();

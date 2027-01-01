@@ -92,7 +92,8 @@ export function ProjectStep({
   const openToolLabel = strings[`tool-${activeTool}`];
 
   const handleOpenTool = () => {
-    const workId = activeTool === project.tool ? link?.workId : undefined;
+    // A picture, book, or movie the child has since deleted cannot be opened, so start a new one.
+    const workId = activeTool === project.tool && linkedWorkAvailable ? link.workId : undefined;
     update((prev) =>
       saveProjectLink(prev, lessonId, {
         tool: project.tool,
@@ -191,7 +192,7 @@ export function ProjectStep({
         {openProjectTool !== undefined && canOpenProjectTool(activeTool) && (
           <Button
             variant='primary'
-            {...sayControl(link?.workId !== undefined ? strings.projectReturn : openToolLabel)}
+            {...sayControl(linkedWorkAvailable ? strings.projectReturn : openToolLabel)}
             onClick={handleOpenTool}
           >
             <Play />
