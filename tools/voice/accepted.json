@@ -743,5 +743,15 @@
     "speech": "Put the",
     "heard": "Put that.",
     "why": "The \"t\" of \"put\" runs into \"the\", as in natural speech. The thing to put comes next."
+  },
+  {
+    "speech": "A robot bumped into a rock. Try an if block to go around it.",
+    "heard": "A robot bumped into a rock, try and if blocked to go around it.",
+    "why": "\"An if block to\" sounds the same as \"and if blocked to\" in natural speech."
+  },
+  {
+    "speech": "frogs sat on a mossy log. Some more jumped up. Now there are",
+    "heard": "Frog sat on a mossy log. Some more jumped up. Now there are.",
+    "why": "The \"s\" of \"frogs\" runs into \"sat\", as in natural speech."
   }
 ]

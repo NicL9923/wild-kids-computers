@@ -181,7 +181,7 @@ describe('CountItAndChartItActivity', () => {
       });
       render(<CountItAndChartItActivity level={level} band={asLookBand('band-9-12')} kit={esKit.kit} />);
       const esTitle = document.querySelector('.cic-panel-title')?.textContent ?? '';
-      expect(esTitle).toContain(`¿Cuántos más hay de ${t(firstPlural)} que de ${t(secondPlural)}?`);
+      expect(esTitle).toContain(`¿Cuánto mayor es el número de ${t(firstPlural)} que el de ${t(secondPlural)}?`);
       expect(t(strings['plural-rabbit'])).toBe('conejos');
       expect(t(strings['plural-ladybug'])).toBe('mariquitas');
       expect(t(strings['plural-fish'])).toBe('peces');

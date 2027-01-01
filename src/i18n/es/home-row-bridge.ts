@@ -88,7 +88,7 @@ export const translations = defineTranslations('es', strings, {
   // Spanish two-word home-row phrases.
   p_askDad: { text: 'la sala' },
   p_gladLad: { text: 'la gala' },
-  p_halfGlass: { text: 'la hada' },
+  p_halfGlass: { text: 'las hadas' },
   p_allFlags: { text: 'la salsa' },
   p_addDash: { text: 'la falda' },
   p_aSalad: { text: 'las alas' },
@@ -96,10 +96,10 @@ export const translations = defineTranslations('es', strings, {
   p_dadAsks: { text: 'la gasa' },
 
   // Spanish longer home-row phrases.
-  p_dadSalad: { text: 'la hada da gala' },
+  p_dadSalad: { text: 'haga la salsa' },
   p_gladAsks: { text: 'la salsa da sal' },
-  p_flagsFlash: { text: 'la sala halaga' },
+  p_flagsFlash: { text: 'haga las faldas' },
   p_glassFalls: { text: 'la falda falsa' },
-  p_dadDash: { text: 'la hada halaga' },
-  p_ladFlask: { text: 'la gasa da gala' },
+  p_dadDash: { text: 'halaga a las hadas' },
+  p_ladFlask: { text: 'salga a la sala' },
 });

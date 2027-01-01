@@ -59,7 +59,7 @@ export const translations = defineTranslations('es', strings, {
     text: 'La reproducción automática empieza otro video antes de que elijas. Es el diseño lo que jala tu atención, y puedes apagarlo.',
   },
   whyEndless: {
-    text: 'Una lista sin fin no tiene pausa. Es el diseño lo que jala tu atención, y puedes apagarlo.',
+    text: 'Una lista sin fin no tiene dónde parar. El diseño te jala a seguir bajando, y puedes apagarlo.',
   },
   whyAlert: {
     text: 'Los círculos llamativos están hechos para atraer tu mirada. Es el diseño lo que jala tu atención, y puedes apagarlo.',

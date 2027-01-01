@@ -80,9 +80,9 @@ export const translations = defineTranslations('es', strings, {
   'park-closed-rumor-claim': { text: 'El parque del pueblo está cerrado toda la semana.' },
   'park-closed-rumor-alt': { text: 'Dibujo de la entrada soleada de un parque con árboles y un tablero de avisos.' },
   'park-closed-rumor-sender': { text: 'Tu tía reenvió este mensaje de una vecina.' },
-  'park-closed-rumor-elsewhere': { text: 'La página oficial del parque no tiene ningún aviso de cierre.' },
+  'park-closed-rumor-elsewhere': { text: 'La página del parque no se ha actualizado esta semana.' },
   'park-closed-rumor-grownup': {
-    text: 'Un adulto dice que hasta la familia puede reenviar una confusión. Revisa la página del pueblo.',
+    text: 'Un adulto dice que hasta la familia puede reenviar una confusión. Nadie lo ha revisado todavía.',
   },
   'park-closed-rumor-why': {
     text: 'Incluso alguien de confianza puede reenviar una confusión si no hay otra fuente que lo confirme, así que "Aún no sé" es la mejor opción.',
