@@ -326,11 +326,11 @@ export const JOIN_SENTENCES = [
   {
     id: 'join-turtle-but-first',
     picture: 'turtle',
-    first: 'The turtle moves slowly,',
+    first: 'The turtle is slow,',
     joiner: 'but',
     second: 'it reached the pond ahead of us.',
     extraDistractor: 'until',
-    text: 'The turtle moves slowly, but it reached the pond ahead of us.',
+    text: 'The turtle is slow, but it reached the pond ahead of us.',
   },
   {
     id: 'join-bike-but-flat',

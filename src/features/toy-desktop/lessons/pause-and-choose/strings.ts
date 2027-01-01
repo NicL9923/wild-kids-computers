@@ -16,7 +16,7 @@ export const strings = defineStrings('pause-and-choose', {
     text: 'Now open Settings in the toy video app and switch that pull off.',
   },
   switchInstructionTwo: {
-    text: 'Now open Settings in the toy video app and switch both pulls off.',
+    text: 'Now open Settings in the toy video app and switch both tricks off.',
   },
   reflectInstruction: {
     text: 'Why can stopping feel tricky in apps like this? Pick the best answer.',
@@ -32,7 +32,7 @@ export const strings = defineStrings('pause-and-choose', {
   switchOn: { text: 'On', silent: 'decorative' },
   switchOff: { text: 'Off', silent: 'decorative' },
   calmBanner: { text: 'Calm view: this clip stops when it ends, and you choose what to do next.' },
-  finishLine: { text: 'You spotted the design pulls and switched them off.' },
+  finishLine: { text: 'You spotted the design tricks and switched them off.' },
   togetherLine: { text: 'Check autoplay settings together on a video app your family uses.' },
 
   // Pretend nature clip titles.
