@@ -25,6 +25,8 @@ const settings: Readonly<Record<VisualBand, { beats: number; notes: number; inte
   'band-6-8': { beats: 6, notes: 4, interval: 560, tuneLength: 4 },
   'band-9-12': { beats: 8, notes: 5, interval: 480, tuneLength: 4 },
 };
+/** Long enough for the frame to start saying a new instruction, which it does on the next tick. */
+const INSTRUCTION_STARTS_MS = 50;
 type Instrument = 'rhythm' | 'melody';
 type MusicMode = 'play' | 'copy' | 'listen';
 
@@ -95,6 +97,8 @@ export function Music(props: LabProps) {
   const audio = useRef<AudioContext | null>(null);
   const silence = useRef<Cancel | null>(null);
   const cancel = useRef<Cancel[]>([]);
+  // Read when a sound starts, which can be after the instruction that came before it.
+  const muted = useRef(props.muted);
   const [instrument, setInstrument] = useState<Instrument>('rhythm');
   const [mode, setMode] = useState<MusicMode>('play');
   const [challengeSeed, setChallengeSeed] = useState(props.seed);
@@ -125,11 +129,12 @@ export function Music(props: LabProps) {
   const activeRound = contrastRounds[contrastIndex % contrastRounds.length];
 
   useEffect(() => {
+    muted.current = props.muted;
     if (props.muted) silence.current?.();
   }, [props.muted]);
 
   function ensureContext(): AudioContext | null {
-    if (props.muted || typeof AudioContext !== 'function') return null;
+    if (muted.current || typeof AudioContext !== 'function') return null;
     if (audio.current === null) {
       try {
         const context = new AudioContext({ latencyHint: 'interactive' });
@@ -156,6 +161,25 @@ export function Music(props: LabProps) {
     setPlayingTarget(false);
     setPlayingPart(null);
     props.checkpoint?.();
+  }
+
+  /** Starts a sound once the instruction or clue has been said. Any other action cancels it. */
+  function afterVoice(start: () => void) {
+    stop();
+    const { speechSettled } = props;
+    if (props.muted || speechSettled === undefined) {
+      start();
+      return;
+    }
+    let waiting = true;
+    cancel.current = [
+      scope.own(() => {
+        waiting = false;
+      }),
+      scope.setTimeout(() => {
+        void speechSettled().then(() => (waiting ? start() : undefined));
+      }, INSTRUCTION_STARTS_MS),
+    ];
   }
 
   function play(values: number[], activeInstrument: Instrument = instrument) {
@@ -256,7 +280,7 @@ export function Music(props: LabProps) {
     setAttempt(Array.from({ length: nextTarget.length }, () => 0));
     setShowMisses(false);
     setMode('copy');
-    runSequence(nextTarget, nextInstrument, true);
+    afterVoice(() => runSequence(nextTarget, nextInstrument, true));
   }
 
   function startListening() {
@@ -265,7 +289,7 @@ export function Music(props: LabProps) {
     setContrastTried(new Set());
     setContrastSolved(false);
     const round = contrastRounds[contrastIndex % contrastRounds.length];
-    if (round !== undefined) playRoundSound(round.sound);
+    if (round !== undefined) afterVoice(() => playRoundSound(round.sound));
   }
 
   function chooseContrast(choiceId: ContrastOptionId) {
@@ -282,7 +306,7 @@ export function Music(props: LabProps) {
     setContrastTried((prev) => new Set(prev).add(choiceId));
     if (nextMisses === 1) {
       if (!props.muted) props.speak(activeRound.clue);
-      playRoundSound(activeRound.sound);
+      afterVoice(() => playRoundSound(activeRound.sound));
     } else if (!props.muted) {
       props.speak(activeRound.because);
     }
@@ -304,7 +328,7 @@ export function Music(props: LabProps) {
     setContrastTried(new Set());
     setContrastSolved(false);
     const round = nextRounds[actualIdx];
-    if (round !== undefined) playRoundSound(round.sound);
+    if (round !== undefined) afterVoice(() => playRoundSound(round.sound));
   }
 
   function edit(index: number, value: number) {

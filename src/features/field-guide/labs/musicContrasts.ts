@@ -4,8 +4,8 @@ import { visualBand, type Band } from '../../../core/bands.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
 import { strings } from './strings.ts';
 
-export type ContrastKind = 'pitch' | 'volume' | 'tempo' | 'same-diff' | 'instrument';
-export type InstrumentVoice = 'drum' | 'bell' | 'flute' | 'piano';
+type ContrastKind = 'pitch' | 'volume' | 'tempo' | 'same-diff' | 'instrument';
+type InstrumentVoice = 'drum' | 'bell' | 'flute' | 'piano';
 export type ContrastOptionId =
   | 'higher'
   | 'lower'
@@ -24,7 +24,7 @@ export type ContrastSound =
   | { readonly kind: 'same-diff'; readonly firstNotes: readonly number[]; readonly secondNotes: readonly number[] }
   | { readonly kind: 'instrument'; readonly voice: InstrumentVoice };
 
-export interface ContrastOption {
+interface ContrastOption {
   readonly id: ContrastOptionId;
   readonly label: SpokenHandle;
 }

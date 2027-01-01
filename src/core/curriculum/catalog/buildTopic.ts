@@ -13,7 +13,7 @@ interface DoItPlaceItem {
   readonly whyWrong?: SpokenHandle;
 }
 
-export interface BoardArea {
+interface BoardArea {
   readonly x: number;
   readonly y: number;
   readonly width: number;

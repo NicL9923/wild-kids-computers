@@ -537,6 +537,7 @@ export function FieldGuide({
               speak={speak}
               speakLabel={speakLabel}
               play={(name) => audio.play(name)}
+              speechSettled={() => audio.speechSettled()}
               show={setLabPrompt}
               muted={muted}
               effects={audio.volume.effects}

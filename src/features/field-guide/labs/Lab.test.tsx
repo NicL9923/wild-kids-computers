@@ -707,4 +707,43 @@ describe('field guide labs', () => {
     click(strings.nextSound);
     expect(screen.queryByRole('button', { name: strings.nextSound.text })).toBeNull();
   });
+
+  it('plays a new sound only after its instruction, and not at all if the child has moved on', async () => {
+    const audio = new FakeAudioContext();
+    vi.stubGlobal('AudioContext', function () {
+      return audio.asAudioContext();
+    });
+    let speech = Promise.withResolvers<void>();
+    const speechSettled = () => {
+      speech = Promise.withResolvers<void>();
+      return speech.promise;
+    };
+    const voiceEnds = () =>
+      act(async () => {
+        speech.resolve();
+        await speech.promise;
+      });
+    const { props, rerender, advance } = open('music', 'band-6-8', undefined, 12);
+    rerender(<Lab {...props} speechSettled={speechSettled} />);
+
+    click(strings.copyTune);
+    advance(1000);
+    expect(audio.oscillators).toHaveLength(0);
+    await voiceEnds();
+    expect(audio.oscillators.length).toBeGreaterThan(0);
+
+    audio.oscillators.length = 0;
+    click(strings.listenCompare);
+    advance(1000);
+    click(strings.freePlay);
+    await voiceEnds();
+    expect(audio.oscillators).toHaveLength(0);
+
+    // Turning the voice off ends the instruction. The sound that waited for it stays silent too.
+    click(strings.listenCompare);
+    advance(1000);
+    rerender(<Lab {...props} speechSettled={speechSettled} muted />);
+    await voiceEnds();
+    expect(audio.oscillators).toHaveLength(0);
+  });
 });
