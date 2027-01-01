@@ -27,7 +27,11 @@ forEachBand(activity.bands, (band) => {
     launched = await openRobot({ activity: activity.id, band });
     const { page } = launched;
     await expect(page.locator('.rc-screen')).toHaveAttribute('data-puzzle', puzzle.id);
-    await expectInstructionSpoken(page, choiceStrings.introIfRock);
+    await expect
+      .poll(() => spokenIds(page))
+      .toEqual(expect.arrayContaining([choiceStrings.introIfRock.id, choiceStrings.instruction.id]));
+    await expect(page.locator('.wk-instruction-text')).toHaveText(choiceStrings.instruction.text);
+    await expectInstructionSpoken(page, choiceStrings.instruction);
     await saveBandScreenshot(page, band, activity.id);
     await expectAccessible(page);
 

@@ -9,6 +9,7 @@ import { feedback } from '../../../../core/strings/shared/index.ts';
 import { clearProgram, startEditor, undo, type EditorState } from '../../editor/editorState.ts';
 import { ProgramEditor } from '../../editor/ProgramEditor.tsx';
 import type { EditRefusal } from '../../editor/programEdit.ts';
+import { compareDrawings } from '../../engine/drawing.ts';
 import {
   eventLoopWorld,
   fireEventLoopTrigger,
@@ -186,12 +187,20 @@ function EventLoopsScreen({
       return;
     }
     if (next.bumped) {
-      kit.hint(sharedStrings.hintBumped);
+      kit.hint(next.bumpedRock ? sharedStrings.hintBumpedRock : sharedStrings.hintBumped);
       cancelReset.current = kit.scope.setTimeout(resetRun, RESULT_PAUSE_MS);
       return;
     }
     if (!next.fired.includes('robot') || !next.fired.includes('second')) {
       void kit.speak(touch ? eventStrings.hintFireBothTouch : eventStrings.hintFireBoth);
+      return;
+    }
+    const diff = compareDrawings(next.segments, puzzle.target);
+    const hasMistake = diff.extra.length > 0 || diff.wrongColor.length > 0 || next.segments.length === 0;
+    if (hasMistake || next.fires >= puzzle.fireOrder.length) {
+      const onlyWrongColor = diff.wrongColor.length > 0 && diff.extra.length === 0 && diff.missing.length === 0;
+      kit.hint(onlyWrongColor ? sharedStrings.hintWrongColor : sharedStrings.hintAnotherWay);
+      cancelReset.current = kit.scope.setTimeout(resetRun, RESULT_PAUSE_MS);
     }
   };
 

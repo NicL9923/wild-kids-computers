@@ -159,7 +159,7 @@ describe('checkRun on a picture puzzle', () => {
     expect(checkRun(box, run)).toEqual({
       solved: false,
       hints: [
-        { kind: 'bumped', blockIds: ['b5'] },
+        { kind: 'bumped', blockIds: ['b5'], hit: 'edge' },
         { kind: 'extra-line', segments: [{ from: { x: 1, y: 0 }, to: { x: 1, y: 1 }, color: 'blue' }] },
       ],
     });
@@ -234,7 +234,7 @@ describe('checkRun on a direct puzzle', () => {
     expect(checkRun(direct, tryRun(direct, [d.up(), d.up()]))).toEqual({
       solved: false,
       hints: [
-        { kind: 'bumped', blockIds: ['b1'] },
+        { kind: 'bumped', blockIds: ['b1'], hit: 'edge' },
         { kind: 'not-there-yet', at: { x: 1, y: 0 }, goal: { x: 2, y: 2 } },
       ],
     });

@@ -64,6 +64,7 @@ interface BoardRunResult {
   readonly run: RunResult;
   readonly reached: boolean;
   readonly bumped: boolean;
+  readonly bumpedRock: boolean;
   readonly segments: readonly Segment[];
 }
 
@@ -82,6 +83,7 @@ export function runChoicePuzzle(puzzle: ChoicePuzzle, program: ValidProgram): Ch
       run,
       reached,
       bumped: run.bumps.length > 0,
+      bumpedRock: run.bumps.some((bump) => bump.reason === 'rock'),
       segments: run.segments,
     };
   });

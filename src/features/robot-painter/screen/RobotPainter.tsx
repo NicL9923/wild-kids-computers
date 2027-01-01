@@ -70,10 +70,11 @@ function layoutOf(mode: RobotMode, band: Band): Layout {
   return 'editor';
 }
 
-function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
+function goalInstructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
   if (mode.kind === 'free') return layout === 'direct' ? strings.doFreeDirect : strings.doFreeBuild;
   const { puzzle } = mode;
-  if (puzzle.intro !== undefined) return introSpeech(puzzle.intro);
+  // fixSwappedArrows uses its own goal wording because two arrows traded places rather than one being wrong.
+  if (puzzle.intro === 'fix-swapped') return introSpeech(puzzle.intro);
   if (layout === 'direct') return strings.doDirect;
   if (puzzle.kind === 'predict') {
     return puzzle.predict?.kind === 'drawing' ? strings.doPredictDrawing : strings.doPredictSpot;
@@ -83,6 +84,11 @@ function instructionOf(mode: RobotMode, layout: Layout): SpokenHandle {
   if (layout === 'plan') return strings.doPlan;
   if (puzzle.solution.definitions.length > 0) return strings.doDefine;
   return strings.doBuild;
+}
+
+function blockIntroOf(mode: RobotMode): SpokenHandle | null {
+  if (mode.kind !== 'puzzle' || mode.puzzle.intro === undefined || mode.puzzle.intro === 'fix-swapped') return null;
+  return introSpeech(mode.puzzle.intro);
 }
 
 /** What the screen starts from: the child's saved program or walk when there is one. */
@@ -210,11 +216,17 @@ function RobotScreen({
   const predict = puzzle?.predict;
   const allowFreeEvents = mode.kind === 'free' && mode.free.allowEvents === true;
 
-  // Each puzzle kind has its own instruction.
-  const instruction = instructionOf(mode, layout);
+  // Each puzzle kind has its own goal instruction; puzzles that introduce a new block speak that first.
+  const goalInstruction = goalInstructionOf(mode, layout);
+  const blockIntro = blockIntroOf(mode);
   useEffect(() => {
-    kit.setInstruction(instruction);
-  }, [instruction, kit]);
+    if (blockIntro === null) {
+      kit.setInstruction(goalInstruction);
+      return;
+    }
+    kit.setInstruction([blockIntro, goalInstruction]);
+    kit.setInstruction(goalInstruction, { speak: false });
+  }, [blockIntro, goalInstruction, kit]);
 
   useEffect(() => {
     if (solved) choices.current?.focus();

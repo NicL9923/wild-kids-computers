@@ -91,6 +91,7 @@ export const strings = defineStrings('robot-painter', {
   hintUntilLimit: { text: 'The robot stopped to rest. Repeat until ran many times without stopping.' },
   hintStepLimit: { text: 'The robot stopped to rest.' },
   hintBumped: { text: 'The robot bumped into the edge.' },
+  hintBumpedRock: { text: 'The robot bumped into a rock.' },
   hintNotThereYet: { text: 'The flower is still a little way off.' },
   hintNothingDrawn: { text: 'Add some blocks, then press go.' },
   hintNoArrows: { text: 'Press some arrows, then press go.' },

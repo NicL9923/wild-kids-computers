@@ -52,9 +52,9 @@ function initialBoardViews(puzzle: ChoicePuzzle): BoardView[] {
   }));
 }
 
-function choiceInstruction(puzzle: ChoicePuzzle, fallback: SpokenHandle): SpokenHandle {
+function choiceIntro(puzzle: ChoicePuzzle): SpokenHandle | null {
   const { intro } = puzzle;
-  if (intro === undefined) return fallback;
+  if (intro === undefined) return null;
   switch (intro) {
     case 'if-rock':
       return choiceStrings.introIfRock;
@@ -65,6 +65,14 @@ function choiceInstruction(puzzle: ChoicePuzzle, fallback: SpokenHandle): Spoken
     case 'repeat-until':
       return choiceStrings.introRepeatUntil;
   }
+}
+
+function choiceGoalInstruction(puzzle: ChoicePuzzle, fallback: SpokenHandle): SpokenHandle {
+  const hasIf = puzzle.toolbox.some((item) => item.kind === 'if' || item.kind === 'if-else');
+  if (!hasIf && puzzle.toolbox.some((item) => item.kind === 'repeat-until')) {
+    return choiceStrings.instructionRepeatUntil;
+  }
+  return fallback;
 }
 
 export interface RobotChoicesScreenProps {
@@ -137,11 +145,18 @@ function ChoicesScreenInner({
   const paperRef = useRef<HTMLDivElement | null>(null);
   const choicesRef = useRef<HTMLDivElement | null>(null);
 
-  const instruction = choiceInstruction(puzzle, defaultInstruction);
+  const intro = choiceIntro(puzzle);
+  const goalInstruction = choiceGoalInstruction(puzzle, defaultInstruction);
 
   useEffect(() => {
-    kit.setInstruction(instruction);
-  }, [instruction, kit]);
+    if (intro === null) {
+      kit.setInstruction(goalInstruction);
+      return;
+    }
+    // Speak the new block's meaning followed by the goal, then leave the goal on screen and on Replay.
+    kit.setInstruction([intro, goalInstruction]);
+    kit.setInstruction(goalInstruction, { speak: false });
+  }, [goalInstruction, intro, kit]);
 
   useEffect(() => {
     if (solved) choicesRef.current?.focus();
@@ -195,8 +210,10 @@ function ChoicesScreenInner({
       kit.hint(sharedStrings.hintUntilLimit);
     } else if (result.boards.some((b) => b.run.outcome === 'step-limit')) {
       kit.hint(sharedStrings.hintStepLimit);
+    } else if (result.boards.some((b) => b.bumpedRock)) {
+      kit.hint(choiceStrings.hintBumpedRock);
     } else if (result.boards.some((b) => b.bumped)) {
-      kit.hint(choiceStrings.hintBumped);
+      kit.hint(sharedStrings.hintBumped);
     } else if (result.boards.every((b) => !b.reached)) {
       kit.hint(choiceStrings.hintNoneReached);
     } else {
@@ -408,7 +425,11 @@ function ChoicesScreenInner({
           data-variant='primary'
           data-control='go'
           disabled={solved}
-          onClick={() => (running ? resetBoards() : go())}
+          onClick={(event) => {
+            if (!running) go();
+            // The second click of a double-click would stop the run it just started.
+            else if (event.detail <= 1) resetBoards();
+          }}
         />
         <ControlButton
           kit={kit}

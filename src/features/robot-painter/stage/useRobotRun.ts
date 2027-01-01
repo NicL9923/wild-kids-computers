@@ -100,6 +100,8 @@ export function useRobotRun(
   const [status, setStatus] = useState<RunStatus>('idle');
   const [glide, setGlide] = useState(() => stepPause(1, band) * GLIDE_SHARE);
   const steps = useRef<ReturnType<typeof lookAhead> | null>(null);
+  /** Whether `steps.current` belongs to a `runFrom` trigger run rather than the main program. */
+  const fromRun = useRef(false);
   const cancel = useRef<(() => void) | null>(null);
   const bumps = useRef(0);
   const { scope, play } = kit;
@@ -126,6 +128,10 @@ export function useRobotRun(
   /** The run in progress, or a new one. */
   const begin = useCallback(
     (program: ValidProgram): ReturnType<typeof lookAhead> => {
+      if (fromRun.current) {
+        fromRun.current = false;
+        steps.current = null;
+      }
       steps.current ??= lookAhead(stepProgram(program, world));
       return steps.current;
     },
@@ -133,6 +139,7 @@ export function useRobotRun(
   );
 
   const finish = useCallback((result: RunResult, onEnd: (result: RunResult) => void) => {
+    fromRun.current = false;
     steps.current = null;
     cancel.current = null;
     setStatus('ended');
@@ -189,12 +196,20 @@ export function useRobotRun(
 
   const halt = useCallback(() => {
     stop();
+    if (fromRun.current) {
+      fromRun.current = false;
+      steps.current = null;
+      setStatus('ended');
+      setView((current) => ({ ...current, active: null }));
+      return;
+    }
     setStatus((current) => (current === 'running' ? 'paused' : current));
   }, [stop]);
 
   const show = useCallback(
     (program: ValidProgram): RunResult => {
       stop();
+      fromRun.current = false;
       steps.current = null;
       const generator = stepProgram(program, world);
       let last: RunStep | null = null;
@@ -210,6 +225,7 @@ export function useRobotRun(
 
   const reset = useCallback(() => {
     stop();
+    fromRun.current = false;
     steps.current = null;
     setStatus('idle');
     setView(startView(world));
@@ -225,6 +241,7 @@ export function useRobotRun(
       stop();
       const eventWorld: World = { ...world, start: fromRobot };
       const walker = lookAhead(stepProgram(program, eventWorld));
+      fromRun.current = true;
       steps.current = walker;
       const total = runProgram(program, eventWorld).steps;
       const wait = stepPause(total, band);

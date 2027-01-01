@@ -20,6 +20,9 @@ import { draft as d } from '../../engine/program.ts';
 import { buildProgram } from '../../engine/validate.ts';
 import { emptyRobotWork, type RobotWork } from '../../savedWork.ts';
 import { strings as sharedStrings } from '../../strings.ts';
+import RobotFirstIfActivity from '../robot-first-if/RobotFirstIfActivity.tsx';
+import { steps as firstIfSteps } from '../robot-first-if/level.ts';
+import { strings as firstIfStrings } from '../robot-first-if/strings.ts';
 import { steps } from './level.ts';
 import RobotChoicesActivity from './RobotChoicesActivity.tsx';
 import { strings } from './strings.ts';
@@ -283,5 +286,107 @@ describe('RobotChoicesActivity', () => {
       fake.scheduler.advance(15_000);
     });
     await waitFor(() => expect(spoken()).toContain(sharedStrings.hintUntilLimit.id));
+  });
+
+  it('does not cancel a run when Go is double-clicked, while a separate click stops it', async () => {
+    const puzzle = steps[0];
+    if (puzzle === undefined) throw new Error('Missing first choice puzzle');
+    const store = memoryState({
+      programs: { [`choice:${puzzle.id}`]: puzzle.solution },
+      walks: {},
+    });
+    const { pick, fake, view } = await mountChoices(0, { store });
+    await waitFor(() => expect(view.container.querySelector('.rc-screen')).not.toBeNull());
+
+    // Double-clicking Go (detail 1 then detail 2) starts the run and keeps it running.
+    fireEvent.click(pick('[data-control="go"]'), { detail: 1 });
+    fireEvent.click(pick('[data-control="go"]'), { detail: 2 });
+    expect(pick('[data-control="go"]').getAttribute('aria-label')).toBe(sharedStrings.stop.text);
+
+    await act(async () => {
+      fake.scheduler.advance(10_000);
+    });
+    await waitFor(() => expect(view.container.querySelector('.rc-screen')?.getAttribute('data-solved')).toBe('true'));
+
+    // A separate single click on Stop (detail 1) still stops and resets an active run.
+    fireEvent.click(pick('[data-choice="stay"]'));
+    fireEvent.click(pick('[data-control="go"]'), { detail: 1 });
+    expect(pick('[data-control="go"]').getAttribute('aria-label')).toBe(sharedStrings.stop.text);
+    fireEvent.click(pick('[data-control="go"]'), { detail: 1 });
+    expect(pick('[data-control="go"]').getAttribute('aria-label')).toBe(sharedStrings.go.text);
+  });
+
+  it('says rock when a board bumps a rock, and says edge when a board bumps the edge', async () => {
+    // Rock bump on oneRockAhead.
+    const rockPuzzle = steps[0];
+    if (rockPuzzle === undefined) throw new Error('Missing oneRockAhead');
+    const rockStore = memoryState({
+      programs: { [`choice:${rockPuzzle.id}`]: buildProgram([d.forward(2)]) },
+      walks: {},
+    });
+    const rockRun = await mountChoices(0, { store: rockStore });
+    fireEvent.click(rockRun.pick('[data-control="go"]'));
+    await act(async () => {
+      rockRun.fake.scheduler.advance(5_000);
+    });
+    await waitFor(() => expect(rockRun.spoken()).toContain(strings.hintBumpedRock.id));
+    expect(rockRun.spoken()).not.toContain(sharedStrings.hintBumped.id);
+    cleanup();
+
+    // Edge bump on redTileTurn (no rocks): says edge, never rock.
+    const redIndex = steps.findIndex((step) => step.id === 'redTileTurn');
+    const redPuzzle = steps[redIndex];
+    if (redPuzzle === undefined) throw new Error('Missing redTileTurn');
+    const redEdgeStore = memoryState({
+      programs: { [`choice:${redPuzzle.id}`]: buildProgram([d.turnLeft(90), d.forward(2)]) },
+      walks: {},
+    });
+    const redEdge = await mountChoices(redIndex, { store: redEdgeStore });
+    fireEvent.click(redEdge.pick('[data-control="go"]'));
+    await act(async () => {
+      redEdge.fake.scheduler.advance(5_000);
+    });
+    await waitFor(() => expect(redEdge.spoken()).toContain(sharedStrings.hintBumped.id));
+    expect(redEdge.spoken()).not.toContain(strings.hintBumpedRock.id);
+  });
+
+  it('speaks the block introduction then the goal, and leaves the goal on screen and on Replay', async () => {
+    const cases = [
+      ['oneRockAhead', strings.introIfRock, strings.instruction],
+      ['redTileTurn', strings.introIfTile, strings.instruction],
+      ['ifElseRock', strings.introIfElse, strings.instruction],
+      ['repeatUntilFlower', strings.introRepeatUntil, strings.instructionRepeatUntil],
+    ] as const;
+
+    for (const [id, expectedIntro, expectedGoal] of cases) {
+      const index = steps.findIndex((step) => step.id === id);
+      const { fake } = await mountChoices(index);
+      const calls = fake.calls.filter((call) => call.call === 'instruction');
+      expect(calls).toEqual([
+        { call: 'instruction', ids: [expectedIntro.id, expectedGoal.id] },
+        { call: 'instruction', ids: [expectedGoal.id], speak: false },
+      ]);
+      cleanup();
+    }
+
+    // Also verify robot-first-if (ages 6 to 8): one line for the block, one line for the goal.
+    const firstIfPuzzle = firstIfSteps[0];
+    if (firstIfPuzzle === undefined) throw new Error('Missing firstRockStep');
+    const store = memoryState();
+    const fake = createFakeKit<RobotWork>({ state: store.state, lookBand: 'band-6-8' });
+    Object.defineProperty(fake.kit, 'stepSolved', { value: () => undefined });
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => <RobotFirstIfActivity level={firstIfPuzzle} band={asLookBand('band-6-8')} kit={fake.kit} />,
+      }),
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    const view = render(<RouterProvider router={router} />);
+    await waitFor(() => expect(view.container.querySelector('.rc-screen')).not.toBeNull());
+    const calls = fake.calls.filter((call) => call.call === 'instruction');
+    expect(calls).toEqual([
+      { call: 'instruction', ids: [strings.introIfRock.id, firstIfStrings.instruction.id] },
+      { call: 'instruction', ids: [firstIfStrings.instruction.id], speak: false },
+    ]);
   });
 });
