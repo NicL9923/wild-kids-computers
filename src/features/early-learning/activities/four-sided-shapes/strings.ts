@@ -1,0 +1,33 @@
+import { defineStrings } from '../../../../core/strings/defineStrings.ts';
+
+export const strings = defineStrings('four-sided-shapes', {
+  title: { text: 'All the four-sided shapes' },
+  goal: {
+    text: 'Finds every shape that matches a rule about sides, corners, or curves, even when turned.',
+    silent: 'parent',
+  },
+  instruction: { text: 'Pick every shape that fits the rule, then press I found them all.' },
+  finishLine: { text: 'You checked every shape by its sides and corners.' },
+  togetherLine: { text: 'Look around the room and find three different four-sided shapes.' },
+  'rule-four-sides': { text: 'Pick every shape with four sides, then press I found them all.' },
+  'rule-three-sides': { text: 'Pick every shape with three sides, then press I found them all.' },
+  'rule-more-than-four': { text: 'Pick every shape with more than four sides, then press I found them all.' },
+  'rule-curved': { text: 'Pick every shape with curved edges and no corners, then press I found them all.' },
+  'rule-square-corners': { text: 'Pick every shape with four square corners, then press I found them all.' },
+  'rule-all-straight': { text: 'Pick every shape with straight sides only, then press I found them all.' },
+  shapesLabel: { text: 'Shapes to choose from', silent: 'decorative' },
+  'shape-square': { text: 'Square' },
+  'shape-rectangle': { text: 'Rectangle' },
+  'shape-rhombus': { text: 'Rhombus' },
+  'shape-trapezoid': { text: 'Trapezoid' },
+  'shape-kite-shape': { text: 'Kite shape' },
+  'shape-parallelogram': { text: 'Parallelogram' },
+  'shape-equilateral-triangle': { text: 'Triangle' },
+  'shape-right-triangle': { text: 'Right triangle' },
+  'shape-wide-triangle': { text: 'Wide triangle' },
+  'shape-pentagon': { text: 'Pentagon' },
+  'shape-hexagon': { text: 'Hexagon' },
+  'shape-octagon': { text: 'Octagon' },
+  'shape-circle': { text: 'Circle' },
+  'shape-oval': { text: 'Oval' },
+});
