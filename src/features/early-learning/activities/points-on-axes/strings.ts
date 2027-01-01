@@ -24,6 +24,7 @@ export const strings = defineStrings('points-on-axes', {
   whyReflectX: { text: 'Flipping across the horizontal axis keeps x the same and flips the sign of y.' },
   whyReflectY: { text: 'Flipping across the vertical axis keeps y the same and flips the sign of x.' },
   commaWord: { text: 'comma' },
-  planeLabel: { text: 'Coordinate axes', silent: 'decorative' },
+  meadowMapLabel: { text: 'Meadow map', silent: 'decorative' },
+  planeLabel: { text: 'Meadow coordinate map', silent: 'decorative' },
   choicesLabel: { text: 'Coordinate pairs to choose from', silent: 'decorative' },
 });

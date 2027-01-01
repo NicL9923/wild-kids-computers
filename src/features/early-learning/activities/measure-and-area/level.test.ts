@@ -7,7 +7,10 @@ function problems(level: MeasureLevel): string[] {
   const found: string[] = [];
   if (level.choices.filter((c) => c === level.answer).length !== 1) found.push('answer not offered once');
   if (new Set(level.choices).size !== level.choices.length) found.push('duplicate choices');
-  if (level.mode === 'units' && level.answer !== level.length) found.push('units answer mismatch');
+  if (level.mode === 'units') {
+    if (level.answer !== level.length) found.push('units answer mismatch');
+    if (level.choices.some((c) => c < 1 || c > level.maxSlots)) found.push('unit choice outside visible slots');
+  }
   if (level.mode === 'ruler') {
     if (level.end - level.start !== level.answer) found.push('ruler length mismatch');
     if (level.end > level.rulerMax || level.start < 0) found.push('ruler out of bounds');
@@ -15,8 +18,9 @@ function problems(level: MeasureLevel): string[] {
   if ((level.mode === 'cover-area' || level.mode === 'compute-area') && level.width * level.height !== level.answer) {
     found.push('area mismatch');
   }
-  if (level.mode === 'missing-side' && level.knownSide * level.missingSide !== level.area) {
-    found.push('missing side mismatch');
+  if (level.mode === 'missing-side') {
+    if (level.knownSide * level.missingSide !== level.area) found.push('missing side mismatch');
+    if (level.choices.some((c) => c < 2 || c > 15)) found.push('missing side choice out of plausible range');
   }
   return found;
 }
@@ -31,8 +35,14 @@ describe('generateLevel', () => {
     },
   );
 
-  it('progresses from units to ruler (zero and offset) to area and missing side', () => {
-    expect(generateLevel(1, 1, 'band-6-8').mode).toBe('units');
+  it('progresses from units to ruler (zero and offset) to area and missing side with varied real objects', () => {
+    const objects = new Set(
+      SEEDS.slice(0, 40).map((seed) => {
+        const l = generateLevel(seed, 1, 'band-6-8');
+        return l.mode === 'units' ? l.object : '';
+      }),
+    );
+    expect([...objects].toSorted()).toEqual(['caterpillar', 'crayon', 'pencil', 'ribbon']);
     const r0 = generateLevel(1, 3, 'band-6-8');
     expect(r0.mode === 'ruler' && r0.start === 0).toBe(true);
     const rOff = generateLevel(1, 4, 'band-6-8');

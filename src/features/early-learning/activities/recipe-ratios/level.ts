@@ -105,12 +105,16 @@ export const MAX_RATIO_DIFFICULTY = TIERS.length;
 const UNIT_PAIRS: readonly (readonly [number, number])[] = [
   [1, 2],
   [1, 3],
+  [1, 4],
+  [1, 5],
   [2, 3],
   [3, 2],
   [2, 5],
   [3, 4],
   [4, 3],
   [3, 5],
+  [4, 5],
+  [5, 4],
 ];
 
 function tierFor(difficulty: number): TierSpec {
@@ -129,7 +133,14 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Ra
   const random = createRandom(seed);
   const recipe = random.pick(RECIPES);
   const [fromMult, toMult] = random.pick(tier.scales);
-  const [uA, uB] = random.pick(UNIT_PAIRS);
+  // Keep at least three integers strictly between baseB and answer so choices stay directional
+  // (never <= baseB when scaling up or >= baseB when scaling down) without skewing slot order.
+  const eligiblePairs = UNIT_PAIRS.filter(([, uB]) => {
+    const gap = Math.abs(toMult - fromMult) * uB;
+    if (toMult < fromMult) return gap >= 4 && uB * toMult >= 4;
+    return gap >= 4;
+  });
+  const [uA, uB] = random.pick(eligiblePairs.length > 0 ? eligiblePairs : UNIT_PAIRS);
 
   const baseA = uA * fromMult;
   const baseB = uB * fromMult;
@@ -144,11 +155,14 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Ra
   }
   rows.push({ a: targetA, b: null });
 
+  // Scaling up must offer choices strictly greater than baseB; scaling down must offer choices strictly below baseB.
+  const minChoice = targetA > baseA ? baseB + 1 : 1;
+  const maxChoice = targetA < baseA ? baseB - 1 : 99;
   const additiveTrap = baseB + (targetA - baseA);
   const traps = [additiveTrap, answer + uB, answer - uB, answer + 1, answer - 1, answer + 2, answer - 2].filter(
-    (v) => v >= 1 && v <= 99,
+    (v) => v >= minChoice && v <= maxChoice,
   );
-  const choices = pickChoices(random, answer, 4, traps, nearby(answer, 6, 1, 99));
+  const choices = pickChoices(random, answer, 4, traps, nearby(answer, 8, minChoice, maxChoice));
 
   return {
     recipeId: recipe.id,
