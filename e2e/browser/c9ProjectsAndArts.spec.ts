@@ -85,15 +85,27 @@ test('Music Lab runs Listen and compare contrasts and visual Copy my tune cues',
   await page.locator('[data-key="music"] button').click();
   await page.getByRole('button', { name: guideStrings.lab.text }).click();
 
-  // Copy my tune shows visual target cues for every beat.
+  // Copy my tune shows visual target cues for every beat and marks Copy my tune pressed.
   await page.getByRole('button', { name: labStrings.copyTune.text }).click();
   await expect(page.locator('.wk-lab-tune-dot')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: labStrings.copyTune.text })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.wk-instruction-text')).toHaveText(labStrings.copyTunePrompt.text);
   await snap(page, 'music-copy-tune-6-8');
 
-  // Switch to Listen and compare.
+  // Switch to Listen and compare: header must match the contrast question and the open tab must be pressed.
   await page.getByRole('button', { name: labStrings.listenCompare.text }).click();
   await expect(page.locator('.wk-lab-contrast')).toBeVisible();
-  await expect(page.locator('.wk-lab-contrast-visual')).toBeVisible();
+  await expect(page.getByRole('button', { name: labStrings.listenCompare.text })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: labStrings.freePlay.text })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.wk-instruction-text')).not.toHaveText(labStrings.copyTunePrompt.text);
+  await expect(page.locator('.wk-lab-sound-card').first()).toBeVisible();
+  const cardHeights = await page
+    .locator('.wk-lab-sound-card, .wk-lab-contrast-choice')
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+  for (const h of cardHeights) expect(h).toBeGreaterThanOrEqual(100);
   await snap(page, 'music-listen-compare-6-8');
   await expectAccessible(page);
 
@@ -118,6 +130,37 @@ test('Paint Studio offers real paint mixing, prediction, and warm/cool sorting f
   // Free mix: blue + yellow = green (real paint mixing, not screen light).
   await page.getByRole('button', { name: mixStrings.freeMixMode.text }).click();
   await expect(page.locator('[data-free-mix-result="green"]')).toBeVisible();
+  // Verify every swatch meets band-3-5 target size (72px), no two swatches overlap, and content is centered.
+  const mixLayout = await page.evaluate(() => {
+    const panel = document.querySelector('.wk-paint-panel');
+    const stage = document.querySelector('.wk-paint-mix-stage');
+    const swatches = [...document.querySelectorAll('.wk-paint-mix-swatches .wk-paint-swatch')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    });
+    let overlaps = 0;
+    for (let i = 0; i < swatches.length; i += 1) {
+      for (let j = i + 1; j < swatches.length; j += 1) {
+        const a = swatches[i];
+        const b = swatches[j];
+        if (!a || !b) continue;
+        if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) overlaps += 1;
+      }
+    }
+    const p = panel?.getBoundingClientRect();
+    const s = stage?.getBoundingClientRect();
+    const centerDelta = p && s ? Math.abs(s.left + s.width / 2 - (p.left + p.width / 2)) : 999;
+    return {
+      count: swatches.length,
+      minSize: Math.min(...swatches.map((sw) => Math.min(sw.width, sw.height))),
+      overlaps,
+      centerDelta,
+    };
+  });
+  expect(mixLayout.count).toBe(10);
+  expect(mixLayout.minSize).toBeGreaterThanOrEqual(71);
+  expect(mixLayout.overlaps).toBe(0);
+  expect(mixLayout.centerDelta).toBeLessThan(12);
   await page.locator('[data-first-paint="red"]').click();
   await expect(page.locator('[data-free-mix-result="orange"]')).toBeVisible();
   await snap(page, 'paint-mix-free-3-5');

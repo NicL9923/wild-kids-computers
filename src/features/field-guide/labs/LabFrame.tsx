@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, type ReactNode } from 'react';
 import { useScope } from '../../../activityShell/useScope.ts';
 import { visualBand } from '../../../core/bands.ts';
 import type { SpokenHandle } from '../../../core/strings/defineStrings.ts';
@@ -20,7 +20,8 @@ export function LabFrame({ band, prompt, children, muted, speak, show, checkpoin
   // The host can pass a fresh callback when its navigation or progress changes.
   const scope = useScope();
   const announce = useEffectEvent(speak);
-  useEffect(() => show(prompt), [show, prompt]);
+  // Sync before paint so the header instruction always matches the open tab and question.
+  useLayoutEffect(() => show(prompt), [show, prompt]);
   useEffect(() => {
     // The host clears its previous speech in its own effect, after child effects.
     if (!muted) return scope.setTimeout(() => announce(prompt), 0);

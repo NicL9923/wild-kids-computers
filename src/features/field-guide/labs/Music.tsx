@@ -1,23 +1,4 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  Bell,
-  Check,
-  Drum,
-  Ear,
-  Equal,
-  FastForward,
-  Headphones,
-  Music2,
-  Pause,
-  Play,
-  Rewind,
-  Shuffle,
-  Square,
-  Volume1,
-  Volume2,
-  Wind,
-} from 'lucide-react';
+import { Bell, Check, Drum, Ear, Headphones, Music2, Pause, Play, Shuffle, Square } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useScope } from '../../../activityShell/useScope.ts';
 import { tone } from '../../../audio/sfx/synth.ts';
@@ -26,11 +7,13 @@ import type { Cancel } from '../../../core/activityKit/scheduler.ts';
 import { visualBand, type Band, type VisualBand } from '../../../core/bands.ts';
 import { t } from '../../../core/strings/defineStrings.ts';
 import { useSpeakControl } from '../useSpeakControl.ts';
+import { ContrastOptionArt, SoundCardVisual } from './ContrastArt.tsx';
 import type { LabProps } from './Lab.tsx';
 import { LabFrame } from './LabFrame.tsx';
 import {
   buildContrastRounds,
   melodyPitchesFor,
+  playContrastPart,
   playContrastSound,
   type ContrastOptionId,
   type ContrastSound,
@@ -104,103 +87,6 @@ function sound(
   return () => output.disconnect();
 }
 
-function optionIcon(id: ContrastOptionId) {
-  switch (id) {
-    case 'higher':
-      return <ArrowUp aria-hidden />;
-    case 'lower':
-      return <ArrowDown aria-hidden />;
-    case 'louder':
-      return <Volume2 aria-hidden />;
-    case 'softer':
-      return <Volume1 aria-hidden />;
-    case 'faster':
-      return <FastForward aria-hidden />;
-    case 'slower':
-      return <Rewind aria-hidden />;
-    case 'same':
-      return <Equal aria-hidden />;
-    case 'different':
-      return <Shuffle aria-hidden />;
-    case 'drum':
-      return <Drum aria-hidden />;
-    case 'bell':
-      return <Bell aria-hidden />;
-    case 'flute':
-      return <Wind aria-hidden />;
-    case 'piano':
-      return <Music2 aria-hidden />;
-  }
-}
-
-function noteBarHeight(hz: number): number {
-  return Math.round(((hz - 200) / 360) * 65 + 25);
-}
-
-/** Visual echo of each sound contrast so children who are deaf or muted can still reason about the pair. */
-function ContrastVisual({ sound: item, playing }: { readonly sound: ContrastSound; readonly playing: boolean }) {
-  switch (item.kind) {
-    case 'pitch': {
-      const firstH = item.firstHz > item.secondHz ? 85 : 35;
-      const secondH = item.secondHz > item.firstHz ? 85 : 35;
-      return (
-        <div className='wk-lab-contrast-visual' data-playing={playing} aria-hidden='true'>
-          <span className='wk-lab-contrast-bar' style={{ '--wk-bar-h': `${String(firstH)}%` }} />
-          <span className='wk-lab-contrast-bar' style={{ '--wk-bar-h': `${String(secondH)}%` }} />
-        </div>
-      );
-    }
-    case 'volume': {
-      const firstBig = item.firstGain > item.secondGain;
-      return (
-        <div className='wk-lab-contrast-visual' data-playing={playing} aria-hidden='true'>
-          <span className='wk-lab-contrast-ring' data-size={firstBig ? 'big' : 'small'} />
-          <span className='wk-lab-contrast-ring' data-size={firstBig ? 'small' : 'big'} />
-        </div>
-      );
-    }
-    case 'tempo': {
-      const firstFast = item.firstMs < item.secondMs;
-      return (
-        <div className='wk-lab-contrast-visual' data-playing={playing} aria-hidden='true'>
-          <span className='wk-lab-contrast-pulses' data-speed={firstFast ? 'fast' : 'slow'}>
-            <span />
-            <span />
-            <span />
-          </span>
-          <span className='wk-lab-contrast-pulses' data-speed={firstFast ? 'slow' : 'fast'}>
-            <span />
-            <span />
-            <span />
-          </span>
-        </div>
-      );
-    }
-    case 'same-diff': {
-      return (
-        <div className='wk-lab-contrast-visual' data-playing={playing} aria-hidden='true'>
-          <span className='wk-lab-contrast-pair'>
-            {item.firstNotes.map((hz, i) => (
-              <span key={i} className='wk-lab-contrast-bar' style={{ '--wk-bar-h': `${String(noteBarHeight(hz))}%` }} />
-            ))}
-          </span>
-          <span className='wk-lab-contrast-pair'>
-            {item.secondNotes.map((hz, i) => (
-              <span key={i} className='wk-lab-contrast-bar' style={{ '--wk-bar-h': `${String(noteBarHeight(hz))}%` }} />
-            ))}
-          </span>
-        </div>
-      );
-    }
-    case 'instrument':
-      return (
-        <div className='wk-lab-contrast-visual' data-playing={playing} aria-hidden='true'>
-          <Headphones className='wk-lab-contrast-icon' />
-        </div>
-      );
-  }
-}
-
 export function Music(props: LabProps) {
   const { beats, notes, interval, tuneLength } = settings[visualBand(props.band)];
   const pitches = useMemo(() => melodyPitchesFor(props.band), [props.band]);
@@ -229,7 +115,7 @@ export function Music(props: LabProps) {
   const [contrastMisses, setContrastMisses] = useState(0);
   const [contrastTried, setContrastTried] = useState<ReadonlySet<ContrastOptionId>>(() => new Set());
   const [contrastSolved, setContrastSolved] = useState(false);
-  const [playingContrast, setPlayingContrast] = useState(false);
+  const [playingPart, setPlayingPart] = useState<'first' | 'second' | null>(null);
 
   const copying = mode === 'copy';
   const listening = mode === 'listen';
@@ -268,7 +154,7 @@ export function Music(props: LabProps) {
     silence.current?.();
     setCursor(null);
     setPlayingTarget(false);
-    setPlayingContrast(false);
+    setPlayingPart(null);
     props.checkpoint?.();
   }
 
@@ -281,11 +167,39 @@ export function Music(props: LabProps) {
 
   function playRoundSound(item: ContrastSound) {
     stop();
-    setPlayingContrast(true);
+    setPlayingPart('first');
     const context = ensureContext();
-    let durationMs = 1100;
+    let durationMs = 1180;
+    let secondStartMs: number | null = item.kind === 'instrument' ? null : 640;
     if (context !== null) {
       const handle = playContrastSound(context, item, props.effects ?? 1);
+      durationMs = handle.durationMs;
+      secondStartMs = handle.secondStartMs;
+      silence.current = scope.own(handle.stop);
+    }
+    const timers: Cancel[] = [];
+    if (secondStartMs !== null) {
+      timers.push(
+        scope.setTimeout(() => {
+          setPlayingPart('second');
+        }, secondStartMs),
+      );
+    }
+    timers.push(
+      scope.setTimeout(() => {
+        stop();
+      }, durationMs),
+    );
+    cancel.current = timers;
+  }
+
+  function playOnePart(item: ContrastSound, part: 'first' | 'second') {
+    stop();
+    setPlayingPart(part);
+    const context = ensureContext();
+    let durationMs = 520;
+    if (context !== null) {
+      const handle = playContrastPart(context, item, part, props.effects ?? 1);
       durationMs = handle.durationMs;
       silence.current = scope.own(handle.stop);
     }
@@ -327,6 +241,12 @@ export function Music(props: LabProps) {
         if (!props.muted) props.speak(strings.tuneTryAgain);
       }
     });
+  }
+
+  function startFreePlay() {
+    stop();
+    setShowMisses(false);
+    setMode('play');
   }
 
   function startChallenge(nextInstrument: Instrument, nextSeed: number) {
@@ -417,68 +337,92 @@ export function Music(props: LabProps) {
     <LabFrame
       {...props}
       finished={listening ? contrastSolved : matched}
-      running={cursor !== null || playingContrast}
+      running={cursor !== null || playingPart !== null}
       prompt={prompt}
     >
-      <div className='wk-lab-row'>
-        {!listening &&
-          (['rhythm', 'melody'] as const).map((kind) => (
-            <button
-              key={kind}
-              type='button'
-              aria-pressed={instrument === kind}
-              {...sayControl(strings[kind])}
-              onClick={() => {
-                stop();
-                setInstrument(kind);
-                if (copying) {
-                  startChallenge(kind, (challengeSeed + 1) >>> 0);
-                }
-              }}
-            >
-              {kind === 'rhythm' ? <Drum aria-hidden /> : <Music2 aria-hidden />}
-              {t(strings[kind])}
-            </button>
-          ))}
+      <div className='wk-lab-row wk-lab-tabs' data-music-mode={mode}>
         <button
           type='button'
-          aria-pressed={copying}
-          {...sayControl(copying ? strings.freePlay : strings.copyTune)}
-          onClick={() => {
-            if (copying) {
-              stop();
-              setMode('play');
-              setShowMisses(false);
-            } else {
-              startChallenge(instrument, challengeSeed);
-            }
-          }}
+          data-tab='play'
+          aria-pressed={mode === 'play'}
+          {...sayControl(strings.freePlay)}
+          onClick={startFreePlay}
         >
-          <Ear aria-hidden />
-          {t(copying ? strings.freePlay : strings.copyTune)}
+          <Music2 aria-hidden />
+          {t(strings.freePlay)}
         </button>
         <button
           type='button'
+          data-tab='copy'
+          aria-pressed={copying}
+          {...sayControl(strings.copyTune)}
+          onClick={() => startChallenge(instrument, challengeSeed)}
+        >
+          <Ear aria-hidden />
+          {t(strings.copyTune)}
+        </button>
+        <button
+          type='button'
+          data-tab='listen'
           aria-pressed={listening}
-          {...sayControl(listening ? strings.freePlay : strings.listenCompare)}
-          onClick={() => {
-            if (listening) {
-              stop();
-              setMode('play');
-            } else {
-              startListening();
-            }
-          }}
+          {...sayControl(strings.listenCompare)}
+          onClick={startListening}
         >
           <Headphones aria-hidden />
-          {t(listening ? strings.freePlay : strings.listenCompare)}
+          {t(strings.listenCompare)}
         </button>
       </div>
 
       {listening && activeRound !== undefined ? (
         <div className='wk-lab-contrast' data-contrast-kind={activeRound.kind} data-contrast-id={activeRound.id}>
-          <ContrastVisual sound={activeRound.sound} playing={playingContrast} />
-          <div className='wk-lab-row'>
+          {activeRound.sound.kind === 'instrument' ? (
+            <div className='wk-lab-sound-pair' data-count='1'>
+              <button
+                type='button'
+                className='wk-lab-sound-card'
+                data-sound-part='1'
+                data-playing={playingPart !== null ? 'true' : undefined}
+                {...sayControl(strings.hearSound)}
+                onClick={() => playRoundSound(activeRound.sound)}
+              >
+                <SoundCardVisual sound={activeRound.sound} part='first' />
+                <span className='wk-lab-sound-caption wk-reading-text'>{t(strings.hearSound)}</span>
+              </button>
+            </div>
+          ) : (
+            <div className='wk-lab-sound-pair' data-count='2'>
+              <button
+                type='button'
+                className='wk-lab-sound-card'
+                data-sound-part='1'
+                data-playing={playingPart === 'first' ? 'true' : undefined}
+                {...sayControl(strings.firstSound)}
+                onClick={() => playOnePart(activeRound.sound, 'first')}
+              >
+                <span className='wk-lab-sound-num' aria-hidden='true'>
+                  {1}
+                </span>
+                <SoundCardVisual sound={activeRound.sound} part='first' />
+                <span className='wk-lab-sound-caption wk-reading-text'>{t(strings.firstSound)}</span>
+              </button>
+              <button
+                type='button'
+                className='wk-lab-sound-card'
+                data-sound-part='2'
+                data-playing={playingPart === 'second' ? 'true' : undefined}
+                {...sayControl(strings.secondSound)}
+                onClick={() => playOnePart(activeRound.sound, 'second')}
+              >
+                <span className='wk-lab-sound-num' aria-hidden='true'>
+                  {2}
+                </span>
+                <SoundCardVisual sound={activeRound.sound} part='second' />
+                <span className='wk-lab-sound-caption wk-reading-text'>{t(strings.secondSound)}</span>
+              </button>
+            </div>
+          )}
+
+          <div className='wk-lab-contrast-choices' data-count={activeRound.options.length}>
             {activeRound.options.map((option) => {
               const isHint = !contrastSolved && contrastMisses >= 2 && option.id === activeRound.answer;
               const isTried = contrastTried.has(option.id);
@@ -495,27 +439,57 @@ export function Music(props: LabProps) {
                   {...sayControl(option.label)}
                   onClick={() => chooseContrast(option.id)}
                 >
-                  {optionIcon(option.id)}
-                  {t(option.label)}
+                  <ContrastOptionArt id={option.id} />
+                  <span className='wk-lab-choice-label wk-reading-text'>{t(option.label)}</span>
                 </button>
               );
             })}
           </div>
-          <div className='wk-lab-row'>
-            <button type='button' {...sayControl(strings.playSounds)} onClick={() => playRoundSound(activeRound.sound)}>
-              <Ear aria-hidden />
-              {t(strings.playSounds)}
-            </button>
-            {contrastSolved && (
-              <button type='button' className='wk-lab-main' {...sayControl(strings.nextSound)} onClick={nextContrast}>
-                <Check aria-hidden />
-                {t(strings.nextSound)}
-              </button>
-            )}
-          </div>
+
+          {(activeRound.sound.kind !== 'instrument' || contrastSolved) && (
+            <div className='wk-lab-row'>
+              {activeRound.sound.kind !== 'instrument' && (
+                <button
+                  type='button'
+                  {...sayControl(strings.playSounds)}
+                  onClick={() => playRoundSound(activeRound.sound)}
+                >
+                  <Ear aria-hidden />
+                  {t(strings.playSounds)}
+                </button>
+              )}
+              {contrastSolved && (
+                <button type='button' className='wk-lab-main' {...sayControl(strings.nextSound)} onClick={nextContrast}>
+                  <Check aria-hidden />
+                  {t(strings.nextSound)}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <>
+          <div className='wk-lab-row wk-lab-instruments'>
+            {(['rhythm', 'melody'] as const).map((kind) => (
+              <button
+                key={kind}
+                type='button'
+                aria-pressed={instrument === kind}
+                {...sayControl(strings[kind])}
+                onClick={() => {
+                  stop();
+                  setInstrument(kind);
+                  if (copying) {
+                    startChallenge(kind, (challengeSeed + 1) >>> 0);
+                  }
+                }}
+              >
+                {kind === 'rhythm' ? <Drum aria-hidden /> : <Music2 aria-hidden />}
+                {t(strings[kind])}
+              </button>
+            ))}
+          </div>
+
           {copying && (
             <div className='wk-lab-tune-dots' aria-hidden='true'>
               {target.map((value, index) => {
