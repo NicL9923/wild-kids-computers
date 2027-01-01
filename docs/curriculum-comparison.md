@@ -2,6 +2,8 @@
 
 Research date: 2026-12-31. App version: commit `b3bdbd2e`, after release 0.5.0.
 
+This is a snapshot of the app before the work it led to. Every phase of the build plan is in version 0.6.0, so gaps and line numbers below describe the older code.
+
 This report compares everything the app teaches with the standards and curricula schools use. It says what to fix, what to add, how to teach each age better, and how a child who is ahead can keep going. The [build plan](curriculum-comparison/08-build-plan.md) turns it into work.
 
 Seven Claude Opus 5.6 researchers at High effort each took one subject, read the source code for it, and opened the standards. Their full reports, with coverage tables and sources, are the [appendices](#appendices). This page merges them and settles the points where they disagreed. The researchers read code. Nobody ran the app, watched a child, or listened to the voice clips.
