@@ -1,6 +1,12 @@
 # Field guide design
 
-A child opens the field guide from Home, picks a topic and learns with a guide. Each short lesson has a demonstration, a check (three spoken choices, or a "Do it" activity using `useCarry` to place, order, or split), and a task to try away from the screen. Choices come in a shuffled order. A first miss replays the demonstration as a clue, and a second miss adds the short "because" line; a right answer plays a chime, says yes, shows the picture and reads the "because" line. A grown-up can confirm the last step. There are no scores or deadlines.
+A child opens the field guide from Home, picks a topic and learns with a guide. Most lessons are a few short steps: say, show, predict, choose, sort, order, place, match, then a task to try away from the screen. Older short lessons have a demonstration, a check, and a task. Choices come in a shuffled order. A first miss replays the demonstration as a clue, and a second miss adds the short "because" line; a right answer plays a chime, says yes, shows the picture and reads the "because" line. A grown-up can confirm the last step. There are no scores or deadlines.
+
+At most one warm-up question from an earlier lesson waits on the shelf, and the child can skip it. When a child finishes a topic's lessons, some topics offer the next band's lessons one at a time. Safety, health, money, and social topics never do that.
+
+## What a grown-up controls
+
+A grown-up can hide a topic or the whole guide. A lesson with `restrictedTo` never opens below that band. A lesson with `parentOpens` also needs a switch in the parent corner, which shows every word the child will hear. Body change lessons use both. Ordinary body safety lessons are open at every age. `src/core/curriculum/access.ts` is the only gate.
 
 ## One source for every device
 
@@ -25,16 +31,16 @@ Open **Field guide** at the top left of the meadow. It uses the same exit, repla
 | Geography         | Read maps, keys and scale, then explore continents, oceans, landforms, climate and borders.                                                                    |
 | Space             | Explore day and night, the Moon, our solar system, gravity, galaxies and space exploration.                                                                    |
 | Government        | Learn shared rules, voting, town services, elections, branches of government and compromise.                                                                   |
-| Money             | Count, set money aside and choose what fits a budget.                                                                                                          |
+| Money             | Count, set money aside, spot ads and choose what fits a budget. Teens learn about credit, bank accounts and scams.                                             |
 | Music             | Edit a sequence of sounds, silences or notes, then hear it back, or try Copy my tune.                                                                          |
 | Time              | Turn both hands of an analog clock directly or in linked steps, including half and quarter hours.                                                              |
-| Health            | Practice hygiene, nutrition, sleep routines and getting help with a scrape.                                                                                    |
+| Health            | Practice hygiene, nutrition, sleep routines and getting help with a scrape. Body change lessons, once a grown-up opens them.                                   |
 | Practical life    | Clean a spill, learn kitchen safety and scale a recipe.                                                                                                        |
 | Home economics    | Match pairs, sew a running stitch, measure a repair and price supplies.                                                                                        |
 | Working together  | Take turns, follow directions and ask for details.                                                                                                             |
 | Copy a move       | Copy claps and gestures. Choose the matching movement without using a camera.                                                                                  |
 | Milestones        | Three projects for ages 3 to 5, five for 6 to 8 and six for 9 to 12.                                                                                           |
-| Capstone projects | Each band has a small business, a family event, a harvest meal, a lasting build and a creative project.                                                        |
+| Capstone projects | Two projects for each band up to 12, each in three sittings with saved work to improve, and tasks to try at home.                                              |
 | Life skills       | Explore feelings, safety around water, fire and strangers, manners, pet care, emergency calls and gratitude.                                                   |
 
 The labs are open practice. Only a lesson check records completion. A project check means the child understood a step. A grown-up separately confirms the off-screen work. Tasks like family trees are done on paper. The app never asks for photos, contacts, addresses or recordings.

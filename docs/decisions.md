@@ -9,6 +9,11 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - The license is MIT and the app is free.
 - Radix primitives for parent-corner dialogs, camelCase module names, TanStack Router, and Zod for saved data.
 - After milestone 1: a GitHub release with downloads, and the app must run well on Omarchy and on Linux generally.
+- Content grows when a child is ready, and this is on for every child (2026-12-30). A parent can limit a subject to the child's age or let it start ahead.
+- Body change lessons and other age-restricted material stay restricted, however far ahead a child is (2026-12-30).
+- A child aged 3 to 5 who reads may be offered reading games, and a child may open a "something new" game without a grown-up, except a safety game (2026-12-30).
+- Content does not stop at 12. Ages 13 to 17 get life prep first: money, taxes, running a home, and paths after school (2026-12-30).
+- A parent can hide any place, group of games, Field Guide topic, or single game for a child (2026-12-30).
 - The Field guide is frozen at 18 topics (agreed 2026-12-22). The app's promise is learning to use a computer by playing and painting, and more subjects pull away from it. The topic IDs are a fixed list, so adding one is a deliberate change.
 
 ## Decided by agent
@@ -348,6 +353,19 @@ Facts checked 2026-11-14 against Omarchy v4.5.0, Electron 45.3.2, electron-build
 - **Strong contrast stays checked by the same WCAG 2.2 AA token test as the age bands (agent, 2026-12-25).** It hides meadow and area scenery behind controls.
 - **Ignoring extra clicks drops a second primary press within 500 ms (agent, 2026-12-25).** Knock knock, typing activities, toy calculator keys, and the parent corner stay exempt. Larger mouse pointers stay hidden on touch-only devices.
 - **Adding a child leaves the age band unselected at the top of the dialog (agent, 2026-12-25).** Saving without one prompts the parent instead of silently choosing ages 3 to 5.
+
+### Growing with the child
+
+The reasons and sources are in the [curriculum comparison](curriculum-comparison.md).
+
+- **Age decides the look, and readiness decides the content (agent, 2026-12-30).** A 5-year-old doing second-grade math still needs big targets and spoken instructions. `LookBand` and `ContentBand` are separate types, so a level generator cannot mix them up.
+- **Ready means four clean rounds of the last five, over two days (agent, 2026-12-30).** With two answers it is seven of eight, because half of all guesses are right. Two days keep one lucky afternoon from counting. The proof is saved, so a later session cannot take it back.
+- **Growth goes one band up at most, and the child is never told (agent, 2026-12-30).** No screen says "ahead" or "behind". The parent corner says it in plain words.
+- **Hidden always wins, and age restriction comes before it (agent, 2026-12-30).** One function decides what is open, and every screen asks it: map, shelves, addresses, search, warm-ups, and the parent corner.
+- **The app refuses to hide the last thing in a place (agent, 2026-12-30).** It offers to hide the place instead. The paint studio can be hidden too, and then no button elsewhere leads to it.
+- **A missed question comes back on another day (agent, 2026-12-30).** It retires after clean answers on two later days.
+- **Body change lessons open only when a grown-up has read them (agent, 2026-12-30).** They need age 9 and a switch per lesson, which shows every word the child will hear. Ordinary body safety, such as "say no and tell", is open to all ages, because locking it would leave out the child who needs it.
+- **Life prep uses pretend figures and gives no advice (agent, 2026-12-30).** Rules differ by place and change each year. Lessons teach how things work and name who to ask.
 
 ### iPhone and iPad
 

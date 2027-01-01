@@ -1,6 +1,6 @@
 # Wild Kids - Computers
 
-A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting.
+A free, offline app where children aged 3 to 12 learn to use a computer by playing and painting, and teens get ready for life after school.
 
 ## For parents
 

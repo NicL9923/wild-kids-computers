@@ -6,7 +6,7 @@ The evidence behind the design rules is in [Research notes](research.md).
 
 ## Product
 
-Wild Kids - Computers is a free desktop app where children aged 3 to 12 learn to use a computer by playing and painting. It runs offline on macOS, Windows, and Linux. It is the first title in the Wild Kids line from Wild Flowers Tech.
+Wild Kids - Computers is a free desktop app where children aged 3 to 12 learn to use a computer by playing and painting, and teens prepare for life after school. It runs offline on macOS, Windows, and Linux. It is the first title in the Wild Kids line from Wild Flowers Tech.
 
 The app continues the idea behind GCompris and Tux Paint with a current look and one consistent design. The license is MIT. The app has no price, ads, purchases, accounts, or telemetry.
 
@@ -38,7 +38,7 @@ The first launch asks for an age band. A parent can change it in the parent corn
 
 The target sizes are starting estimates. No study gives a validated minimum for each age. Keep each size in one token so that testing with children can change it in one place.
 
-Each activity declares which bands it serves. The band sets which activities appear, the difficulty range, and the look.
+Each activity declares which bands it serves. The band sets the look and where content starts. Content then grows, at most one band up, when a child shows they are ready. A parent can limit a subject to the child's age or start it ahead. Age-restricted content never grows early.
 
 ## Shell
 
@@ -48,7 +48,7 @@ Each activity declares which bands it serves. The band sets which activities app
 - **Parent corner.** A gate protects it. By default the gate shows three digits written as words and asks the adult to type them. A parent can set a PIN to replace the default gate. The parent corner holds profiles, age band, volume for voice and for effects, text size and letter spacing, reduced motion, kiosk lock, session length, picture export, and a view of the skills each child has practiced. It opens on one child at a glance, brings back recently deleted pictures, backs up and restores the family, and states the app's version and privacy. Looking at a child never changes who is playing.
 - **Kiosk lock.** The app runs fullscreen and asks for the parent gate before it quits. The lock is best effort. The operating system keeps its own shortcuts.
 - **Session length.** Off by default. When a parent sets a length and the time is up, the app lets the current round finish and then shows a calm closing screen. The child never sees a clock.
-- **Progress.** The app adjusts difficulty up and down from recent results. The parent view lists skills practiced in plain words. It shows no scores.
+- **Progress.** The app adjusts difficulty up and down from recent results. The parent view lists skills practiced in plain words. It shows no scores. A question the child missed returns on another day.
 
 ## Areas
 
