@@ -17,7 +17,7 @@ const validateSimple = (p: { size: number; open: boolean }) =>
   p.open ? ({ ok: true } as const) : ({ ok: false, reason: 'blocked' } as const);
 
 describe('makeForSomeone', () => {
-  it('refuses to save unsolvable puzzles and saves solvable ones at the front, capped at maxCount', () => {
+  it('refuses unsolvable puzzles, refuses new saves when full instead of dropping oldest, and updates existing ids in place', () => {
     let bank = emptyPuzzleBank<{ size: number; open: boolean }>();
     const bad = checkAndSavePuzzle(bank, { size: 4, open: false }, validateSimple, 'p1', 1000, 2);
     expect(bad).toEqual({ ok: false, reason: 'blocked', bank: { puzzles: [] } });
@@ -26,14 +26,24 @@ describe('makeForSomeone', () => {
     expect(s1.ok).toBe(true);
     bank = s1.bank;
     const s2 = checkAndSavePuzzle(bank, { size: 5, open: true }, validateSimple, 'p2', 2000, 2);
+    expect(s2.ok).toBe(true);
     bank = s2.bank;
-    const s3 = checkAndSavePuzzle(bank, { size: 6, open: true }, validateSimple, 'p3', 3000, 2);
-    bank = s3.bank;
 
-    expect(bank.puzzles.map((e) => e.id)).toEqual(['p3', 'p2']);
+    // Shelf is full at 2: saving a brand-new id refuses instead of silently dropping p1.
+    const full = checkAndSavePuzzle(bank, { size: 6, open: true }, validateSimple, 'p3', 3000, 2);
+    expect(full).toEqual({ ok: false, reason: 'shelf-full', bank });
+    expect(bank.puzzles.map((e) => e.id)).toEqual(['p2', 'p1']);
 
-    const afterRemove = removeSavedPuzzle(bank, 'p3');
-    expect(afterRemove.puzzles.map((e) => e.id)).toEqual(['p2']);
+    // Editing an existing puzzle by id updates it in place even when the shelf is full.
+    const edited = checkAndSavePuzzle(bank, { size: 7, open: true }, validateSimple, 'p2', 3500, 2);
+    expect(edited.ok).toBe(true);
+    expect(edited.bank.puzzles.map((e) => [e.id, e.puzzle.size])).toEqual([
+      ['p2', 7],
+      ['p1', 4],
+    ]);
+
+    const afterRemove = removeSavedPuzzle(edited.bank, 'p2');
+    expect(afterRemove.puzzles.map((e) => e.id)).toEqual(['p1']);
     expect(clearSavedPuzzles().puzzles).toEqual([]);
   });
 

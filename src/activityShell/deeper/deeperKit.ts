@@ -17,5 +17,6 @@ export type DeeperKit = Pick<
   | 'feedback'
   | 'hint'
   | 'roundComplete'
+  | 'checkpoint'
   | 'recordPractice'
 >;

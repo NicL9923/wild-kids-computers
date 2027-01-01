@@ -982,8 +982,39 @@ describe('the session length in free play', () => {
     expect(h.path()).toBe('/closing');
   });
 
-  it('throws for a rounds activity, which checks the session between its rounds', async () => {
-    await run(rounds);
+  it('lets a rounds activity check the session limit at calm points without idle auto-close', async () => {
+    const h = await run(rounds, { sessionMinutes: LIMIT_MINUTES });
+    await level();
+
+    // Before the limit, checkpoint keeps playing.
+    playUntil(h, LIMIT_MS - 1);
+    click('checkpoint');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect(h.path()).toBe('/play');
+
+    // Completing round 0 leaves round 1 able to checkpoint cleanly.
+    const roundZeroLevel = (await level()).textContent;
+    click('done');
+    await advance(BETWEEN_ROUNDS_MS);
+    expect((await level()).textContent).not.toBe(roundZeroLevel);
+
+    // Past the limit, idle alone does not close a rounds activity (unlike free play).
+    playUntil(h, LIMIT_MS);
+    await advance(IDLE_CHECK_MS * 2 + BETWEEN_ROUNDS_MS);
+    expect(h.path()).toBe('/play');
+
+    // Calling checkpoint at a calm point rests, then moves to the closing screen.
+    click('checkpoint');
+    expect(document.querySelector('.wk-activity-stage')?.getAttribute('data-resting')).toBe('true');
+    await advance(BETWEEN_ROUNDS_MS - 1);
+    expect(h.path()).toBe('/play');
+    await advance(1);
+    await screen.findByText('landed');
+    expect(h.path()).toBe('/closing');
+  });
+
+  it('throws for a sequence activity, which checks the session between its steps', async () => {
+    await run(sequence);
     await level();
     const errors: unknown[] = [];
     const onError = (event: ErrorEvent) => {
@@ -993,7 +1024,7 @@ describe('the session length in free play', () => {
     window.addEventListener('error', onError);
     click('checkpoint');
     window.removeEventListener('error', onError);
-    expect(String(errors[0])).toMatch(/run-rounds is not free play/);
+    expect(String(errors[0])).toMatch(/run-steps is not free play/);
   });
 });
 

@@ -2,10 +2,16 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { emptyPuzzleBank, type SavedPuzzleBank } from '../../core/activityKit/deeper/makeForSomeone.ts';
+import {
+  emptyPuzzleBank,
+  MAX_SAVED_PUZZLES,
+  type SavedPuzzleBank,
+} from '../../core/activityKit/deeper/makeForSomeone.ts';
 import type { FindTheSlipPuzzle } from '../../core/activityKit/deeper/findTheSlip.ts';
+import type { SavedGridMazesState } from '../../core/activityKit/deeper/gridMaze.ts';
 import { defineStrings } from '../../core/strings/defineStrings.ts';
 import { createFakeKit } from '../testing/fakeKit.ts';
+import { CustomMazeMaker } from './CustomMazeMaker.tsx';
 import type { DeeperKit } from './deeperKit.ts';
 import { FindEveryWayControls } from './FindEveryWayControls.tsx';
 import { FindTheSlipStage } from './FindTheSlipStage.tsx';
@@ -69,8 +75,17 @@ function FindTheSlipHarness({ kit }: { kit: DeeperKit }) {
   );
 }
 
-function MakeForSomeoneHarness({ kit }: { kit: DeeperKit }) {
-  const [bank, setBank] = useState<SavedPuzzleBank<{ ok: boolean }>>(() => emptyPuzzleBank());
+function MakeForSomeoneHarness({
+  kit,
+  initialBank,
+}: {
+  kit: DeeperKit;
+  initialBank?: SavedPuzzleBank<{ ok: boolean; tag?: string }>;
+}) {
+  const [bank, setBank] = useState<SavedPuzzleBank<{ ok: boolean; tag?: string }>>(
+    () => initialBank ?? emptyPuzzleBank(),
+  );
+  const [tag, setTag] = useState('v1');
   const ctrl = useMakeForSomeone(kit, {
     bank,
     onSaveBank: setBank,
@@ -83,10 +98,14 @@ function MakeForSomeoneHarness({ kit }: { kit: DeeperKit }) {
       renderBuilder={(errorLine) => (
         <div>
           {errorLine}
+          <span data-bank-count={bank.puzzles.length}>{bank.puzzles.map((p) => p.puzzle.tag ?? p.id).join(',')}</span>
+          <button type='button' data-bump-tag='true' onClick={() => setTag('v2')}>
+            Edit tag
+          </button>
           <button type='button' data-try-bad='true' onClick={() => ctrl.checkAndSave({ ok: false })}>
             Try bad
           </button>
-          <button type='button' data-try-good='true' onClick={() => ctrl.checkAndSave({ ok: true })}>
+          <button type='button' data-try-good='true' onClick={() => ctrl.checkAndSave({ ok: true, tag })}>
             Try good
           </button>
         </div>
@@ -142,19 +161,128 @@ describe('shell deeper-play UI', () => {
     expect(fake.calls.some((c) => c.call === 'round-complete')).toBe(true);
   });
 
-  it('MakeForSomeoneFrame blocks unsolvable puzzles, saves solvable ones, hands off, and solves', () => {
+  it('MakeForSomeoneFrame blocks unsolvable puzzles without feedback.wrong, checkpoints on save and solve', () => {
     const fake = createFakeKit();
     const view = render(<MakeForSomeoneHarness kit={fake.kit} />);
     fireEvent.click(view.getByText('Try bad'));
     expect(view.container.querySelector('[data-make-error="true"]')).not.toBeNull();
+    // Make-mode errors play nudge + speak, never kit.feedback.wrong, hint, or roundComplete.
+    expect(fake.calls.some((c) => c.call === 'wrong')).toBe(false);
+    expect(fake.calls.some((c) => c.call === 'hint')).toBe(false);
+    expect(fake.calls.some((c) => c.call === 'play' && c.name === 'nudge')).toBe(true);
+    expect(fake.calls.some((c) => c.call === 'say' && c.ids.includes(demoStrings.badPuzzle.id))).toBe(true);
 
     fireEvent.click(view.getByText('Try good'));
     expect(view.container.querySelector('[data-make-phase="handoff"]')).not.toBeNull();
+    expect(fake.calls.filter((c) => c.call === 'checkpoint')).toHaveLength(1);
 
     fireEvent.click(mustQuery(view.container, '[data-make-play="true"]'));
     expect(view.container.querySelector('[data-make-phase="play"]')).not.toBeNull();
 
     fireEvent.click(view.getByText('Solve'));
     expect(view.container.querySelector('[data-make-solved="true"]')).not.toBeNull();
+    expect(fake.calls.filter((c) => c.call === 'checkpoint')).toHaveLength(2);
+    expect(fake.calls.some((c) => c.call === 'round-complete')).toBe(false);
+  });
+
+  it('Change my puzzle updates that puzzle in place instead of saving a second copy', () => {
+    const fake = createFakeKit();
+    const view = render(<MakeForSomeoneHarness kit={fake.kit} />);
+    fireEvent.click(view.getByText('Try good'));
+    fireEvent.click(mustQuery(view.container, '[data-make-edit="true"]'));
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe('1');
+    expect(mustQuery(view.container, '[data-bank-count]').textContent).toBe('v1');
+
+    fireEvent.click(view.getByText('Edit tag'));
+    fireEvent.click(view.getByText('Try good'));
+    fireEvent.click(mustQuery(view.container, '[data-make-edit="true"]'));
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe('1');
+    expect(mustQuery(view.container, '[data-bank-count]').textContent).toBe('v2');
+  });
+
+  it('asks kindly when the shelf is full at 12 and offers undo for Remove and a second step for Clear saved puzzles', () => {
+    const fake = createFakeKit();
+    const fullBank: SavedPuzzleBank<{ ok: boolean; tag?: string }> = {
+      puzzles: Array.from({ length: MAX_SAVED_PUZZLES }, (_, i) => ({
+        id: `saved-${String(i + 1)}`,
+        createdAt: 1000 + i,
+        puzzle: { ok: true, tag: `p${String(i + 1)}` },
+      })),
+    };
+    const view = render(<MakeForSomeoneHarness kit={fake.kit} initialBank={fullBank} />);
+
+    // Trying to save a 13th puzzle says the shelf is full without dropping the oldest.
+    fireEvent.click(view.getByText('Try good'));
+    expect(view.container.querySelector('[data-make-phase="build"]')).not.toBeNull();
+    expect(mustQuery(view.container, '[data-make-error="true"]').textContent).toBe(strings.shelfFull.text);
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe(
+      String(MAX_SAVED_PUZZLES),
+    );
+    expect(fake.calls.some((c) => c.call === 'wrong')).toBe(false);
+
+    // Removing one puzzle shows an undo bar that can bring it back.
+    fireEvent.click(mustQuery(view.container, '[data-remove-saved="saved-1"]'));
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe(
+      String(MAX_SAVED_PUZZLES - 1),
+    );
+    expect(view.container.querySelector('[data-make-undo-bar="remove"]')).not.toBeNull();
+
+    fireEvent.click(mustQuery(view.container, '[data-make-undo="true"]'));
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe(
+      String(MAX_SAVED_PUZZLES),
+    );
+
+    // Clear saved puzzles requires a second step, and also offers Bring them back afterward.
+    fireEvent.click(mustQuery(view.container, '[data-clear-saved="true"]'));
+    expect(view.container.querySelector('[data-confirm-clear="true"]')).not.toBeNull();
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe(
+      String(MAX_SAVED_PUZZLES),
+    );
+
+    fireEvent.click(mustQuery(view.container, '[data-confirm-clear-no="true"]'));
+    expect(view.container.querySelector('[data-confirm-clear="true"]')).toBeNull();
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe(
+      String(MAX_SAVED_PUZZLES),
+    );
+
+    fireEvent.click(mustQuery(view.container, '[data-clear-saved="true"]'));
+    fireEvent.click(mustQuery(view.container, '[data-confirm-clear-yes="true"]'));
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe('0');
+    expect(view.container.querySelector('[data-make-undo-bar="clear"]')).not.toBeNull();
+
+    fireEvent.click(mustQuery(view.container, '[data-make-undo="true"]'));
+    expect(mustQuery(view.container, '[data-bank-count]').getAttribute('data-bank-count')).toBe(
+      String(MAX_SAVED_PUZZLES),
+    );
+  });
+
+  it('CustomMazeMaker wall bumps during custom play never call kit.feedback.wrong', () => {
+    let saved: SavedGridMazesState = emptyPuzzleBank();
+    const fake = createFakeKit<SavedGridMazesState>({
+      state: {
+        get value() {
+          return saved;
+        },
+        loaded: true,
+        update(change) {
+          saved = change(saved);
+        },
+      },
+    });
+    const view = render(<CustomMazeMaker columns={4} rows={4} critter='rabbit' snack='carrot' kit={fake.kit} />);
+
+    // Build a valid maze with walls at (1,0) and (2,2), save, and start playing.
+    fireEvent.click(mustQuery(view.container, '[data-maze-cell="1,0"]'));
+    fireEvent.click(mustQuery(view.container, '[data-maze-cell="2,2"]'));
+    fireEvent.click(mustQuery(view.container, '[data-make-check="true"]'));
+    fireEvent.click(mustQuery(view.container, '[data-make-play="true"]'));
+
+    // Bump into the wall at (1,0) via ArrowRight and off the top edge via ArrowUp.
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+
+    expect(fake.calls.some((c) => c.call === 'wrong')).toBe(false);
+    expect(fake.calls.some((c) => c.call === 'hint')).toBe(false);
+    expect(fake.calls.filter((c) => c.call === 'play' && c.name === 'nudge').length).toBeGreaterThanOrEqual(2);
   });
 });

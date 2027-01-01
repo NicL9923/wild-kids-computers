@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -720,13 +721,14 @@ function RoundsRun({
   player: Player;
 }) {
   const testInfo = useTestInfo();
-  const progress = useProgress();
+  const { progressOf, recordRound, recordPracticeDay } = useProgress();
   const { settings } = useSettings();
   const continueOrClose = useLimitOrContinue();
+  const { session: limitSession, closing, rest: closingRest } = useSessionCheckpoint(player, { idleCheck: false });
   const reach = settings.reach[subjectForActivity(definition)];
   const [sessionSeed] = useState(() => sessionSeedFor(testInfo, definition.id));
   const [phase, setPhase] = useState<RoundsPhase>(() => {
-    const saved = progress.progressOf(definition.id);
+    const saved = progressOf(definition.id);
     const window = levelWindow(definition, lookBand, reach, saved);
     const today = localDateKey(new Date(kitScheduler.now()));
     return {
@@ -740,6 +742,26 @@ function RoundsRun({
       review: startReview(definition.review === true ? (saved?.missed ?? []) : [], today),
     };
   });
+
+  const phaseKindRef = useRef(phase.kind);
+  useLayoutEffect(() => {
+    phaseKindRef.current = phase.kind;
+  });
+
+  const roundsSession = useMemo<FreeSession>(
+    () => ({
+      checkpoint() {
+        // When a round is already resting or finished, the normal round transition checks the limit.
+        if (phaseKindRef.current !== 'playing') return;
+        limitSession.checkpoint();
+      },
+      hold: limitSession.hold,
+    }),
+    [limitSession],
+  );
+  const onRecordPractice = useCallback(() => {
+    recordPracticeDay(definition.id);
+  }, [definition.id, recordPracticeDay]);
 
   const contentBand = contentBandAt(definition, lookBand, phase.difficulty);
 
@@ -778,7 +800,7 @@ function RoundsRun({
   const onRoundEnded = useEffectEvent((outcome: RoundResult) => {
     if (phase.kind !== 'resting') return;
     const played = phase.difficulty;
-    const saved = progress.progressOf(definition.id);
+    const saved = progressOf(definition.id);
     const nowMs = kitScheduler.now();
     const today = localDateKey(new Date(nowMs));
     const history = saved?.recentRounds ?? [];
@@ -810,7 +832,7 @@ function RoundsRun({
             today,
           })
         : null;
-    progress.recordRound(definition.id, { ...outcome, level: played, lookBand }, next, reviewed?.missed, secured);
+    recordRound(definition.id, { ...outcome, level: played, lookBand }, next, reviewed?.missed, secured);
     const roundsDone = phase.round + 1;
     const after = {
       round: roundsDone,
@@ -836,7 +858,7 @@ function RoundsRun({
     return <FinishScreen definition={definition} onPlayAgain={playAgain} />;
   }
   return (
-    <Frame definition={definition} player={player} resting={phase.kind === 'resting'}>
+    <Frame definition={definition} player={player} resting={phase.kind === 'resting' || closing}>
       <Round
         key={phase.round}
         definition={definition}
@@ -846,6 +868,9 @@ function RoundsRun({
         player={player}
         round={phase.round}
         onRoundComplete={onRoundComplete}
+        onRecordPractice={onRecordPractice}
+        session={roundsSession}
+        rest={closingRest}
       />
     </Frame>
   );
@@ -968,7 +993,7 @@ function FreeRun({
   const onRecordPractice = useCallback(() => {
     recordPracticeDay(definition.id);
   }, [definition.id, recordPracticeDay]);
-  const { session, closing, rest } = useFreeSession(player);
+  const { session, closing, rest } = useSessionCheckpoint(player, { idleCheck: true });
   const freeSession = useMemo<FreeSession>(
     () => ({
       checkpoint() {
@@ -1000,13 +1025,15 @@ function FreeRun({
 const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 /**
- * Free play has no rounds to end, so the session length is checked at calm moments: when the
- * activity calls `kit.checkpoint()`, and after IDLE_CHECK_MS with no input, so an activity that
- * forgets to call it still ends on time. A hold, such as a robot run or a carried item, makes the
- * check wait until the last hold lets go. When the limit is reached the stage rests, as between
- * rounds, and the closing screen follows. Leaving unmounts the activity, which saves its state.
+ * Checks the session length at calm points (`kit.checkpoint()`), and in free play also after
+ * IDLE_CHECK_MS with no input. A hold, such as a robot run or a carried item, makes the check
+ * wait until the last hold lets go. When the limit is reached the stage rests, as between rounds,
+ * and the closing screen follows. Leaving unmounts the activity, which saves its state.
  */
-function useFreeSession(player: Player): { session: FreeSession; closing: boolean; rest: RestGate } {
+function useSessionCheckpoint(
+  player: Player,
+  { idleCheck }: { readonly idleCheck: boolean },
+): { session: FreeSession; closing: boolean; rest: RestGate } {
   const navigate = useNavigate();
   const { isLimitReached } = useSessionLength();
   const { visit, afterRest } = player;
@@ -1040,10 +1067,11 @@ function useFreeSession(player: Player): { session: FreeSession; closing: boolea
     };
   }, [checkpoint]);
 
-  // The shell's own check after a while with no input. Each input starts the wait again. No
+  // Free play's own check after a while with no input. Each input starts the wait again. No
   // clock arithmetic: the page clock reads fractions, and a quiet time measured a hair short of
   // the wait once scheduled a wait of a hair that ran again at the same instant forever.
   useEffect(() => {
+    if (!idleCheck) return undefined;
     let cancel = (): void => undefined;
     const wait = (): void => {
       cancel();
@@ -1059,7 +1087,7 @@ function useFreeSession(player: Player): { session: FreeSession; closing: boolea
       for (const stop of stops) stop();
       cancel();
     };
-  }, [checkpoint, visit]);
+  }, [checkpoint, idleCheck, visit]);
 
   const session = useMemo(() => ({ checkpoint, hold }), [checkpoint, hold]);
   return { session, closing, rest };
