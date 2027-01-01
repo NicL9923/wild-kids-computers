@@ -222,3 +222,23 @@ test.describe('the session length', () => {
     await expect(closing).toBeVisible();
   });
 });
+
+test('Make one for someone in Robot drawing checks, saves, and lets someone match the picture', async () => {
+  launched = await openRobot({ activity: activity.id, band: 'band-6-8' });
+  const { page } = launched;
+  await page.locator('[data-deeper-mode="make"]').click();
+  await expect(page.locator('[data-make-phase="build"]')).toBeVisible();
+
+  await page.locator('[data-maker-dir="up"]').click();
+  await page.locator('[data-maker-dir="right"]').click();
+  await page.locator('[data-make-check="true"]').click();
+  await expect(page.locator('[data-make-phase="handoff"]')).toBeVisible();
+  await saveBandScreenshot(page, 'band-6-8', `${activity.id}-make`);
+  await expectAccessible(page);
+
+  await page.locator('[data-make-play="true"]').click();
+  await page.locator('[data-play-dir="up"]').click();
+  await page.locator('[data-play-dir="right"]').click();
+  await page.locator('[data-play-check="true"]').click();
+  await expect(page.locator('[data-make-solved="true"]')).toBeVisible();
+});

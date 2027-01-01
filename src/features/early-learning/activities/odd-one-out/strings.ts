@@ -22,4 +22,17 @@ export const strings = defineStrings('odd-one-out', {
   instruments: { text: 'The others all make music.' },
   balls: { text: 'The others are all balls.' },
   sky: { text: 'The others are all in the sky.' },
+  // Find every way (past levels): find every picture that belongs to one group.
+  'every-fruit': { text: 'Pick every fruit, then press I found them all.' },
+  'every-vegetables': { text: 'Pick every vegetable, then press I found them all.' },
+  'every-sweets': { text: 'Pick every sweet treat, then press I found them all.' },
+  'every-farm': { text: 'Pick every farm animal, then press I found them all.' },
+  'every-sea': { text: 'Pick every sea animal, then press I found them all.' },
+  'every-birds': { text: 'Pick every bird, then press I found them all.' },
+  'every-bugs': { text: 'Pick every bug, then press I found them all.' },
+  'every-road': { text: 'Pick every road vehicle, then press I found them all.' },
+  'every-clothes': { text: 'Pick every piece of clothing, then press I found them all.' },
+  'every-instruments': { text: 'Pick every musical instrument, then press I found them all.' },
+  'every-balls': { text: 'Pick every ball, then press I found them all.' },
+  'every-sky': { text: 'Pick every sky picture, then press I found them all.' },
 });

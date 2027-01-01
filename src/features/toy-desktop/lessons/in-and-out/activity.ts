@@ -13,11 +13,14 @@ export default defineActivity<InOutLevel>({
   kind: 'rounds',
   inputs: ['click', 'drag', 'keyboard'],
   difficulty: {
-    'band-6-8': { min: 1, max: 5 },
+    'band-6-8': { min: 1, max: 5, past: 7 },
   },
   roundsPerSession: 4,
   generateLevel,
-  questionKey: (level) => `${level.warmup.kind}-${level.cards.map((card) => card.id).join(',')}`,
+  questionKey: (level) =>
+    level.mode === 'find-every'
+      ? `every-${level.targetDirection}-${level.cards.map((card) => card.id).join(',')}`
+      : `${level.warmup.kind}-${level.cards.map((card) => card.id).join(',')}`,
   instruction: strings.instruction,
   load: () => import('./InAndOutActivity.tsx'),
 });

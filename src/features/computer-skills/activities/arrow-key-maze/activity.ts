@@ -1,8 +1,13 @@
+import {
+  emptySavedGridMazes,
+  savedGridMazesSchema,
+  type SavedGridMazesState,
+} from '../../../../core/activityKit/deeper/gridMaze.ts';
 import { defineActivity } from '../../../../core/activityKit/defineActivity.ts';
 import { generateLevel, MAX_MAZE_DIFFICULTY, type MazeLevel } from './level.ts';
 import { strings } from './strings.ts';
 
-export default defineActivity<MazeLevel>({
+export default defineActivity<MazeLevel, SavedGridMazesState>({
   id: 'arrow-key-maze',
   area: 'computer-skills',
   order: 140,
@@ -19,5 +24,6 @@ export default defineActivity<MazeLevel>({
   roundsPerSession: 4,
   generateLevel,
   instruction: strings.instruction,
+  state: { schema: savedGridMazesSchema, defaults: emptySavedGridMazes },
   load: () => import('./ArrowKeyMazeActivity.tsx'),
 });

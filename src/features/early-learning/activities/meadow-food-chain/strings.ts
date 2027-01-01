@@ -23,6 +23,9 @@ export const strings = defineStrings('meadow-food-chain', {
   slot3: { text: 'Third link' },
   slot4: { text: 'Fourth link' },
   slot5: { text: 'Fifth link' },
+  slipInstruction: { text: 'One link in this food chain does not fit. Spot the slip, then fix it.' },
+  slipPrompt: { text: 'Look at each arrow from food to eater and find the slip.' },
+  slipFixedWhy: { text: 'Now every arrow moves from food to eater in this food chain.' },
 
   // 1. clover -> caterpillar -> bird (clover removed)
   'clover-caterpillar-bird-q': { text: 'If the clover disappears from the meadow, what happens to the caterpillars?' },

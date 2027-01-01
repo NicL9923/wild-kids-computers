@@ -237,19 +237,23 @@ export const TIERS: readonly Tier[] = [
 ];
 
 export const MAX_DIFFICULTY = TIERS.length;
+export const MAX_PAST_DIFFICULTY = TIERS.length + 2;
 
 export interface OddOneOutLevel {
-  /** The group the other pictures share. Its name is the reason said after the answer. */
+  readonly mode: 'odd' | 'find-every';
+  /** The group the other pictures share (or the target group in `find-every` past rounds). */
   readonly group: GroupId;
   readonly odd: EmojiId;
-  /** Every picture in screen order, the odd one among them. */
+  /** Pictures that belong to `group` in `find-every` rounds (empty in `odd` rounds). */
+  readonly matching: readonly EmojiId[];
+  /** Every picture in screen order. */
   readonly items: readonly EmojiId[];
 }
 
 function tierFor(difficulty: number): Tier {
   const tier = TIERS[difficulty - 1];
   if (!Number.isInteger(difficulty) || tier === undefined) {
-    throw new RangeError(`Odd one out has difficulty 1 to ${String(MAX_DIFFICULTY)}, not ${String(difficulty)}.`);
+    throw new RangeError(`Odd one out has difficulty 1 to ${String(MAX_PAST_DIFFICULTY)}, not ${String(difficulty)}.`);
   }
   return tier;
 }
@@ -281,6 +285,24 @@ export function groupsFor(tier: Tier): GroupId[] {
 
 /** Pure: the same seed and difficulty give the same pictures. The band does not change it. */
 export function generateLevel(seed: number, difficulty: number, _band: Band): OddOneOutLevel {
+  if (difficulty > MAX_DIFFICULTY && difficulty <= MAX_PAST_DIFFICULTY && Number.isInteger(difficulty)) {
+    const random = createRandom(seed);
+    const matchCount = difficulty === MAX_DIFFICULTY + 1 ? 3 : 4;
+    const distractorCount = difficulty === MAX_DIFFICULTY + 1 ? 3 : 4;
+    const eligible = GROUP_IDS.filter((id) => GROUPS[id].members.length >= matchCount && GROUPS[id].far.length > 0);
+    const group = random.pick(eligible);
+    const main = GROUPS[group];
+    const matching = random.sample(main.members, matchCount);
+    const farPool = main.far.flatMap((id) => GROUPS[id].members).filter((item) => !main.members.includes(item));
+    const distractors = random.sample(farPool, distractorCount);
+    return {
+      mode: 'find-every',
+      group,
+      odd: distractors[0] ?? matching[0] ?? 'apple',
+      matching,
+      items: random.shuffle([...matching, ...distractors]),
+    };
+  }
   const tier = tierFor(difficulty);
   const random = createRandom(seed);
   const group = random.pick(groupsFor(tier));
@@ -290,5 +312,5 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Od
       ? random.pick(sameColorPairs(main))
       : random.sample(main.members, tier.items - 1);
   const odd = random.pick(GROUPS[random.pick(main[tier.distance])].members);
-  return { group, odd, items: random.shuffle([...others, odd]) };
+  return { mode: 'odd', group, odd, matching: [], items: random.shuffle([...others, odd]) };
 }

@@ -10,6 +10,22 @@
   padding: 0 var(--wk-space-container) var(--wk-space-container);
 }
 
+.mz-stage[data-with-mode='true'] {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--wk-space-item);
+}
+
+.mz-mode-row {
+  display: flex;
+  justify-content: center;
+}
+
+.mz-stage-make {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .mz-board-area {
   display: grid;
   place-items: center;
