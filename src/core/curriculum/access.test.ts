@@ -201,7 +201,7 @@ describe('Field Guide restriction gate and topic growth', () => {
     expect(GROWABLE_TOPICS.has('life-skills')).toBe(false);
     expect(GROWABLE_TOPICS.has('money')).toBe(false);
 
-    const ls35 = lifeSkills.lessons.filter((l) => l.band === 'band-3-5').map((l) => l.id);
+    const ls35 = lifeSkills.lessons.filter((l) => l.band === 'band-3-5' && l.parentOpens !== true).map((l) => l.id);
     expect(visibleLessonsForTopic(lifeSkills, { band: 'band-3-5' }, ls35).map((l) => l.id)).toEqual(ls35);
 
     const money35 = money.lessons.filter((l) => l.band === 'band-3-5').map((l) => l.id);

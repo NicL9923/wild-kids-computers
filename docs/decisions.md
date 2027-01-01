@@ -11,6 +11,7 @@ Choices the [product spec](spec.md) left open, with the reason for each. "Human"
 - After milestone 1: a GitHub release with downloads, and the app must run well on Omarchy and on Linux generally.
 - Content grows when a child is ready, and this is on for every child (2026-12-30). A parent can limit a subject to the child's age or let it start ahead.
 - Body change lessons and other age-restricted material stay restricted, however far ahead a child is (2026-12-30).
+- Body safety lessons that name private parts and cover doctor visits, and full anatomy lessons for older children, are off until a parent turns them on (2026-12-31).
 - A child aged 3 to 5 who reads may be offered reading games, and a child may open a "something new" game without a grown-up, except a safety game (2026-12-30).
 - Content does not stop at 12. Ages 13 to 17 get life prep first: money, taxes, running a home, and paths after school (2026-12-30).
 - A parent can hide any place, group of games, Field Guide topic, or single game for a child (2026-12-30).
@@ -364,7 +365,9 @@ The reasons and sources are in the [curriculum comparison](curriculum-comparison
 - **Hidden always wins, and age restriction comes before it (agent, 2026-12-30).** One function decides what is open, and every screen asks it: map, shelves, addresses, search, warm-ups, and the parent corner.
 - **The app refuses to hide the last thing in a place (agent, 2026-12-30).** It offers to hide the place instead. The paint studio can be hidden too, and then no button elsewhere leads to it.
 - **A missed question comes back on another day (agent, 2026-12-30).** It retires after clean answers on two later days.
-- **Body change lessons open only when a grown-up has read them (agent, 2026-12-30).** They need age 9 and a switch per lesson, which shows every word the child will hear. Ordinary body safety, such as "say no and tell", is open to all ages, because locking it would leave out the child who needs it.
+- **Body change lessons open only when a grown-up has read them (agent, 2026-12-30).** They need a minimum age and a switch per lesson, which shows every word the child will hear. Ordinary body safety, such as "say no and tell", is open to all ages, because locking it would leave out the child who needs it.
+- **Parent-opened lessons use real names and no drawings of genitals (agent, 2026-12-31).** Numbered pictures stand for the parts. The [American Academy of Pediatrics](https://www.healthychildren.org/English/safety-prevention/at-home/Pages/Sexual-Abuse.aspx) asks parents to teach the real names, and the [National Sex Education Standards](https://siecus.org/resources/national-sex-ed-standards-second-edition/) expect them by the end of second grade and both reproductive systems by the end of fifth. Exam rules follow [UCLA Health's guide for children and teens](https://www.uclahealth.org/patient-resources/prepare-your-visit/patients/chaperones): a reason first, privacy to undress, a parent or chaperone, and the right to stop.
+- **Contraception and infections are left out of the anatomy lessons (agent, 2026-12-31).** Nobody asked for them, and families differ most on them. They would be separate lessons, each with its own switch.
 - **Life prep uses pretend figures and gives no advice (agent, 2026-12-30).** Rules differ by place and change each year. Lessons teach how things work and name who to ask.
 
 ### iPhone and iPad

@@ -195,12 +195,11 @@ export const strings = defineStrings('parent-corner', {
     silent: 'parent',
   },
 
-  growingUpTitle: { text: 'Growing up lessons', silent: 'parent' },
+  growingUpTitle: { text: 'Body and growing up lessons', silent: 'parent' },
   growingUpAbout: {
-    text: 'Plain, factual lessons on how bodies change while growing up. Off until a grown-up reads the full text and turns each lesson on for one child. Turning one off works at once.',
+    text: 'Plain, factual lessons that name private parts, explain doctor visits and, for older children, cover puberty, the reproductive system and how a pregnancy begins. Each one is off until a grown-up reads its full text and turns it on for one child. Turning one off works at once.',
     silent: 'parent',
   },
-  growingUpOpensFrom: { text: 'These lessons open from', silent: 'parent' },
   growingUpStateOff: { text: 'Off for this child. Read the full lesson before turning it on.', silent: 'parent' },
   growingUpStateOn: { text: 'Shown for this child. Turn off at any time.', silent: 'parent' },
   growingUpReadLesson: { text: 'Read full lesson', silent: 'parent' },

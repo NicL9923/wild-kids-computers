@@ -785,24 +785,10 @@
     background: var(--wk-color-page);
   }
 
-  .wk-restricted-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wk-space-item);
-  }
-
   .wk-restricted-title {
     margin: 0;
     font-size: var(--wk-text-body);
     font-weight: var(--wk-font-weight-bold);
-  }
-
-  .wk-restricted-state {
-    margin: 0;
-    color: var(--wk-color-text-muted);
-    font-size: var(--wk-text-small);
   }
 
   .wk-restricted-body {

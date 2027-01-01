@@ -1,4 +1,4 @@
-import { BANDS, isBandAtLeast, type Band } from '../../core/bands.ts';
+import { isBandAtLeast, servesBand, type Band } from '../../core/bands.ts';
 import {
   modules as defaultTopics,
   type Lesson,
@@ -14,6 +14,7 @@ export interface RestrictedLessonItem {
   readonly topicId: TopicId;
   readonly topicTitle: string;
   readonly title: string;
+  readonly band: Band;
   readonly restrictedTo: Band;
   readonly paragraphs: readonly string[];
 }
@@ -143,7 +144,8 @@ export function parentOpenedLessons(topics: readonly Topic[] = defaultTopics): R
         topicId: topic.id,
         topicTitle,
         title: t(lesson.title),
-        restrictedTo: lesson.restrictedTo ?? 'band-9-12',
+        band: lesson.band,
+        restrictedTo: lesson.restrictedTo ?? lesson.band,
         paragraphs: extractLessonFullText(lesson),
       });
     }
@@ -151,22 +153,20 @@ export function parentOpenedLessons(topics: readonly Topic[] = defaultTopics): R
   return items;
 }
 
-/** Youngest band from which any listed parent-opened lesson becomes eligible. */
-export function youngestOpeningBand(lessons: readonly RestrictedLessonItem[]): Band {
-  let youngest: Band = 'band-9-12';
-  let found = false;
-  for (const lesson of lessons) {
-    if (!found || BANDS.indexOf(lesson.restrictedTo) < BANDS.indexOf(youngest)) {
-      youngest = lesson.restrictedTo;
-      found = true;
-    }
-  }
-  return youngest;
-}
-
-/** True when `band` is old enough to turn on `lesson`. */
-export function isEligibleForRestrictedLesson(lesson: Pick<RestrictedLessonItem, 'restrictedTo'>, band: Band): boolean {
-  return isBandAtLeast(band, lesson.restrictedTo);
+/**
+ * The lessons a grown-up may turn on or off for a child in `band`: those made for that band, plus
+ * any still on from a younger band. An opened lesson keeps feeding warm-up questions after the
+ * child moves up, so its switch has to stay in reach.
+ */
+export function lessonsToReview(
+  lessons: readonly RestrictedLessonItem[],
+  band: Band,
+  opened: readonly string[],
+): RestrictedLessonItem[] {
+  return lessons.filter(
+    (lesson) =>
+      isBandAtLeast(band, lesson.restrictedTo) && (servesBand([lesson.band], band) || opened.includes(lesson.id)),
+  );
 }
 
 /** Returns the updated sorted `openedRestricted` list after turning one lesson on or off. */

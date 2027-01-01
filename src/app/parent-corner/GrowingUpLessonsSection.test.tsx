@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BANDS, servesBand } from '../../core/bands.ts';
 import { isLessonAllowed } from '../../core/curriculum/access.ts';
 import { buildTopic, topicStringSpecs, type Topic } from '../../core/curriculum/catalog/buildTopic.ts';
 import { modules } from '../../core/curriculum/catalog/index.ts';
@@ -95,6 +96,17 @@ const makeProfile = (band: Profile['band']): Profile => ({
   band,
 });
 
+const sectionFor = (band: Profile['band'], openedRestricted: string[] = [], topics?: readonly Topic[]) => (
+  <GrowingUpLessonsSection
+    profile={makeProfile(band)}
+    settings={{ ...settingsDocument.defaults(), openedRestricted }}
+    onChange={vi.fn<(update: Partial<Settings>) => void>()}
+    {...(topics !== undefined ? { topics } : {})}
+  />
+);
+const listedIds = (container: HTMLElement) =>
+  [...container.querySelectorAll('[data-restricted-lesson]')].map((row) => row.getAttribute('data-restricted-lesson'));
+
 describe('restrictedLessons helpers', () => {
   it('extracts only parentOpens lessons and collects every spoken paragraph in order', () => {
     const items = parentOpenedLessons(fixtureTopics);
@@ -138,23 +150,45 @@ describe('GrowingUpLessonsSection', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it.each(['band-3-5', 'band-6-8'] as const)(
-    'says from which age lessons open and renders no switch for %s',
-    (band) => {
-      render(
-        <GrowingUpLessonsSection
-          profile={makeProfile(band)}
-          settings={settingsDocument.defaults()}
-          onChange={vi.fn<(update: Partial<Settings>) => void>()}
-          topics={fixtureTopics}
-        />,
-      );
-      expect(screen.getByRole('heading', { name: strings.growingUpTitle.text })).toBeTruthy();
-      expect(screen.getByText(/Ages 9 to 12/)).toBeTruthy();
-      expect(screen.queryByRole('switch')).toBeNull();
-      expect(screen.queryByRole('button', { name: new RegExp(strings.growingUpReadLesson.text) })).toBeNull();
-    },
-  );
+  it.each(['band-3-5', 'band-6-8'] as const)('shows nothing to %s when every lesson is for older children', (band) => {
+    const { container } = render(sectionFor(band, [], fixtureTopics));
+    expect(container.firstChild).toBeNull();
+  });
+
+  it.each(BANDS)('lists the real lessons made for %s, all off, and none for another age', (band) => {
+    const { container } = render(sectionFor(band));
+    const expected = modules
+      .flatMap((topic) => topic.lessons)
+      .filter((lesson) => lesson.parentOpens === true && servesBand([lesson.band], band))
+      .map((lesson) => lesson.id);
+    expect(expected.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(listedIds(container))).toEqual(new Set(expected));
+    expect(screen.queryAllByRole('switch', { checked: true })).toEqual([]);
+  });
+
+  it('puts each lesson under the topic where the child will find it', () => {
+    render(sectionFor('band-9-12'));
+    expect(
+      within(screen.getByRole('region', { name: 'Anatomy' })).getByRole('switch', {
+        name: 'The female reproductive system',
+      }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Life skills' })).getByRole('switch', { name: 'Checkups as you grow' }),
+    ).toBeTruthy();
+  });
+
+  it('keeps the switch for a lesson still on from a younger band, so it can be turned off', () => {
+    const { container } = render(sectionFor('band-6-8', ['private-parts-band-3-5']));
+    expect(listedIds(container)).toContain('private-parts-band-3-5');
+    expect(listedIds(container)).not.toContain('doctor-checkup-band-3-5');
+    expect(screen.getByRole('switch', { name: 'Private parts', checked: true })).toBeTruthy();
+  });
+
+  it('never lists an opened lesson to a child who moved below its age', () => {
+    const { container } = render(sectionFor('band-6-8', ['male-anatomy-band-13-17']));
+    expect(listedIds(container)).not.toContain('male-anatomy-band-13-17');
+  });
 
   it.each(['band-9-12', 'band-13-17'] as const)(
     'requires reading full text before turning on for %s, and turns off immediately',
@@ -216,15 +250,7 @@ describe('GrowingUpLessonsSection', () => {
   it('renders Spanish copy when Spanish locale is active', () => {
     setLocaleOverlay('es', spanishOverlay);
     setActiveLocale('es');
-    render(
-      <GrowingUpLessonsSection
-        profile={makeProfile('band-6-8')}
-        settings={settingsDocument.defaults()}
-        onChange={vi.fn<(update: Partial<Settings>) => void>()}
-        topics={fixtureTopics}
-      />,
-    );
-    expect(screen.getByRole('heading', { name: 'Lecciones sobre crecer' })).toBeTruthy();
-    expect(screen.getByText(/De 9 a 12 años/)).toBeTruthy();
+    render(sectionFor('band-6-8'));
+    expect(screen.getByRole('heading', { name: 'Lecciones sobre el cuerpo y crecer' })).toBeTruthy();
   });
 });
