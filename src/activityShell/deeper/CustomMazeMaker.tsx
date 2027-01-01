@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type CSSProperties } from 'react';
 import { Emoji } from '../../components/ui/Emoji.tsx';
 import {
   goalOfGridMaze,
@@ -78,11 +78,7 @@ export function CustomMazeMaker({ columns, rows, critter, snack, kit, header }: 
       header={header}
       renderBuilder={(errorLine) => (
         <div className='dp-maze-builder'>
-          <section
-            className='dp-maze-grid'
-            style={{ gridTemplateColumns: `repeat(${String(draft.columns)}, minmax(var(--wk-target-min), 1fr))` }}
-            aria-label={t(strings.mazeGridLabel)}
-          >
+          <section className='dp-maze-grid' style={gridSize(draft)} aria-label={t(strings.mazeGridLabel)}>
             {Array.from({ length: draft.rows * draft.columns }, (_, index) => {
               const x = index % draft.columns;
               const y = Math.floor(index / draft.columns);
@@ -142,6 +138,17 @@ export function CustomMazeMaker({ columns, rows, critter, snack, kit, header }: 
   );
 }
 
+/** The grid's shape, which the stylesheet sizes the squares from. */
+function gridSize({
+  columns,
+  rows,
+}: {
+  readonly columns: number;
+  readonly rows: number;
+}): CSSProperties & Record<string, number> {
+  return { '--dp-maze-columns': columns, '--dp-maze-rows': rows };
+}
+
 function CustomMazePlayer({
   maze,
   kit,
@@ -190,7 +197,7 @@ function CustomMazePlayer({
   return (
     <section
       className='dp-maze-grid'
-      style={{ gridTemplateColumns: `repeat(${String(maze.columns)}, minmax(var(--wk-target-min), 1fr))` }}
+      style={gridSize(maze)}
       aria-label={t(strings.mazeGridLabel)}
       data-player-at={gridCellKey(at.x, at.y)}
     >

@@ -586,8 +586,21 @@
     }
   }
 
+  /* Squares grow to fill the space the button under the grid leaves. */
   .dp-maze-grid {
+    --dp-maze-cell: max(
+      var(--wk-target-min),
+      min(
+        (100cqh - var(--wk-target-min) * 2 - var(--wk-space-item) * 4) / var(--dp-maze-rows) - var(--wk-space-unit) *
+          1.5,
+        (100cqw - var(--wk-space-item) * 4) / var(--dp-maze-columns) - var(--wk-space-unit) * 1.5,
+        var(--wk-target-min) * 2
+      )
+    );
+
     display: grid;
+    grid-template-columns: repeat(var(--dp-maze-columns), var(--dp-maze-cell));
+    grid-auto-rows: var(--dp-maze-cell);
     gap: min(calc(var(--wk-space-unit) * 1.5), 1.2cqh);
     padding: min(var(--wk-space-item), 1.5cqh);
     border: var(--wk-border-width) solid var(--wk-color-border);
@@ -598,8 +611,6 @@
   .dp-maze-cell {
     display: grid;
     place-items: center;
-    min-width: var(--wk-target-min);
-    min-height: var(--wk-target-min);
     padding: calc(var(--wk-space-unit) * 0.5);
     border: var(--wk-border-width) solid var(--wk-color-divider);
     border-radius: var(--wk-radius-small);
@@ -622,8 +633,8 @@
   }
 
   .dp-maze-emoji {
-    width: calc(var(--wk-target-min) * 0.72);
-    height: calc(var(--wk-target-min) * 0.72);
+    width: calc(var(--dp-maze-cell) * 0.72);
+    height: calc(var(--dp-maze-cell) * 0.72);
   }
 
   .dp-maze-hedge {
