@@ -129,7 +129,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'icon-wallet',
-          text: 'Pick two pretend toys you like. Choose one and name aloud what you would give up.',
+          text: 'Pick two pretend toys you like. Choose one, then say what you would give up.',
         },
       ],
       because: 'Every spending choice gives up the next best thing you could have bought.',
@@ -397,7 +397,7 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'sort',
-          prompt: 'Sort each action into builds credit history or does not report.',
+          prompt: 'Sort each action. Does it build credit history, or is it never reported?',
           groups: [
             { id: 'builds', icon: 'trend-up', label: 'Builds credit history' },
             { id: 'none', icon: 'icon-ban', label: 'Does not report' },

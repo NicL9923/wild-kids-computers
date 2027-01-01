@@ -274,7 +274,7 @@ export const topic = topicSchema.parse({
           kind: 'order',
           prompt: 'Put catching a ball in signal order.',
           items: [
-            { id: 'see', icon: 'eye', label: 'Eyes spot the ball' },
+            { id: 'see', icon: 'eye', label: 'Your eyes spot the ball' },
             { id: 'to-brain', icon: 'lightning', label: 'Nerves tell the brain' },
             { id: 'decide', icon: 'organ-brain', label: 'Brain plans a reach' },
             { id: 'catch', icon: 'hand', label: 'Hands move to catch' },

@@ -104,9 +104,9 @@ describe('letter recipes', () => {
   it('holds every sound a voice can hold', () => {
     const held = Object.entries(LETTER_RECIPES)
       .filter(([, recipe]) => recipe.kind === 'held' || recipe.kind === 'buzz')
-      .map(([id]) => id.slice('letter-sounds.'.length))
+      .map(([id]) => id.replace(/^.*\./, ''))
       .toSorted();
-    expect(held).toEqual(['f', 'l', 'm', 'n', 's', 'sh', 'v', 'z']);
+    expect(held).toEqual(['f', 'l', 'm', 'n', 'ng', 's', 'sh', 'v', 'z']);
   });
 
   it('gives c and k, which share a clip, the same recipe', () => {

@@ -162,7 +162,7 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'choose',
-          prompt: 'Which colors set a calm, snowy winter mood?',
+          prompt: 'Which colors make a calm, snowy winter mood?',
           choices: [
             { icon: 'snowflake', label: 'Cool blues and purples' },
             {

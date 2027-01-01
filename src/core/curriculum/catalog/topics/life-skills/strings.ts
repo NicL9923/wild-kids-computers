@@ -28,7 +28,7 @@ export const topic = topicSchema.parse({
     {
       id: 'calm-down-band-3-5',
       band: 'band-3-5',
-      title: 'Calm a big feeling',
+      title: 'Calm down a big feeling',
       demoIcon: 'wind',
       steps: [
         {
@@ -686,7 +686,7 @@ export const topic = topicSchema.parse({
             {
               id: 'locked-out',
               icon: 'key',
-              label: 'Locked out of home',
+              label: 'Locked out of the house',
               group: 'adult',
               whyWrong: 'Being locked out calls for a parent or trusted neighbor, not emergency lines.',
             },

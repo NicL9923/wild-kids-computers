@@ -28,7 +28,7 @@ export const strings = defineStrings('paint-look', {
   changeBackground: { text: 'Change the background' },
   changeBackgroundReply: { text: 'A new background gives your picture a whole new place.' },
   changeKeep: { text: 'Keep it as it is' },
-  changeKeepReply: { text: 'Knowing when a picture feels finished is an artist skill.' },
+  changeKeepReply: { text: 'Knowing when a picture feels finished is part of being an artist.' },
 
   // band-3-5
   promptYoungColor: { text: 'Which colors stand out most in your picture?' },
@@ -75,7 +75,7 @@ export const strings = defineStrings('paint-look', {
   // band-9-12
   promptOldEye: { text: 'Where does your eye go first, and where does it move next?' },
   oldCenter: { text: 'Middle first' },
-  oldCenterReply: { text: 'Placing the subject in the middle pulls attention straight there.' },
+  oldCenterReply: { text: 'Placing the subject in the middle draws the eye straight there.' },
   oldBright: { text: 'Brightest spot first' },
   oldBrightReply: { text: 'Strong contrast between light and dark guides the eye.' },
   oldBig: { text: 'Largest shape first' },

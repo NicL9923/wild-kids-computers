@@ -124,7 +124,7 @@ export const STORIES: readonly DecodableStory[] = [
     id: 'chick-in-the-shed',
     difficulty: 2,
     phonicsStep: 8,
-    title: 'Chick in the shed',
+    title: 'The chick in the shed',
     pages: [
       { picture: 'chick', text: 'A chick ran into the shed.' },
       { picture: 'backpack', text: 'It ran up to a big cloth sack.' },
@@ -329,7 +329,7 @@ export const STORIES: readonly DecodableStory[] = [
     ],
     question: {
       prompt: 'Why did Jay run into the shed?',
-      answer: 'To stay out of the loud rain.',
+      answer: 'To get away from the loud rain.',
       wrong1: 'To look for a lost toy.',
       wrong2: 'To paint his red boat gray.',
       why: 'Loud rain came down, so Jay ran into the shed to stay out of it.',
@@ -410,7 +410,7 @@ export const STORIES: readonly DecodableStory[] = [
       prompt: 'Why did Sam and Kim run home?',
       answer: 'To stay safe from the dark storm and wind.',
       wrong1: 'To look for a green frog in the shade.',
-      wrong2: 'To eat corn at a picnic.',
+      wrong2: 'To eat corn at the picnic.',
       why: 'A dark storm and hard wind came, so they ran home to stay safe.',
     },
   },

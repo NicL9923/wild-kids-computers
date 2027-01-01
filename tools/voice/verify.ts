@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { Locale } from '../../src/core/strings/locale.ts';
 import { phonemesOf } from './kokoro.ts';
 import { recipeFor } from './render.ts';
+import { LETTER_RECIPES } from './letterSounds.ts';
 import type { Recognizer } from './recognizer.ts';
 import { isAccepted, planWindows, soundMatches, suspectsIn, wordsMatch, type Accepted } from './transcripts.ts';
 
@@ -49,7 +50,9 @@ export function readAccepted(file = new URL('accepted.json', import.meta.url)): 
 
 /** The letter of a letter-sound clip, or undefined for any other clip. */
 function letterOf(clip: ClipToCheck): string | undefined {
-  return clip.ids.every((id) => id.startsWith('letter-sounds.')) ? clip.ids[0]?.split('.')[1] : undefined;
+  return clip.ids.every((id) => id.startsWith('letter-sounds.') || LETTER_RECIPES[id] !== undefined)
+    ? clip.ids[0]?.split('.')[1]
+    : undefined;
 }
 
 /** Whether a clip is a consonant drawn out, alone or after a burst, as in x. */

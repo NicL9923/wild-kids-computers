@@ -7,7 +7,7 @@ export const strings = defineStrings('hear-it-blend-it', {
   syllableInstruction: { text: 'Listen to the word. Tap once for each beat, then press check.' },
   swapInstruction: { text: 'Change one sound to make a new word. Pick its picture.' },
   swapStart: { text: 'Start with' },
-  swapChange: { text: 'Change' },
+  swapChange: { text: 'Now change' },
   swapTo: { text: 'to' },
   hearAgain: { text: 'Hear the sounds again', silent: 'decorative' },
   hearWordAgain: { text: 'Hear the word again', silent: 'decorative' },

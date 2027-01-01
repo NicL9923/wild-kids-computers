@@ -306,7 +306,7 @@ export const topic = topicSchema.parse({
               leftLabel: 'Robotic rover',
               rightIcon: 'rock',
               rightLabel: 'Tests rocks up close',
-              whyWrong: 'Rovers drive on a planet surface to drill and test rocks directly.',
+              whyWrong: "Rovers drive on a planet's surface to drill and test rocks directly.",
             },
             {
               id: 'probe-flyby',

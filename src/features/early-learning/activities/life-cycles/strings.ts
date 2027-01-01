@@ -16,7 +16,7 @@ export const strings = defineStrings('life-cycles', {
   answersLabel: { text: 'Answers to choose from', silent: 'decorative' },
   slot1: { text: 'First stage' },
   slot2: { text: 'Second stage' },
-  slot3: { text: 'Third stage' },
+  slot3: { text: 'Third stage', speech: 'The third stage' },
   slot4: { text: 'Fourth stage' },
   slot5: { text: 'Fifth stage' },
 
@@ -127,7 +127,7 @@ export const strings = defineStrings('life-cycles', {
     text: 'A butterfly forms a smooth chrysalis from its own outer shell, whereas many moths spin a silk cocoon around themselves.',
   },
 
-  'sunflower-frog-first-growth-q': { text: 'Which stage is the first growth out of a sunflower seed?' },
+  'sunflower-frog-first-growth-q': { text: 'Which stage is the first to grow from a sunflower seed?' },
   'sunflower-frog-first-growth-a': { text: 'A sprout' },
   'sunflower-frog-first-growth-x': { text: 'A tadpole' },
   'sunflower-frog-first-growth-y': { text: 'A froglet' },

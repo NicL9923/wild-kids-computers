@@ -62,7 +62,7 @@ export const topic = topicSchema.parse({
             },
           ],
           answer: 0,
-          because: 'Naming the object and exact spot makes directions easy to follow.',
+          because: 'Naming the object and the exact spot makes directions easy to follow.',
         },
         {
           kind: 'try',
@@ -213,7 +213,7 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'sort',
-          prompt: 'Sort each phrase into helps solve it or heats it up.',
+          prompt: 'Sort each phrase. Does it help solve it, or heat it up?',
           groups: [
             { id: 'helps', icon: 'icon-handshake', label: 'Helps solve it' },
             { id: 'heats', icon: 'lightning', label: 'Heats up the conflict' },

@@ -14,7 +14,7 @@ export const strings = defineStrings('shape-sorter', {
   whyOpenTriangle: { text: 'This has three sides, but it is open.' },
   whyCurvedSide: { text: 'One side is curved, not straight.' },
   whyOpenShape: { text: 'This shape is open, so the sides do not close.' },
-  whyWrongSides: { text: 'Count the straight sides on this shape.' },
+  whyWrongSides: { text: 'Count the straight sides of the shape.' },
   whyTriangleStill: { text: 'Three straight closed sides make a triangle, no matter how it turns.' },
   binCurved: { text: 'Curved, 0 corners' },
   binThree: { text: '3 sides, 3 corners' },

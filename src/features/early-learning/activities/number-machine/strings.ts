@@ -9,7 +9,7 @@ export const strings = defineStrings('number-machine', {
   outputInstruction: { text: 'Follow the machine rule. What number comes out?' },
   ruleInstruction: { text: 'Look at every row in the table. Which rule is inside the machine?' },
   inputInstruction: { text: 'Work backward through the machine. What number went in?' },
-  finishLine: { text: 'You cracked the number machine.' },
+  finishLine: { text: 'You solved the number machine.' },
   togetherLine: { text: 'Play guess-my-rule out loud: one person says a number and the other applies a secret rule.' },
   whyCheckEveryRow: { text: 'Check that your rule works on every row in the table, not just one.' },
   whyWorkBackward: { text: 'Do the opposite of the rule to work backward from the output.' },

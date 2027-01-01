@@ -8,9 +8,9 @@ import { defineStrings } from '../../../core/strings/defineStrings.ts';
 export const strings = defineStrings('reading-phonics', {
   ng: { text: 'ng sound', speech: '/ŋːː/' },
   ou: { text: 'ou sound', speech: '/ˈW/' },
-  oi: { text: 'oi sound', speech: '/ˈY/' },
+  oi: { text: 'oi sound', speech: '/ɔˈi/' },
   ar: { text: 'ar sound', speech: '/ˈɑɹ/' },
   or: { text: 'or sound', speech: '/ˈɔɹ/' },
-  er: { text: 'er sound', speech: '/ˈɜɹ/' },
+  er: { text: 'er sound', speech: '/ˈɜːɹ/' },
   longU: { text: 'long u sound', speech: '/juː/' },
 });

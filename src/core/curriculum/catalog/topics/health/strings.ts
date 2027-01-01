@@ -390,7 +390,7 @@ export const topic = topicSchema.parse({
               leftIcon: 'water-drop',
               leftLabel: 'Stronger sweat odor',
               rightIcon: 'towel-hand',
-              rightLabel: 'Shower and clean shirt',
+              rightLabel: 'A shower and a clean shirt',
               whyWrong: 'Showering regularly, wearing clean clothes, and using gentle deodorant help manage odor.',
             },
             {

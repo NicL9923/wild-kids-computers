@@ -118,7 +118,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'say',
           icon: 'shirt',
-          text: 'Empty pockets before washing clothes. Sort lights from darks so dyes do not bleed.',
+          text: 'Empty pockets before washing clothes. Sort light clothes from dark ones so dyes do not bleed.',
         },
         {
           kind: 'sort',
@@ -510,7 +510,7 @@ export const topic = topicSchema.parse({
             },
           ],
           because:
-            'Leave at once for a gas smell, then call from outside. Pros handle gas, wiring, and structural repairs.',
+            'If you smell gas, leave right away and call from outside. Pros handle gas, wiring, and structural repairs.',
         },
         {
           kind: 'say',

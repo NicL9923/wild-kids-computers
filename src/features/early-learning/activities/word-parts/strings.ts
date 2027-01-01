@@ -188,7 +188,7 @@ export const strings = defineStrings('word-parts', {
   'word-portable': { text: 'portable' },
   'clue-biology': { text: 'The study of living things' },
   'word-biology': { text: 'biology' },
-  'clue-geography': { text: 'Writing and maps about Earth' },
+  'clue-geography': { text: 'Writing about Earth and its maps' },
   'word-geography': { text: 'geography' },
   'clue-microscope': { text: 'A tool to look at very small things' },
   'word-microscope': { text: 'microscope' },

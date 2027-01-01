@@ -110,6 +110,11 @@ const HOMOPHONES = new Set([
   'creak creek',
   'bee b',
   'eye i',
+  'c sea',
+  'by buy',
+  'won one',
+  'then than',
+  'have halve',
 ]);
 
 /** Spellings that differ only on paper. */
@@ -151,6 +156,8 @@ export function normalizeWords(text: string): string[] {
     .replaceAll('%', ' percent ')
     .replaceAll(/\b(\d{1,3}),000\b/g, '$1 thousand')
     .replaceAll('-', ' ')
+    // "W-2" and "W2".
+    .replaceAll(/\b([a-z])(\d)/g, '$1 $2')
     .split(/\s+/u)
     .map((word) => SPELLINGS.get(word.replaceAll(/[.,!?;:"]/g, '')) ?? word)
     .join(' ')
@@ -167,8 +174,13 @@ function wordsOf(text: string, lang: Locale): string[] {
   return lang === 'es' ? spanishWords(text) : normalizeWords(text);
 }
 
+/** "The ones corners" and "the one's corners" sound the same. */
+function withoutApostrophe(word: string): string {
+  return word.replace(/'s$/, 's');
+}
+
 function sameWord(heard: string, expected: string): boolean {
-  return heard === expected || HOMOPHONES.has(`${heard} ${expected}`);
+  return withoutApostrophe(heard) === withoutApostrophe(expected) || HOMOPHONES.has(`${heard} ${expected}`);
 }
 
 /** Whether the heard words say the expected ones. Spacing is not heard: "tea cup" is "teacup". */
@@ -309,6 +321,7 @@ const LETTER_ONSETS: Readonly<Record<string, readonly string[]>> = {
   // "s." is the recognizer's Mandarin symbol for a sh, which it writes before a lone vowel.
   sh: ['ʃ', 's.'],
   ch: ['tʃ', 'tɕ', 'ʧ'],
+  ng: ['ŋ'],
   th: ['θ'],
   ai: ['eɪ', 'e', 'a'],
   ee: ['i', 'ɪ'],

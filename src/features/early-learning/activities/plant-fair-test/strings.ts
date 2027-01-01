@@ -104,7 +104,7 @@ export const strings = defineStrings('plant-fair-test', {
     text: 'A bean and a cactus grow at different speeds, so a fair test must use the same kind of plant.',
   },
 
-  'fair-water-q': { text: 'Sam wants to test if plants need water. Is his test fair?' },
+  'fair-water-q': { text: 'Sam is testing whether plants need water. Is his test fair?' },
   'fair-water-a': { text: 'Fair: only water changed, and everything else stayed the same.' },
   'fair-water-x': { text: 'Not fair: both plants should have no water.' },
   'fair-water-y': { text: 'Not fair: both plants are in a sunny window.' },

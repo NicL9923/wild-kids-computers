@@ -17,6 +17,8 @@ describe('wordsMatch', () => {
     ['Seven leaves one dollar.', 'Seven leaves $1.'],
     ['the $14,000 deduction', 'the 14,000 dollar deduction'],
     ['Check résumé', 'Check resume.'],
+    ['the tens and ones corners', "the tens and one's corners"],
+    ['Look at a W-2', 'Look at a W2'],
     ['Twenty-one', '21'],
     ['two hundred countries', '200 countries'],
     ['ate', '8.'],

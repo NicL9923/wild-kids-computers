@@ -60,11 +60,11 @@ export const TIERS: readonly TriadTier[] = [
     triads: [
       { id: 'ship-shop-chip', words: ['ship', 'shop', 'chip'] },
       { id: 'chin-shin-thin', words: ['chin', 'shin', 'thin'] },
-      { id: 'chat-that-shed', words: ['chat', 'that', 'shed'] },
+      { id: 'chat-that-dash', words: ['chat', 'that', 'dash'] },
       { id: 'moth-math-path', words: ['moth', 'math', 'path'] },
       { id: 'back-pack-sack', words: ['back', 'pack', 'sack'] },
       { id: 'rock-lock-sock', words: ['rock', 'lock', 'sock'] },
-      { id: 'duck-luck-tuck', words: ['duck', 'luck', 'tuck'] },
+      { id: 'duck-luck-kick', words: ['duck', 'luck', 'kick'] },
       { id: 'fish-dish-wish', words: ['fish', 'dish', 'wish'] },
     ],
   },

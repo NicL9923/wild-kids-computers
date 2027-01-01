@@ -110,7 +110,7 @@ export const strings = defineStrings('robot-painter', {
   doFix: { text: 'One block is not right. Find it and change it. Then press go.' },
   doOrder: { text: 'All the right blocks are here. Put them in order, then press go.' },
   doOrderPlan: { text: 'The arrows are mixed up. Tap two arrows to swap them, then press go.' },
-  doPredictSpot: { text: 'Look at the blocks. Where will the robot stop? Pick a spot, then press go.' },
+  doPredictSpot: { text: 'Look at the blocks. Where will the robot stop? Pick a spot and press go.' },
   doPredictDrawing: { text: 'Look at the blocks. Which picture will the robot draw? Pick one, then press go.' },
   predictPickFirst: { text: 'Pick your guess first, then press go.' },
   predictTryAgain: { text: 'Watch where the robot went. Try another guess.' },

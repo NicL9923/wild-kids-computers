@@ -15,7 +15,7 @@ export const strings = defineStrings('find-the-slip-sentence', {
   whyCapital: { text: 'A sentence begins with a capital letter.' },
   whyQuestion: { text: 'An asking sentence ends with a question mark.' },
   whyPeriod: { text: 'A telling sentence ends with a period.' },
-  whyAn: { text: 'Use an before a word that starts with a vowel sound.' },
+  whyAn: { text: 'Use "an" before a word that starts with a vowel sound.' },
   whyPluralVerb: { text: 'When more than one does the action, the verb drops the s.' },
   whyWeWere: { text: 'Use were with the word we.' },
   whyTheir: { text: 'Their shows who owns the bikes.' },

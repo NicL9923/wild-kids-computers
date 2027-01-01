@@ -23,7 +23,7 @@ export const strings = defineStrings('field-guide', {
   tryInApp: { text: 'Try it in the app' },
   projectStart: { text: 'Start this project' },
   projectReturn: { text: 'Keep working on it' },
-  projectSittingDone: { text: 'Finished this part' },
+  projectSittingDone: { text: 'This part is done' },
   projectDone: { text: 'Finished' },
   projectImprove: { text: 'Look back and improve one part.' },
   projectPickWork: { text: 'Pick your saved work' },

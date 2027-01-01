@@ -99,7 +99,7 @@ export const strings = defineStrings('apply-for-a-first-job', {
     text: 'Let the manager know a few days before the exam and ask if I can have that shift off.',
   },
   'int-shift-trap': {
-    text: 'Keep the shift anyway and stay up late after work to study so I do not bother the manager.',
+    text: 'Keep the shift anyway and stay up late after work to study, to avoid bothering the manager.',
   },
   'why-int-shift-ok': {
     text: 'Being honest ahead of time is reasonable and polite. Giving notice right away and offering a shift trade is even better because it helps solve the schedule.',
@@ -118,7 +118,7 @@ export const strings = defineStrings('apply-for-a-first-job', {
     text: 'Be honest that I have not used it yet and wait for someone to show me when my first shift starts.',
   },
   'int-learn-trap': {
-    text: 'Say I pick up registers fast and figure it out during the rush so training takes less time.',
+    text: 'Tell them you pick up registers fast and will figure it out during the rush, so training takes less time.',
   },
   'why-int-learn-ok': {
     text: 'Being honest is a good start. Offering to shadow and take notes shows initiative and helps you learn accurately.',
@@ -132,7 +132,7 @@ export const strings = defineStrings('apply-for-a-first-job', {
     text: 'Share one brief real example from a school club or volunteer shift, naming my task and how it helped the group finish.',
   },
   'int-team-ok': {
-    text: 'Tell the interviewer that I get along well with everyone and always pitch in when a team gets busy.',
+    text: 'Tell the interviewer you get along well with everyone and always pitch in when a team gets busy.',
   },
   'int-team-trap': {
     text: 'Explain how I usually take over the whole group project myself so every part goes my way.',

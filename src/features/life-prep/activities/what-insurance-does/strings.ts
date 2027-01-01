@@ -50,7 +50,7 @@ export const strings = defineStrings('what-insurance-does', {
     text: 'That is the full repair cost. Subtract the deductible you pay first to find what the insurer pays.',
   },
   whyClaimPickedDed: {
-    text: 'That is the deductible you pay first. Subtract it from the loss to find the insurer share.',
+    text: 'That is the deductible you pay first. Subtract it from the loss to find what the insurer pays.',
   },
   whyClaimGeneral: {
     text: 'Check exclusions first. For a covered loss above the deductible, subtract the deductible from the loss.',

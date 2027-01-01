@@ -227,15 +227,15 @@ export const topic = topicSchema.parse({
           kind: 'choose',
           prompt: 'How many scoops of berries go in two bowls?',
           choices: [
-            { icon: 'digit-1', label: 'One scoop' },
+            { icon: 'digit-1', label: 'One scoop of berries' },
             {
               icon: 'digit-2',
-              label: 'Two scoops',
+              label: 'Two scoops of berries',
               whyWrong: 'Two halves equal one whole scoop, not two whole scoops.',
             },
             {
               icon: 'digit-4',
-              label: 'Four scoops',
+              label: 'Four scoops of berries',
               whyWrong: 'Four scoops is for yogurt doubled, not half a scoop of berries doubled.',
             },
           ],
