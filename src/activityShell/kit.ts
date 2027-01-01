@@ -126,12 +126,11 @@ export interface ActivityKit<S = never> {
    */
   readonly stepSolved: () => void;
   /**
-   * For a `free` activity, which has no rounds to end: a calm moment, such as a finished action
-   * with nothing moving, half typed, or open. When the parent's session length is used up, the
-   * stage rests as it does between rounds and the closing screen follows. While a hold is on, the
-   * check waits until the last hold lets go. The shell also checks after a while with no input,
-   * so a forgotten checkpoint still ends the session. Throws for any other kind of activity,
-   * which the kit checks between rounds.
+   * A calm moment with nothing moving, half typed, or open, where the shell may end the session
+   * when the parent's session length is used up. Free play uses this alongside its idle check;
+   * rounds activities with open-ended modes (such as Make one for someone) call it after calm
+   * actions like saving or solving a custom puzzle. While a hold is on, the check waits until the
+   * last hold lets go. Throws for sequence activities, which check between steps.
    */
   readonly checkpoint: () => void;
   /**
@@ -327,8 +326,29 @@ function count(value: number | undefined, fallback: number, name: string): numbe
  */
 export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
   const { scope, host, tally, onRoundComplete } = parts;
-  const rest = parts.rest ?? createRestGate();
-  const isResting = (): boolean => tally.complete || rest.isResting();
+  // Each round gets its own rest gate so finishing one round never permanently rests a shared
+  // visit-level closing gate, while a visit-level closing gate still rests this round at once.
+  const localRest = createRestGate();
+  const isResting = (): boolean => tally.complete || localRest.isResting() || (parts.rest?.isResting() ?? false);
+  const onRest = (listener: () => void): (() => void) => {
+    let fired = false;
+    let stopLocal = NOTHING;
+    let stopOuter = NOTHING;
+    const once = (): void => {
+      if (fired) return;
+      fired = true;
+      stopLocal();
+      stopOuter();
+      listener();
+    };
+    stopLocal = localRest.onRest(once);
+    stopOuter = parts.rest?.onRest(once) ?? NOTHING;
+    return () => {
+      fired = true;
+      stopLocal();
+      stopOuter();
+    };
+  };
   const isInactive = (): boolean => scope.disposed || isResting();
   const speakSequence = (handles: readonly SpokenHandle[], onStart?: (index: number) => void): Promise<void> =>
     isInactive() ? Promise.resolve() : host.audio.speakSequence(handles, { onStart });
@@ -434,7 +454,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
           cleanups.push(scope.listen(window, type, arm, { capture: true, passive: true }));
         }
       }
-      cleanups.push(rest.onRest(stop));
+      cleanups.push(onRest(stop));
       cleanups.push(scope.own(stop));
       arm();
       return stop;
@@ -447,7 +467,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
         ...(outcome?.choices === undefined ? {} : { choices: count(outcome.choices, 0, 'choices') }),
       };
       tally.complete = true;
-      rest.beginRest();
+      localRest.beginRest();
       onRoundComplete(result);
     },
     get state(): KitState<S> {
@@ -463,7 +483,7 @@ export function createKit<S>(parts: KitParts<S>): ActivityKit<S> {
   };
   restControls.set(kit, {
     isResting,
-    onRest: (listener) => rest.onRest(listener),
+    onRest,
   });
   speechControls.set(kit, {
     isSpeaking: () => host.audio.isSpeaking === true,

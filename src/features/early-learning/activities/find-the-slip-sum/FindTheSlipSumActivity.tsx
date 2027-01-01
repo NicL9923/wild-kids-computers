@@ -24,7 +24,7 @@ export default function FindTheSlipSumActivity({ level, kit }: ActivityProps<Fin
         layout='column'
         visual={<p className='fssum-heading'>{level.heading}</p>}
         renderStep={(step, fixed) => {
-          const eq = fixed ? step.meta?.fixed : step.meta?.shown;
+          const eq = fixed || ctrl.state.phase === 'fixed' ? step.meta?.fixed : step.meta?.shown;
           return eq === undefined ? step.id : formatEquation(eq);
         }}
         renderFix={(fix) => (fix.meta === undefined ? fix.id : formatEquation(fix.meta.equation))}

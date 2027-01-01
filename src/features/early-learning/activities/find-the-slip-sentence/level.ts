@@ -122,7 +122,7 @@ export const SENTENCE_SLIPS: readonly SentenceSlipItem[] = [
   {
     id: 't2-park',
     tier: 2,
-    parts: ['tok-We', 'tok-was', 'tok-at-the', 'tok-park-today'],
+    parts: ['tok-We', 'tok-was', 'tok-at-the', 'tok-park-together'],
     slipIndex: 1,
     correctFix: 'tok-were',
     wrongFixes: ['tok-is', 'tok-am'],
@@ -145,7 +145,7 @@ export const SENTENCE_SLIPS: readonly SentenceSlipItem[] = [
     parts: ['tok-They', 'tok-rode', 'tok-there', 'tok-bikes-home'],
     slipIndex: 2,
     correctFix: 'tok-their',
-    wrongFixes: ['tok-theyre', 'tok-them'],
+    wrongFixes: ['tok-theyre', 'tok-theirs'],
     why: 'whyTheir',
   },
   {
@@ -160,10 +160,10 @@ export const SENTENCE_SLIPS: readonly SentenceSlipItem[] = [
   {
     id: 't3-wind',
     tier: 3,
-    parts: ['tok-I-heard', 'tok-the-wind', 'tok-threw', 'tok-tall-pines'],
+    parts: ['tok-The-trail', 'tok-goes', 'tok-threw', 'tok-tall-pines'],
     slipIndex: 2,
     correctFix: 'tok-through',
-    wrongFixes: ['tok-throw', 'tok-thrown'],
+    wrongFixes: ['tok-throw', 'tok-throws'],
     why: 'whyThrough',
   },
   {
@@ -172,7 +172,7 @@ export const SENTENCE_SLIPS: readonly SentenceSlipItem[] = [
     parts: ['tok-The-boat', 'tok-sailed', 'tok-across-the', 'tok-deep-see'],
     slipIndex: 3,
     correctFix: 'tok-deep-sea',
-    wrongFixes: ['tok-deep-saw', 'tok-deep-seen'],
+    wrongFixes: ['tok-deep-sees', 'tok-deep-seen'],
     why: 'whySea',
   },
   {
@@ -189,10 +189,10 @@ export const SENTENCE_SLIPS: readonly SentenceSlipItem[] = [
   {
     id: 't4-coat',
     tier: 4,
-    parts: ['tok-He-left', 'tok-his-coat', 'tok-because', 'tok-felt-chilly'],
+    parts: ['tok-The-trail', 'tok-was-muddy', 'tok-because', 'tok-wore-boots'],
     slipIndex: 2,
     correctFix: 'tok-so',
-    wrongFixes: ['tok-or', 'tok-than'],
+    wrongFixes: ['tok-from', 'tok-than'],
     why: 'whySo',
   },
   {
@@ -201,16 +201,16 @@ export const SENTENCE_SLIPS: readonly SentenceSlipItem[] = [
     parts: ['tok-The-seed', 'tok-grew-tall', 'tok-so', 'tok-got-rain'],
     slipIndex: 2,
     correctFix: 'tok-because',
-    wrongFixes: ['tok-or', 'tok-than'],
+    wrongFixes: ['tok-into', 'tok-than'],
     why: 'whyBecause',
   },
   {
     id: 't4-swim',
     tier: 4,
-    parts: ['tok-Each', 'tok-of-kids', 'tok-bring', 'tok-lunch-box'],
+    parts: ['tok-Each-bird', 'tok-in-nest', 'tok-open', 'tok-its-beak'],
     slipIndex: 2,
-    correctFix: 'tok-brings',
-    wrongFixes: ['tok-bringing', 'tok-are'],
+    correctFix: 'tok-opens',
+    wrongFixes: ['tok-opening', 'tok-are'],
     why: 'whyEach',
   },
   {
@@ -225,10 +225,10 @@ export const SENTENCE_SLIPS: readonly SentenceSlipItem[] = [
   {
     id: 't4-team',
     tier: 4,
-    parts: ['tok-The-otter', 'tok-found', 'tok-two-low', 'tok-pebble'],
-    slipIndex: 3,
-    correctFix: 'tok-pebbles',
-    wrongFixes: ['tok-pebbling', 'tok-pebbled'],
+    parts: ['tok-Those-two', 'tok-shiny-pebble', 'tok-were-near', 'tok-the-river'],
+    slipIndex: 1,
+    correctFix: 'tok-shiny-pebbles',
+    wrongFixes: ['tok-shiny-pebbling', 'tok-shiny-pebbled'],
     why: 'whyPluralNoun',
   },
 ];

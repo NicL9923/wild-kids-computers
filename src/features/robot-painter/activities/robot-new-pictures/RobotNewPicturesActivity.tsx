@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FindTheSlipStage, ModeSwitchBar, useFindTheSlip } from '../../../../activityShell/deeper/index.ts';
-import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
+import type { DeeperKit } from '../../../../activityShell/deeper/deeperKit.ts';
+import { speechSettled, type ActivityKit, type ActivityProps } from '../../../../activityShell/kit.ts';
+import { BETWEEN_ROUNDS_MS } from '../../../../activityShell/timing.ts';
+import { roundSeed } from '../../../../core/activityKit/random.ts';
 import { isBandAtLeast } from '../../../../core/bands.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { numberHandle } from '../../../../core/strings/shared/index.ts';
 import type { MoveDirection } from '../../engine/program.ts';
 import type { Puzzle } from '../../engine/puzzle.ts';
-import { generateRobotSlip } from '../../engine/robotSlip.ts';
+import { generateRobotSlip, type RobotSlipChallenge } from '../../engine/robotSlip.ts';
 import type { RobotWork } from '../../savedWork.ts';
 import { RobotPainter } from '../../screen/RobotPainter.tsx';
 import { RobotPaperPreview } from '../robot-free-draw/RobotPuzzleMaker.tsx';
@@ -84,23 +87,103 @@ export default function RobotNewPicturesActivity({ level, band, kit }: ActivityP
   );
 }
 
-function RobotSlipView({ seed, kit }: { seed: number; kit: ActivityKit<RobotWork> }) {
-  const challenge = useMemo(() => generateRobotSlip(seed), [seed]);
+function slipSignature(challenge: RobotSlipChallenge): string {
+  return `${challenge.puzzle.slipStepId}:${challenge.puzzle.steps.map((s) => s.meta?.shown ?? '').join(',')}`;
+}
 
+function nextRobotSlip(baseSeed: number, nextIndex: number, previousSignature: string): RobotSlipChallenge {
+  for (let offset = 0; offset < 20; offset += 1) {
+    const candidate = generateRobotSlip(roundSeed(baseSeed, nextIndex + offset * 31));
+    if (slipSignature(candidate) !== previousSignature) return candidate;
+  }
+  return generateRobotSlip(roundSeed(baseSeed, nextIndex));
+}
+
+function RobotSlipView({ seed, kit }: { seed: number; kit: ActivityKit<RobotWork> }) {
+  const [slip, setSlip] = useState<{ readonly index: number; readonly challenge: RobotSlipChallenge }>(() => ({
+    index: 0,
+    challenge: generateRobotSlip(seed),
+  }));
+
+  return (
+    <div className='rpd-slip-host' data-slip-index={slip.index}>
+      <RobotSlipRound
+        key={slip.index}
+        challenge={slip.challenge}
+        kit={kit}
+        onNext={() => {
+          setSlip((current) => ({
+            index: current.index + 1,
+            challenge: nextRobotSlip(seed, current.index + 1, slipSignature(current.challenge)),
+          }));
+        }}
+      />
+    </div>
+  );
+}
+
+function RobotSlipRound({
+  challenge,
+  kit,
+  onNext,
+}: {
+  challenge: RobotSlipChallenge;
+  kit: ActivityKit<RobotWork>;
+  onNext: () => void;
+}) {
   useEffect(() => {
     kit.setInstruction(strings.slipInstruction);
   }, [kit]);
 
-  const ctrl = useFindTheSlip(kit, {
+  // Slip mode is side play inside a drawing round: misses and hints must not touch the real
+  // drawing round's difficulty tally, and fixing a slip advances to another slip instead of
+  // completing the drawing round.
+  const slipKit = useMemo<DeeperKit>(
+    () => ({
+      scope: kit.scope,
+      clock: kit.clock,
+      speak: kit.speak,
+      speakSequence: kit.speakSequence,
+      speakLabel: kit.speakLabel,
+      setInstruction: kit.setInstruction,
+      play: kit.play,
+      feedback: {
+        correct: kit.feedback.correct,
+        wrong(options = {}) {
+          if (options.silent !== true) kit.play('nudge');
+          if (options.say !== undefined) void kit.speak(options.say);
+        },
+      },
+      hint(say) {
+        if (say !== undefined) void kit.speak(say);
+      },
+      roundComplete: () => undefined,
+      checkpoint: kit.checkpoint,
+      recordPractice: kit.recordPractice,
+    }),
+    [kit],
+  );
+
+  const ctrl = useFindTheSlip(slipKit, {
     puzzle: challenge.puzzle,
     onFixedSay: strings.slipFixedWhy,
+    onComplete() {
+      kit.recordPractice();
+      const finishSlip = async (): Promise<void> => {
+        await speechSettled(kit);
+        if (kit.scope.disposed) return;
+        kit.checkpoint();
+        onNext();
+      };
+      kit.scope.setTimeout(() => void finishSlip(), BETWEEN_ROUNDS_MS);
+    },
   });
 
   return (
     <FindTheSlipStage
       puzzle={challenge.puzzle}
       controller={ctrl}
-      kit={kit}
+      kit={slipKit}
       prompt={strings.slipPrompt}
       layout='row'
       visual={

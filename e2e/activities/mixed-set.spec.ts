@@ -122,6 +122,7 @@ forEachBand(activity.bands, (band) => {
     await goToActivity(page, activity.id);
 
     await expect(page.locator('[data-mixed-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-mixed-intro-settled="true"]')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('[data-mixed-item]')).toHaveCount(3);
     // Neither the hidden activity nor the teen-only activity appears.
     await expect(page.locator('[data-mixed-item="ways-to-make-ten"]')).toHaveCount(0);

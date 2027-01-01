@@ -120,16 +120,18 @@ export function CustomMazeMaker({ columns, rows, critter, snack, kit, header }: 
               );
             })}
           </section>
-          {errorLine}
-          <div className='dp-make-actions'>
-            <button
-              type='button'
-              className='dp-btn'
-              data-make-check='true'
-              onClick={(event) => ctrl.checkAndSave(draft, event.currentTarget)}
-            >
-              {t(strings.checkMyPuzzle)}
-            </button>
+          <div className='dp-maze-side'>
+            {errorLine}
+            <div className='dp-make-actions'>
+              <button
+                type='button'
+                className='dp-btn'
+                data-make-check='true'
+                onClick={(event) => ctrl.checkAndSave(draft, event.currentTarget)}
+              >
+                {t(strings.checkMyPuzzle)}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -157,7 +159,8 @@ function CustomMazePlayer({
     if (done) return;
     const next = stepGridMaze(maze, at, direction);
     if (next === null) {
-      kit.feedback.wrong({ silent: true });
+      // Never call kit.feedback.wrong in make mode so bumps in a custom maze do not lower levels.
+      kit.play('nudge');
       return;
     }
     setAt(next);

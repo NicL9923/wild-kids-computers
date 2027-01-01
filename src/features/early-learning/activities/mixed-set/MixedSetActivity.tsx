@@ -16,6 +16,8 @@ import {
   createKit,
   createRestGate,
   createTally,
+  isKitSpeaking,
+  onKitSpeakingChange,
   speechSettled,
   type ActivityKit,
   type ActivityProps,
@@ -35,6 +37,7 @@ import {
   mixedRoundSetup,
   pickMixedSet,
 } from '../../../../core/activityKit/deeper/mixedSet.ts';
+import { isExemptFromExtraClicks } from '../../../../core/activityKit/inputAccess.ts';
 import { systemScheduler } from '../../../../core/activityKit/scheduler.ts';
 import type { ContentBand, LookBand } from '../../../../core/bands.ts';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
@@ -170,13 +173,26 @@ function MixedSetWithSession({ level, band, kit }: ActivityProps<MixedSetLevel>)
 
   const [slot, setSlot] = useState(0);
   const [resting, setResting] = useState(false);
+  const [introSettled, setIntroSettled] = useState(false);
   const totalMistakes = useRef(0);
   const totalHints = useRef(0);
 
   useEffect(() => {
     if (picked === null) {
       kit.setInstruction(strings.playThreeFirst);
+      return undefined;
     }
+    let active = true;
+    void (async () => {
+      // Wait one microtask so the shell's Round mount effect begins speaking mixed-set's own
+      // instruction before awaiting speechSettled.
+      await Promise.resolve();
+      await speechSettled(kit);
+      if (active && !kit.scope.disposed) setIntroSettled(true);
+    })();
+    return () => {
+      active = false;
+    };
   }, [kit, picked]);
 
   const handleSubComplete = useCallback(
@@ -226,7 +242,13 @@ function MixedSetWithSession({ level, band, kit }: ActivityProps<MixedSetLevel>)
   if (active === undefined) return null;
 
   return (
-    <div className='ms-stage' data-mixed-ready='true' data-mixed-slot={slot} data-sub-activity={active.id}>
+    <div
+      className='ms-stage'
+      data-mixed-ready='true'
+      data-mixed-intro-settled={introSettled}
+      data-mixed-slot={slot}
+      data-sub-activity={active.id}
+    >
       <ol className='ms-bar' aria-label={t(strings.setProgressLabel)}>
         {picked.map((def, index) => {
           const state = index < slot ? 'done' : index === slot ? 'current' : 'upcoming';
@@ -238,20 +260,27 @@ function MixedSetWithSession({ level, band, kit }: ActivityProps<MixedSetLevel>)
           );
         })}
       </ol>
-      <div className='ms-sub-stage' inert={resting} data-mixed-resting={resting}>
-        <WithActivityState key={`${active.id}-${String(slot)}`} definition={active}>
-          {(subState) => (
-            <MixedSubRound
-              definition={active}
-              lookBand={band}
-              slot={slot}
-              seed={level.seed}
-              parentKit={kit}
-              subState={subState}
-              onSubComplete={handleSubComplete}
-            />
-          )}
-        </WithActivityState>
+      <div
+        className='ms-sub-stage'
+        inert={resting}
+        data-mixed-resting={resting}
+        data-extra-clicks-exempt={isExemptFromExtraClicks(active) ? 'true' : undefined}
+      >
+        {introSettled && (
+          <WithActivityState key={`${active.id}-${String(slot)}`} definition={active}>
+            {(subState) => (
+              <MixedSubRound
+                definition={active}
+                lookBand={band}
+                slot={slot}
+                seed={level.seed}
+                parentKit={kit}
+                subState={subState}
+                onSubComplete={handleSubComplete}
+              />
+            )}
+          </WithActivityState>
+        )}
       </div>
     </div>
   );
@@ -381,6 +410,10 @@ function MixedSubRoundPlayer({
         play: (name) => parentKit.play(name),
         startContinuous: (name) => parentKit.startSound(name),
         ...(parentKit.resolveLine === undefined ? {} : { resolveLine: parentKit.resolveLine }),
+        get isSpeaking() {
+          return isKitSpeaking(parentKit);
+        },
+        onSpeakingChange: (listener) => onKitSpeakingChange(parentKit, listener),
         speechSettled: () => speechSettled(parentKit),
       },
       clock: parentKit.clock,
@@ -409,12 +442,12 @@ function MixedSubRoundPlayer({
           rest,
           onRoundComplete: (outcome) => onSubComplete(definition.id, outcome.mistakes, outcome.hintsUsed),
           onStepSolved: () => undefined,
-          onCheckpoint: () => undefined,
-          onHoldCheckpoint: () => () => undefined,
+          onCheckpoint: () => parentKit.checkpoint(),
+          onHoldCheckpoint: () => parentKit.holdCheckpoint(),
         },
         liveValues.read,
       ),
-    [contentBand, definition.id, host, liveValues.read, lookBand, onSubComplete, rest, scope, tally],
+    [contentBand, definition.id, host, liveValues.read, lookBand, onSubComplete, parentKit, rest, scope, tally],
   );
 
   useEffect(() => {

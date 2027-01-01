@@ -6,7 +6,7 @@ import { z } from 'zod';
  * the activity's own `kit.state`), and someone in the same room plays it.
  */
 
-const MAX_SAVED_PUZZLES = 12;
+export const MAX_SAVED_PUZZLES = 12;
 
 export interface SavedPuzzleEntry<T> {
   readonly id: string;
@@ -24,7 +24,7 @@ export type SolvabilityResult<Reason extends string = string> =
 
 export type SavePuzzleOutcome<T, Reason extends string = string> =
   | { readonly ok: true; readonly entry: SavedPuzzleEntry<T>; readonly bank: SavedPuzzleBank<T> }
-  | { readonly ok: false; readonly reason: Reason; readonly bank: SavedPuzzleBank<T> };
+  | { readonly ok: false; readonly reason: Reason | 'shelf-full'; readonly bank: SavedPuzzleBank<T> };
 
 export function emptyPuzzleBank<T>(): SavedPuzzleBank<T> {
   return { puzzles: [] };
@@ -65,8 +65,10 @@ export function savedPuzzleBankSchema<T>(
 }
 
 /**
- * Validates that `puzzle` can be solved and, when valid, saves it at the front of the child's
- * bank (capped at `maxCount`). Unsolvable puzzles are never saved.
+ * Validates that `puzzle` can be solved and, when valid, updates an existing entry with the same
+ * `id` in place or saves a new one at the front of the child's bank. Unsolvable puzzles are never
+ * saved, and when the shelf is full at `maxCount`, returns `'shelf-full'` instead of silently
+ * dropping the oldest puzzle.
  */
 export function checkAndSavePuzzle<T, Reason extends string>(
   bank: SavedPuzzleBank<T>,
@@ -85,11 +87,21 @@ export function checkAndSavePuzzle<T, Reason extends string>(
     createdAt: Math.max(0, Math.trunc(nowMs)),
     puzzle,
   };
-  const rest = bank.puzzles.filter((item) => item.id !== id);
+  const existingIndex = bank.puzzles.findIndex((item) => item.id === id);
+  if (existingIndex !== -1) {
+    return {
+      ok: true,
+      entry,
+      bank: { puzzles: bank.puzzles.map((item, idx) => (idx === existingIndex ? entry : item)) },
+    };
+  }
+  if (bank.puzzles.length >= maxCount) {
+    return { ok: false, reason: 'shelf-full', bank };
+  }
   return {
     ok: true,
     entry,
-    bank: { puzzles: [entry, ...rest].slice(0, maxCount) },
+    bank: { puzzles: [entry, ...bank.puzzles] },
   };
 }
 

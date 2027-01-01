@@ -45,6 +45,13 @@ export default function WaysToMakeTenActivity({ level, kit }: ActivityProps<Ways
       kit.play('tap');
       return;
     }
+    // Pressing the already-picked card again clears the pick unless doubling it makes the target
+    // (for example, 5 + 5 = 10). The Clear pick button always clears any pick.
+    if (first === value && value + value !== level.target) {
+      setFirst(null);
+      kit.play('tap');
+      return;
+    }
     const key = canonicalPairKey(first, value);
     ctrl.submitWay(key, element);
     setFirst(null);
@@ -52,18 +59,32 @@ export default function WaysToMakeTenActivity({ level, kit }: ActivityProps<Ways
 
   return (
     <div className='wmt-stage' data-target={level.target}>
-      <div className='wmt-equation' aria-live='polite'>
-        <span className='wmt-slot' data-filled={first !== null} aria-label={t(strings.firstPickedLabel)}>
-          {first === null ? BLANK : String(first)}
-        </span>
-        <span aria-hidden='true'>{PLUS}</span>
-        <span className='wmt-slot' data-filled='false'>
-          {BLANK}
-        </span>
-        <span aria-hidden='true'>{EQUALS}</span>
-        <span className='wmt-target' data-target-value={level.target}>
-          {String(level.target)}
-        </span>
+      <div className='wmt-equation-row'>
+        <div className='wmt-equation' aria-live='polite'>
+          <span className='wmt-slot' data-filled={first !== null} aria-label={t(strings.firstPickedLabel)}>
+            {first === null ? BLANK : String(first)}
+          </span>
+          <span aria-hidden='true'>{PLUS}</span>
+          <span className='wmt-slot' data-filled='false'>
+            {BLANK}
+          </span>
+          <span aria-hidden='true'>{EQUALS}</span>
+          <span className='wmt-target' data-target-value={level.target}>
+            {String(level.target)}
+          </span>
+        </div>
+        <button
+          type='button'
+          className='dp-btn dp-btn-secondary dp-btn-compact'
+          data-cancel-pick='true'
+          disabled={first === null || ctrl.state.completed}
+          onClick={() => {
+            setFirst(null);
+            kit.play('tap');
+          }}
+        >
+          {t(strings.cancelPick)}
+        </button>
       </div>
 
       <section className='wmt-cards' aria-label={t(strings.pickNumbersLabel)}>

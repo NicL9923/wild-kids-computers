@@ -138,7 +138,7 @@ export function RobotPuzzleMaker({ kit, header }: { kit: ActivityKit<RobotWork>;
                 <button
                   key={dir}
                   type='button'
-                  className='dp-btn dp-btn-secondary'
+                  className='dp-btn dp-btn-secondary dp-btn-compact'
                   data-maker-dir={dir}
                   disabled={steps.length >= MAX_ROBOT_PUZZLE_STEPS}
                   aria-label={t(DIR_LABELS[dir])}
@@ -212,12 +212,14 @@ function RobotPuzzlePlayer({
   const target = runRobotSteps(puzzle.steps);
   const current = runRobotSteps(attempt);
 
-  function check(element: HTMLElement): void {
+  function check(): void {
     if (robotAttemptMatches(puzzle, attempt)) {
       onSolved();
       return;
     }
-    kit.feedback.wrong({ at: element, say: strings.notMatchYet });
+    // Never call kit.feedback.wrong in make mode so custom-puzzle tries stay outside activity tallies.
+    kit.play('nudge');
+    void kit.speak(strings.notMatchYet);
   }
 
   return (
@@ -229,7 +231,7 @@ function RobotPuzzlePlayer({
             <button
               key={dir}
               type='button'
-              className='dp-btn dp-btn-secondary'
+              className='dp-btn dp-btn-secondary dp-btn-compact'
               data-play-dir={dir}
               disabled={attempt.length >= MAX_ROBOT_PUZZLE_STEPS}
               aria-label={t(DIR_LABELS[dir])}
@@ -260,12 +262,7 @@ function RobotPuzzlePlayer({
           >
             {t(strings.undoStep)}
           </button>
-          <button
-            type='button'
-            className='dp-btn'
-            data-play-check='true'
-            onClick={(event) => check(event.currentTarget)}
-          >
+          <button type='button' className='dp-btn' data-play-check='true' onClick={check}>
             {t(strings.checkAttempt)}
           </button>
         </div>
