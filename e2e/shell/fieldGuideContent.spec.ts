@@ -195,7 +195,7 @@ test('teen band-13-17 lessons complete cleanly in an adult voice', async () => {
 
     await expect(page.locator('[data-step-kind="choose"]')).toBeVisible();
     await snap(page, 'teen-money-13-17-apply');
-    await page.getByRole('button', { name: 'Spend $40, pay full on time', exact: true }).click();
+    await page.getByRole('button', { name: 'Spend $40, pay it all on time', exact: true }).click();
     await expect(page.locator('[data-step-solved="true"]')).toBeVisible();
     await page.getByRole('button', { name: strings.next.text, exact: true }).click();
 
