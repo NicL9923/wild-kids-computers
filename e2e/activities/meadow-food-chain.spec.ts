@@ -30,7 +30,8 @@ test.afterEach(async () => {
 });
 
 async function expectRoundShows(page: Page, level: FoodChainLevel): Promise<void> {
-  await expect(page.locator('[data-link]')).toHaveCount(level.tray.length);
+  // The next round waits until the reason for the last answer has been said.
+  await expect(page.locator('[data-link]')).toHaveCount(level.tray.length, { timeout: 20_000 });
   await expect(page.locator('[data-chain-slot]')).toHaveCount(level.links.length);
 }
 

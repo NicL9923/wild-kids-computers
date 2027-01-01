@@ -251,6 +251,11 @@ function ActivityRunWithState({
   const clearMarks = useCallback(() => {
     setMarks((current) => (current.length === 0 ? current : []));
   }, []);
+  // The newest mark the child has had a chance to see.
+  const paintedMarkId = useRef(-1);
+  useEffect(() => {
+    paintedMarkId.current = marks.at(-1)?.id ?? paintedMarkId.current;
+  }, [marks]);
   const stage = useRef<HTMLDivElement | null>(null);
   const attachStage = useCallback((element: HTMLDivElement | null) => {
     stage.current = element;
@@ -304,7 +309,15 @@ function ActivityRunWithState({
           handles.length !== live.current.spoken.length ||
           handles.some((handle, index) => handle.id !== live.current.spoken[index]?.id);
         updateInstruction({ spoken: handles, shown });
-        if (speak && changed) clearMarks();
+        if (speak && changed) {
+          // A new step makes old marks stale. A wrong try that earns a hint also changes the
+          // instruction, in the same turn, and its own mark must still show.
+          const painted = paintedMarkId.current;
+          setMarks((current) => {
+            const kept = current.filter((mark) => mark.kind === 'wrong' && mark.id > painted);
+            return kept.length === current.length ? current : kept;
+          });
+        }
         if (speak) void audio.speakSequence(handles, { caption: shown });
       },
       onFeedback(kind, options) {
@@ -314,7 +327,7 @@ function ActivityRunWithState({
         showMark(kind, options);
       },
     };
-  }, [audio, clearMarks, definition.id, updateInstruction, visit]);
+  }, [audio, definition.id, updateInstruction, visit]);
 
   // All stay the same for the whole visit, so a round's effect never restarts the round.
   const replay = useCallback(

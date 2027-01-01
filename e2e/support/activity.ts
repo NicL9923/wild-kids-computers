@@ -108,9 +108,10 @@ async function waitForStageContent(page: Page, activityId?: string): Promise<voi
       ? page.locator('.wk-activity-stage')
       : page.locator(`[data-activity="${activityId}"] .wk-activity-stage`);
   await expect(stage).toBeVisible();
-  await expect(stage.locator('> :not(.wk-visually-hidden):not(.wk-feedback-layer)').first()).toBeVisible({
-    timeout: 10_000,
-  });
+  // Something inside it, not the element itself: a wrapper whose children are all positioned has no
+  // size of its own.
+  const content = stage.locator('> :not(.wk-visually-hidden):not(.wk-feedback-layer)');
+  await expect(content.or(content.locator('*')).filter({ visible: true }).first()).toBeVisible({ timeout: 10_000 });
 }
 
 export async function openActivity(options: OpenActivityOptions): Promise<LaunchedApp> {

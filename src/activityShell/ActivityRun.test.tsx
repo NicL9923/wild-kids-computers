@@ -1509,11 +1509,36 @@ function MultiStepFixture({ kit }: ActivityProps<string>) {
       <button type='button' onClick={() => kit.setInstruction(strings.say)}>
         same step
       </button>
+      <button
+        type='button'
+        onClick={() => {
+          kit.feedback.wrong();
+          kit.setInstruction(strings.other);
+        }}
+      >
+        wrong with a hint
+      </button>
     </div>
   );
 }
 
 describe('clearing feedback marks between steps', () => {
+  it('still marks a wrong try whose hint changes the instruction', async () => {
+    const multiStep = defineActivity<string>({
+      ...roundsFields('run-hint-marks'),
+      load: () => Promise.resolve({ default: MultiStepFixture }),
+    });
+    const h = await run(multiStep);
+    await screen.findByRole('button', { name: 'wrong with a hint' });
+    click('wrong with a hint');
+    expect(document.querySelectorAll('.wk-feedback-mark[data-kind="wrong"]')).toHaveLength(1);
+
+    // Once the child has seen it, the next step clears it like any other.
+    click('same step');
+    expect(document.querySelectorAll('.wk-feedback-mark')).toHaveLength(0);
+    h.unmount();
+  });
+
   it('clears old marks immediately when a round moves to a new spoken instruction, but keeps them on silent or unchanged updates', async () => {
     const multiStep = defineActivity<string>({
       ...roundsFields('run-multistep-marks'),

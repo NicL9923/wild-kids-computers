@@ -31,7 +31,8 @@ forEachBand(activity.bands, (band) => {
     await expectAccessible(page);
 
     for (const card of level.cards) {
-      await expect(page.locator(`[data-card="${card}"]`)).toBeVisible();
+      // The next picture waits until the reason for the last one has been said.
+      await expect(page.locator(`[data-card="${card}"]`)).toBeVisible({ timeout: 20_000 });
       await clickCenter(page, page.locator('[data-clue="sender"]'));
       await expect(page.locator('[data-clue-text="sender"]')).toBeVisible();
       if (minCluesFor(card) > 1) {
@@ -41,7 +42,7 @@ forEachBand(activity.bands, (band) => {
       await page.locator(`[data-verdict="${verdictOf(card)}"]`).click();
     }
 
-    await expect.poll(() => spokenIds(page)).toContain(feedback.youDidIt.id);
+    await expect.poll(() => spokenIds(page), { timeout: 20_000 }).toContain(feedback.youDidIt.id);
   });
 
   test('fits the picture, clues, and choices at both review sizes', async () => {

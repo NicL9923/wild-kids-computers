@@ -133,13 +133,16 @@ forEachBand(activity.bands, (band) => {
 
     const mixedSeed = roundSeed(SEED, 0);
     for (let slot = 0; slot < 3; slot += 1) {
-      await expect(page.locator('[data-mixed-slot]')).toHaveAttribute('data-mixed-slot', String(slot));
+      await expect(page.locator('[data-mixed-slot]')).toHaveAttribute('data-mixed-slot', String(slot), {
+        timeout: 20_000,
+      });
       const subId = await page.locator('[data-sub-activity]').getAttribute('data-sub-activity');
       if (subId === null) throw new Error('Missing sub-activity id');
       await solveSubRound(page, subId, roundSeed(mixedSeed, slot), diff, band);
     }
 
-    await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true');
+    // The set ends once the last game's reason has been said.
+    await expect(page.locator('.wk-activity-stage')).toHaveAttribute('data-resting', 'true', { timeout: 20_000 });
     await expect.poll(() => spokenIds(page)).toContain(strings.finishLine.id);
   });
 });
