@@ -58,7 +58,7 @@ function wrongResults(random: Random, correct: number, stepBias: number): readon
   const candidates = random
     .shuffle(deltas)
     .map((delta) => correct + delta)
-    .filter((value) => value >= 0 && value !== correct);
+    .filter((value) => value > 0 && value !== correct);
   const unique = [...new Set(candidates)];
   const a = unique[0] ?? correct + 1;
   const b = unique[1] ?? correct + 2;
@@ -178,13 +178,39 @@ export function generateLevel(seed: number, difficulty: number, _band: Band): Fi
   const [slipVal, wrongA, wrongB] = wrongResults(random, targetEq.result, slipIndex === 0 ? 10 : 1);
   const slippedEq: StepEquation = { ...targetEq, result: slipVal };
 
-  const steps = equations.map((eq, index) => ({
-    id: `step-${String(index)}`,
-    meta: {
-      shown: index === slipIndex ? slippedEq : eq,
-      fixed: eq,
-    },
-  }));
+  const eq0 = equations[0];
+  const eq1 = equations[1];
+  const eq2 = equations[2];
+  if (eq0 === undefined || eq1 === undefined || eq2 === undefined) {
+    throw new Error('Expected three worked steps.');
+  }
+
+  const shown0 = slipIndex === 0 ? slippedEq : eq0;
+  const shown1 = slipIndex === 1 ? slippedEq : eq1;
+  // When an earlier step slipped, the final combining step follows from what is shown on screen
+  // so that the slip is the only line that does not hold up.
+  const shown2: StepEquation =
+    slipIndex === 2
+      ? slippedEq
+      : {
+          left: shown0.result,
+          op: '+',
+          right: shown1.result,
+          result: shown0.result + shown1.result,
+        };
+  const shownEquations = [shown0, shown1, shown2] as const;
+
+  const steps = equations.map((eq, index) => {
+    const shown = shownEquations[index];
+    if (shown === undefined) throw new Error('Missing shown equation.');
+    return {
+      id: `step-${String(index)}`,
+      meta: {
+        shown,
+        fixed: eq,
+      },
+    };
+  });
 
   const fixValues = random.shuffle([targetEq.result, wrongA, wrongB]);
   const fixes = fixValues.map((result) => ({

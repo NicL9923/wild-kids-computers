@@ -16,6 +16,32 @@ describe('find-the-slip-sentence level', () => {
       expect(new Set([correctText, wrongA, wrongB]).size).toBe(3);
       expect(wrongA).not.toBe(shownText);
       expect(wrongB).not.toBe(shownText);
+
+      // Build the full printed sentences for shown, fixed, and both wrong fixes.
+      const joinWith = (replacement: string) =>
+        item.parts.map((part, idx) => (idx === item.slipIndex ? replacement : strings[part].text)).join(' ');
+      const fixedSentence = joinWith(correctText);
+      const wrongSentences = [joinWith(wrongA), joinWith(wrongB)];
+      expect(fixedSentence).toMatch(/^[A-Z].*[.?]$/);
+      for (const bad of wrongSentences) {
+        expect(bad).not.toBe(fixedSentence);
+      }
+    }
+
+    // Regression checks for ambiguous items that previously had a valid second reading or wrong fix.
+    const wind = SENTENCE_SLIPS.find((item) => item.id === 't3-wind');
+    if (wind === undefined) throw new Error('Missing t3-wind item');
+    const sentenceWith = (key: (typeof wind.parts)[number]) =>
+      wind.parts.map((part, idx) => (idx === wind.slipIndex ? strings[key].text : strings[part].text)).join(' ');
+    expect(sentenceWith(wind.correctFix)).toBe('The trail goes through the tall pines.');
+    expect(sentenceWith(wind.wrongFixes[0])).not.toContain('heard the wind throw');
+    expect(sentenceWith(wind.wrongFixes[1])).not.toContain('heard the wind throw');
+
+    for (const id of ['t4-coat', 't4-seed'] as const) {
+      const item = SENTENCE_SLIPS.find((entry) => entry.id === id);
+      if (item === undefined) throw new Error(`Missing ${id} item`);
+      const wrongTexts = item.wrongFixes.map((key) => strings[key].text);
+      expect(wrongTexts).not.toContain('or');
     }
   });
 

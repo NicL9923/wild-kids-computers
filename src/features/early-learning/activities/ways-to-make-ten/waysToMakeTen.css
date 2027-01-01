@@ -5,9 +5,18 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: min(var(--wk-space-section), 5vh);
-  padding: var(--wk-space-item) var(--wk-space-container) var(--wk-space-container);
+  gap: min(var(--wk-space-section), 5cqh);
+  padding: min(var(--wk-space-item), 2cqh) var(--wk-space-container) min(var(--wk-space-container), 3cqh);
   box-sizing: border-box;
+  container-type: size;
+}
+
+.wmt-equation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
 }
 
 .wmt-equation {
@@ -27,8 +36,8 @@
 .wmt-slot {
   display: inline-grid;
   place-items: center;
-  min-width: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 13vh));
-  min-height: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 13vh));
+  min-width: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 14cqh));
+  min-height: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 14cqh));
   padding: 0 var(--wk-space-item);
   border: var(--wk-border-width) dashed var(--wk-color-border);
   border-radius: var(--wk-radius-control);
@@ -44,8 +53,8 @@
 .wmt-target {
   display: inline-grid;
   place-items: center;
-  min-width: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 13vh));
-  min-height: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 13vh));
+  min-width: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 14cqh));
+  min-height: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 14cqh));
   padding: 0 var(--wk-space-item);
   border: var(--wk-border-width) solid var(--wk-color-primary-base);
   border-radius: var(--wk-radius-control);
@@ -58,15 +67,15 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--wk-space-item);
+  gap: min(var(--wk-space-item), 2.5cqh);
   max-width: 1000px;
 }
 
 .wmt-card {
   display: inline-grid;
   place-items: center;
-  min-width: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 13vh));
-  min-height: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 13vh));
+  min-width: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 14cqh));
+  min-height: max(var(--wk-target-min), min(calc(var(--wk-target-large) * 0.85), 14cqh));
   padding: var(--wk-space-unit) var(--wk-space-item);
   border: var(--wk-border-width) solid var(--wk-color-border);
   border-radius: var(--wk-radius-control);
