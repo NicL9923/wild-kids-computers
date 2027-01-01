@@ -76,13 +76,13 @@ export const topic = topicSchema.parse({
         },
         {
           kind: 'choose',
-          prompt: 'A touch feels yucky. What can you do?',
+          prompt: 'A touch feels yucky. What helps most?',
           choices: [
             { icon: 'person', label: 'Tell a grown-up' },
             {
               icon: 'icon-eye-off',
               label: 'Keep it a secret',
-              whyWrong: 'Never keep a secret about touches. Tell a trusted grown-up.',
+              whyWrong: 'You never have to keep a touch secret. You can tell.',
             },
             {
               icon: 'pencil',
@@ -384,7 +384,7 @@ export const topic = topicSchema.parse({
             {
               icon: 'icon-eye-off',
               label: 'Wait until next year',
-              whyWrong: 'Tell right away. You are never in trouble for speaking up.',
+              whyWrong: 'You do not have to wait. You can tell today. You are not in trouble.',
             },
           ],
           answer: 0,
@@ -793,7 +793,7 @@ export const topic = topicSchema.parse({
             {
               icon: 'icon-pause',
               label: 'Stay to stay polite',
-              whyWrong: 'Your safety matters more than politeness. Leave right away and tell a trusted adult.',
+              whyWrong: 'You do not owe anyone politeness. Leave if you can, and tell a trusted adult, even later.',
             },
             {
               icon: 'lock',
@@ -802,7 +802,7 @@ export const topic = topicSchema.parse({
             },
           ],
           answer: 0,
-          because: 'Leave to a safe place and tell a trusted adult right away. Keep telling until someone helps.',
+          because: 'Leave if you can. If you cannot, you can still tell later. It is never your fault.',
         },
         {
           kind: 'try',
@@ -810,7 +810,7 @@ export const topic = topicSchema.parse({
           text: 'List three trusted adults across home, school, or family you can go to anytime you need support.',
         },
       ],
-      because: 'Your body belongs to you. Tell a trusted adult until someone helps. It is never your fault.',
+      because: 'Your body belongs to you. You can tell, even much later. It is never your fault.',
     },
     {
       id: 'managing-strong-feelings-band-9-12',

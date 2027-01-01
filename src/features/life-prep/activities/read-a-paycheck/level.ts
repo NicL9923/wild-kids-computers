@@ -2,6 +2,7 @@ import { createRandom } from '../../../../core/activityKit/random.ts';
 import type { ContentBand, LookBand } from '../../../../core/bands.ts';
 import { buildAmountChoices } from '../../shared/distractors.ts';
 import {
+  addUpStub,
   computePaycheck,
   HOURLY_WAGES_CENTS,
   PRETEND_EMPLOYERS,
@@ -88,18 +89,22 @@ export function generateLevel(
       : ['regular', 'deductions', 'net'];
     const slipLine = rng.pick(possibleSlips);
     const deltaSign = rng.pick([-1, 1]);
+    // Gross and every tax follow the printed pay lines, and net follows the printed deductions, so
+    // the slip is the only line on the stub that does not add up.
+    const regularPayCents =
+      slipLine === 'regular' ? actual.regularPayCents + deltaSign * hourlyRateCents * 2 : actual.regularPayCents;
+    const overtimePayCents = slipLine === 'overtime' ? overtimeHours * hourlyRateCents : actual.overtimePayCents;
+    const added = addUpStub({ regularPayCents, overtimePayCents, healthBenefitCents });
+    const totalDeductionsCents =
+      slipLine === 'deductions' ? added.totalDeductionsCents + deltaSign * 2_500 : added.totalDeductionsCents;
+    const netPayCents = added.grossPayCents - totalDeductionsCents + (slipLine === 'net' ? deltaSign * 4_000 : 0);
     const printed: PrintedStub = {
       ...actual,
-      ...(slipLine === 'regular' ? { regularPayCents: actual.regularPayCents + deltaSign * hourlyRateCents * 2 } : {}),
-      ...(slipLine === 'overtime' ? { overtimePayCents: overtimeHours * hourlyRateCents } : {}),
-      // Net follows the printed total, so the deductions line is the only one that does not add up.
-      ...(slipLine === 'deductions'
-        ? {
-            totalDeductionsCents: actual.totalDeductionsCents + deltaSign * 2_500,
-            netPayCents: actual.netPayCents - deltaSign * 2_500,
-          }
-        : {}),
-      ...(slipLine === 'net' ? { netPayCents: actual.netPayCents + deltaSign * 4_000 } : {}),
+      ...added,
+      regularPayCents,
+      overtimePayCents,
+      totalDeductionsCents,
+      netPayCents,
     };
     const slipChoices = rng.shuffle([...possibleSlips]);
     return {

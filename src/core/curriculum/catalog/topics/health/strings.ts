@@ -765,7 +765,7 @@ export const topic = topicSchema.parse({
         {
           kind: 'try',
           icon: 'walking',
-          text: 'Pick two resets to use. If you think about hurting yourself, tell someone now. In the United States, call or text 988.',
+          text: 'Try a walk or slow breaths. If you think about hurting yourself, tell an adult now. In the United States, call or text 988.',
         },
       ],
       because: 'Naming stressors and taking one step help. If stress lasts weeks, talk with a trusted adult.',

@@ -371,7 +371,7 @@ export const topic = topicSchema.parse({
               icon: 'phone',
               label: 'Might be late, not sure',
               group: 'weak',
-              whyWrong: 'Share a time or next step so coworkers can plan. You never owe private health details.',
+              whyWrong: 'Share a time or next step so coworkers can plan.',
             },
           ],
           because: 'Specific times, polite tone, and early updates build trust with coworkers and managers.',

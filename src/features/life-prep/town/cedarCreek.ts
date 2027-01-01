@@ -102,6 +102,38 @@ export interface PaycheckBreakdown {
   readonly netPayCents: number;
 }
 
+/** Everything on a pay stub below the pay lines: gross pay, each deduction, their total, and net pay. */
+export function addUpStub(params: {
+  readonly regularPayCents: number;
+  readonly overtimePayCents: number;
+  readonly federalRateBps?: number | undefined;
+  readonly stateRateBps?: number | undefined;
+  readonly healthBenefitCents?: number | undefined;
+}) {
+  const grossPayCents = params.regularPayCents + params.overtimePayCents;
+
+  const federalTaxCents = bpsOfCents(grossPayCents, params.federalRateBps ?? PAYROLL_RATES_BPS.federalWithholding);
+  const stateTaxCents = bpsOfCents(grossPayCents, params.stateRateBps ?? PAYROLL_RATES_BPS.stateWithholding);
+  const socialSecurityCents = bpsOfCents(grossPayCents, PAYROLL_RATES_BPS.socialSecurity);
+  const medicareCents = bpsOfCents(grossPayCents, PAYROLL_RATES_BPS.medicare);
+  const healthBenefitCents = params.healthBenefitCents ?? 0;
+
+  const totalDeductionsCents =
+    federalTaxCents + stateTaxCents + socialSecurityCents + medicareCents + healthBenefitCents;
+  const netPayCents = grossPayCents - totalDeductionsCents;
+
+  return {
+    grossPayCents,
+    federalTaxCents,
+    stateTaxCents,
+    socialSecurityCents,
+    medicareCents,
+    healthBenefitCents,
+    totalDeductionsCents,
+    netPayCents,
+  };
+}
+
 /** Computes an exact whole-cent paycheck for a single pay period. */
 export function computePaycheck(params: {
   readonly regularHours: number;
@@ -115,17 +147,8 @@ export function computePaycheck(params: {
   const overtimeRateCents = Math.round((params.hourlyRateCents * 3) / 2);
   const regularPayCents = params.regularHours * params.hourlyRateCents;
   const overtimePayCents = overtimeHours * overtimeRateCents;
-  const grossPayCents = regularPayCents + overtimePayCents;
-
-  const federalTaxCents = bpsOfCents(grossPayCents, params.federalRateBps ?? PAYROLL_RATES_BPS.federalWithholding);
-  const stateTaxCents = bpsOfCents(grossPayCents, params.stateRateBps ?? PAYROLL_RATES_BPS.stateWithholding);
-  const socialSecurityCents = bpsOfCents(grossPayCents, PAYROLL_RATES_BPS.socialSecurity);
-  const medicareCents = bpsOfCents(grossPayCents, PAYROLL_RATES_BPS.medicare);
-  const healthBenefitCents = params.healthBenefitCents ?? 0;
-
-  const totalDeductionsCents =
-    federalTaxCents + stateTaxCents + socialSecurityCents + medicareCents + healthBenefitCents;
-  const netPayCents = grossPayCents - totalDeductionsCents;
+  const { federalRateBps, stateRateBps, healthBenefitCents } = params;
+  const added = addUpStub({ regularPayCents, overtimePayCents, federalRateBps, stateRateBps, healthBenefitCents });
 
   return {
     regularHours: params.regularHours,
@@ -134,14 +157,7 @@ export function computePaycheck(params: {
     overtimeRateCents,
     regularPayCents,
     overtimePayCents,
-    grossPayCents,
-    federalTaxCents,
-    stateTaxCents,
-    socialSecurityCents,
-    medicareCents,
-    healthBenefitCents,
-    totalDeductionsCents,
-    netPayCents,
+    ...added,
   };
 }
 

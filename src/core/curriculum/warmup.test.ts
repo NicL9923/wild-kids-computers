@@ -58,9 +58,9 @@ describe('Field Guide warm-up', () => {
 
   it('never selects a restricted lesson or a lesson from a hidden topic', () => {
     const journal = completeLesson(empty(), 'growing-at-your-own-pace-band-9-12', new Date(2026, 10, 1));
-    // Younger band: restrictedTo blocks warm-up even though completed is in journal.
-    expect(pickWarmup(modules, journal, { band: 'band-6-8' }, new Date(2026, 10, 20))).toBeNull();
     const openedRestricted = ['growing-at-your-own-pace-band-9-12'];
+    // Younger band: restrictedTo blocks warm-up, finished and opened or not.
+    expect(pickWarmup(modules, journal, { band: 'band-6-8', openedRestricted }, new Date(2026, 10, 20))).toBeNull();
     // 9-12 before a parent opens it: blocked.
     expect(pickWarmup(modules, journal, { band: 'band-9-12' }, new Date(2026, 10, 20))).toBeNull();
     // 9-12 with hidden topic: blocked.

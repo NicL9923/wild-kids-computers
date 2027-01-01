@@ -40,6 +40,7 @@ describe('read-a-paycheck level generator', () => {
           stub.medicareCents +
           stub.healthBenefitCents;
         const doesNotAddUp = [
+          stub.grossPayCents !== stub.regularPayCents + stub.overtimePayCents ? 'gross' : null,
           stub.regularPayCents !== stub.regularHours * stub.hourlyRateCents ? 'regular' : null,
           stub.overtimePayCents !== stub.overtimeHours * stub.overtimeRateCents ? 'overtime' : null,
           stub.totalDeductionsCents !== deductionLines ? 'deductions' : null,

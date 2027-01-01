@@ -610,8 +610,13 @@ describe('field guide catalog', () => {
     expect(usedBanned).toEqual([]);
 
     const lifeSkills = modules.find((topic) => topic.id === 'life-skills');
-    const bodySafetyIds = ['body-safety-band-3-5', 'say-no-leave-tell-band-6-8', 'boundaries-and-help-band-9-12'];
-    for (const id of bodySafetyIds) {
+    const openSafetyIds = [
+      'body-safety-band-3-5',
+      'say-no-leave-tell-band-6-8',
+      'boundaries-and-help-band-9-12',
+      'emergency-numbers-band-9-12',
+    ];
+    for (const id of openSafetyIds) {
       const lesson = lifeSkills?.lessons.find((item) => item.id === id);
       expect(lesson, id).toBeDefined();
       expect(lesson?.restrictedTo).toBeUndefined();
@@ -631,6 +636,26 @@ describe('field guide catalog', () => {
       }
     }
   });
+});
+
+describe('body safety wording', () => {
+  const lifeSkills = modules.find((topic) => topic.id === 'life-skills');
+
+  it.each(['body-safety-band-3-5', 'say-no-leave-tell-band-6-8', 'boundaries-and-help-band-9-12'])(
+    '%s says it is never the child’s fault, and never makes saying no or leaving the right answer',
+    (id) => {
+      const lesson = lifeSkills?.lessons.find((item) => item.id === id);
+      if (lesson === undefined) throw new Error(`No lesson ${id}.`);
+      expect(t(lesson.because)).toMatch(/you can (always )?tell.*never your fault/i);
+      const demands = (lesson.steps ?? []).flatMap((step) => {
+        // An order step would mark telling first as a miss.
+        if (step.kind === 'order') return ['order step'];
+        const lines = 'because' in step && step.because !== undefined ? [t(step.because)] : [];
+        return lines.filter((line) => /\bsay no, |right away/i.test(line));
+      });
+      expect(demands).toEqual([]);
+    },
+  );
 });
 
 describe('authoring errors', () => {
