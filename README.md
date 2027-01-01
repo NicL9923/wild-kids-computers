@@ -25,7 +25,7 @@ Installers for Linux, macOS, and Windows are on the [releases page](https://gith
 
 Download the file for your system from the [releases page](https://github.com/NicL9923/wild-kids-computers/releases). The installers are not signed, so each system warns before it opens the app the first time; the steps below say what you will see. To check a download, put it beside the release's `SHA256SUMS` file and run `sha256sum --check --ignore-missing SHA256SUMS`.
 
-Replace `0.5.0` below with the version you downloaded. The app never needs the internet after it is installed.
+Replace `0.5.0` below with the version you downloaded..
 
 ### Omarchy and Arch Linux
 
