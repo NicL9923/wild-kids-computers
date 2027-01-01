@@ -36,7 +36,7 @@ function play(level: FindThePartLevel = LEVEL, speaking?: () => Promise<void>) {
 describe('Find the part', () => {
   it('asks for the first part, and each next one after the last is found', async () => {
     const { fake, wait, of } = play();
-    expect(of('instruction')).toEqual([{ call: 'instruction', ids: [strings['ask-knees'].id] }]);
+    expect(of('instruction')).toMatchObject([{ ids: [strings['ask-knees'].id] }]);
 
     touch(strings.knees);
     expect(fake.calls).toContainEqual({ call: 'say', ids: [feedback.yes.id, strings['that-knees'].id] });

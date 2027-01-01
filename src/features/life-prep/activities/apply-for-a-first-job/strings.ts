@@ -27,7 +27,8 @@ export const strings = defineStrings('apply-for-a-first-job', {
   qBuildResume: { text: 'Select the three strong lines that belong on this one-page résumé.' },
   'build-good-library': {
     text: 'Sorted 200+ book returns and shelf labels weekly as a school library volunteer (2025-2026).',
-    speech: 'Sorted more than two hundred book returns and shelf labels weekly as a school library volunteer.',
+    speech:
+      'Sorted more than two hundred book returns and shelf labels weekly as a school library volunteer, 2025 to 2026.',
   },
   'build-good-cashbox': {
     text: 'Tracked snack-stand inventory and made change during weekend youth soccer games.',

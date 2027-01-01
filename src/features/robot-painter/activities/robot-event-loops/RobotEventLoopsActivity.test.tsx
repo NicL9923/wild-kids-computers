@@ -118,6 +118,45 @@ describe('RobotEventLoopsActivity', () => {
     expect(hints()).toEqual([]);
   });
 
+  it.each([
+    ['starting with Space', ['second', 'robot', 'second', 'robot', 'second', 'robot', 'second', 'robot']],
+    ['pressing the robot twice', ['robot', 'robot', 'second', 'robot', 'second', 'robot', 'second', 'robot']],
+    [
+      'turning a whole extra time',
+      ['robot', ...Array<string>(5).fill('second'), 'robot', 'second', 'robot', 'second', 'robot'],
+    ],
+  ])('lets a child finish turnAndStamp the long way round, %s', async (_way, presses) => {
+    const puzzle = steps.find((step) => step.id === 'turnAndStamp');
+    if (puzzle === undefined) throw new Error('Missing turnAndStamp');
+    const { pick, hints } = await mountEventLoops('turnAndStamp', {
+      programs: {
+        'eventloop:turnAndStamp:robot': puzzle.solution.robot,
+        'eventloop:turnAndStamp:second': puzzle.solution.second,
+      },
+      walks: {},
+    });
+    for (const trigger of presses) fireEvent.click(pick(`[data-fire="${trigger}"]`));
+    expect(hints()).toEqual([]);
+    expect(pick('.rel-screen').getAttribute('data-solved')).toBe('true');
+  });
+
+  it('hints as soon as no more presses can finish the picture', async () => {
+    const puzzle = steps.find((step) => step.id === 'turnAndStamp');
+    if (puzzle === undefined) throw new Error('Missing turnAndStamp');
+    // Two quarter turns only ever reach two of the four squares, and neither is a wrong line.
+    const { pick, hints } = await mountEventLoops('turnAndStamp', {
+      programs: {
+        'eventloop:turnAndStamp:robot': puzzle.solution.robot,
+        'eventloop:turnAndStamp:second': buildProgram([d.turnRight(90), d.turnRight(90)]),
+      },
+      walks: {},
+    });
+    fireEvent.click(pick('[data-fire="robot"]'));
+    expect(hints()).toEqual([]);
+    fireEvent.click(pick('[data-fire="second"]'));
+    expect(hints()).toEqual([sharedStrings.hintAnotherWay.id]);
+  });
+
   it('says rock when hitting a rock and says edge when hitting the canvas edge on rockTriggerChoice', async () => {
     // Drive straight right 4 steps into the rock at (5, 5).
     const rockHit = await mountEventLoops('rockTriggerChoice', {

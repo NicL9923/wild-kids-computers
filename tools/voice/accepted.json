@@ -340,11 +340,6 @@
     "why": "A flapped \"d\" before a vowel. The phoneme recognizer hears \"s ɛ ɾ ʌ p\", which is \"said up\"."
   },
   {
-    "speech": "A robot bumped into a rock or the edge. Try an if block to turn away.",
-    "heard": "A robot bumped into a rock or the edge, trying if blocked to turn away.",
-    "why": "The phoneme recognizer hears \"try an if block to turn away\"."
-  },
-  {
     "speech": "Draw a bright sun with the crayon.",
     "heard": "Draw a bright sun with a crayon.",
     "why": "The phoneme recognizer hears \"with the crayon\"."
@@ -733,5 +728,15 @@
     "speech": "Nerves and your brain",
     "heard": "nerves in your brain.",
     "why": "A reduced \"and\"."
+  },
+  {
+    "speech": "ducks",
+    "heard": "Docs.",
+    "why": "A short \"u\" before \"k\" in this voice. The picture shows ducks."
+  },
+  {
+    "speech": "/spˈɛkt/",
+    "heard": "SPACT",
+    "why": "The word part \"spect\" on its own is no word, so the recognizer guesses."
   }
 ]

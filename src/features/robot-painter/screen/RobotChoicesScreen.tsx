@@ -153,9 +153,8 @@ function ChoicesScreenInner({
       kit.setInstruction(goalInstruction);
       return;
     }
-    // Speak the new block's meaning followed by the goal, then leave the goal on screen and on Replay.
-    kit.setInstruction([intro, goalInstruction]);
-    kit.setInstruction(goalInstruction, { speak: false });
+    // Replay says the new block's meaning again too. Only the goal is shown.
+    kit.setInstruction([intro, goalInstruction], { shown: goalInstruction });
   }, [goalInstruction, intro, kit]);
 
   useEffect(() => {

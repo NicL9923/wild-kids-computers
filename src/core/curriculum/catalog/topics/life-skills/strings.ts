@@ -789,7 +789,7 @@ export const topic = topicSchema.parse({
           situation: 'apply',
           prompt: 'Someone pressures you to stay alone after you said no. What next?',
           choices: [
-            { icon: 'walking', label: 'Leave now and tell a trusted adult' },
+            { icon: 'walking', label: 'Tell a trusted adult, now or later' },
             {
               icon: 'icon-pause',
               label: 'Stay to be polite',

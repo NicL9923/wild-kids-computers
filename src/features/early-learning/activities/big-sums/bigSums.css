@@ -203,12 +203,6 @@
 
 /* Short stages (phone landscape with captions): tighten spacing so nothing clips or scrolls. */
 @container (max-height: 460px) {
-  .bs-stage {
-    --bs-cell: clamp(38px, min(13cqh, 8.5cqw), 74px);
-    gap: var(--wk-space-unit);
-    padding-bottom: var(--wk-space-unit);
-  }
-
   .bs-sum {
     padding: 6px 12px;
     row-gap: 0;

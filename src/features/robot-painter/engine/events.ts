@@ -268,6 +268,39 @@ export function isEventLoopSolved(puzzle: EventLoopPuzzle, state: EventLoopRunSt
   return diff.missing.length === 0 && diff.extra.length === 0 && diff.wrongColor.length === 0;
 }
 
+/**
+ * Whether some order of more presses still draws the picture. Presses may come in any order and
+ * repeat, so counting them cannot tell a mistake from a long way round. Ink never comes off, so
+ * a state with an extra line is a dead end, as is one where the robot has hit something.
+ */
+export function canStillSolveEventLoop(
+  puzzle: EventLoopPuzzle,
+  state: EventLoopRunState,
+  programs: EventLoopPrograms,
+): boolean {
+  const seen = new Set<string>();
+  let reached: readonly EventLoopRunState[] = [state];
+  for (let presses = 0; presses <= puzzle.fireOrder.length; presses += 1) {
+    const open: EventLoopRunState[] = [];
+    for (const at of reached) {
+      if (isEventLoopSolved(puzzle, at)) return true;
+      const diff = compareDrawings(at.segments, puzzle.target);
+      if (at.bumped || at.hitStepLimit || at.hitUntilLimit || diff.extra.length > 0) continue;
+      const { x, y, heading, color, penDown } = at.robot;
+      const place = [x.toFixed(6), y.toFixed(6), heading, color, penDown, at.fired.length];
+      const key = JSON.stringify([place, diff.missing, diff.wrongColor]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      open.push(at);
+    }
+    reached = open.flatMap((at) => [
+      fireEventLoopTrigger(puzzle, at, 'robot', programs),
+      fireEventLoopTrigger(puzzle, at, 'second', programs),
+    ]);
+  }
+  return false;
+}
+
 export function runEventLoopProgram(puzzle: EventLoopPuzzle, programs: EventLoopPrograms): EventLoopRunState {
   let state = initialEventLoopRun(puzzle);
   for (const trigger of puzzle.fireOrder) {

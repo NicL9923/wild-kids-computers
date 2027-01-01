@@ -2,7 +2,7 @@ import { createQuitWorkRegistry, type QuitWorkRegistry } from '../../app/kiosk/q
 import { createManualScheduler, type ManualScheduler } from '../../core/activityKit/scheduler.ts';
 import { createScope, type OwnedScope } from '../../core/activityKit/scope.ts';
 import { asContentBand, asLookBand, type Band } from '../../core/bands.ts';
-import type { SpokenHandle } from '../../core/strings/defineStrings.ts';
+import type { StringHandle } from '../../core/strings/defineStrings.ts';
 import { createHeldSave } from '../heldSave.ts';
 import type { ActivityKit, KitState, RoundOutcomeInput } from '../kit.ts';
 
@@ -10,7 +10,12 @@ import type { ActivityKit, KitState, RoundOutcomeInput } from '../kit.ts';
 type KitCall =
   | { readonly call: 'say'; readonly ids: readonly string[] }
   | { readonly call: 'label'; readonly ids: readonly string[] }
-  | { readonly call: 'instruction'; readonly ids: readonly string[]; readonly speak?: boolean }
+  | {
+      readonly call: 'instruction';
+      readonly ids: readonly string[];
+      readonly speak?: boolean;
+      readonly shown?: readonly string[];
+    }
   | { readonly call: 'play'; readonly name: string }
   | { readonly call: 'correct' | 'wrong'; readonly say: string | null }
   | { readonly call: 'hint'; readonly say: string | null }
@@ -38,8 +43,8 @@ const unexpected = (name: string) => () => {
   throw new Error(`This test did not expect kit.${name}`);
 };
 
-const ids = (handles: SpokenHandle | readonly SpokenHandle[]) =>
-  (Array.isArray(handles) ? handles : [handles]).map((handle: SpokenHandle) => handle.id);
+const ids = (handles: StringHandle | readonly StringHandle[]) =>
+  (Array.isArray(handles) ? handles : [handles]).map((handle: StringHandle) => handle.id);
 
 /**
  * A kit for component tests: it records every call, runs on a manual clock, and throws on what
@@ -83,6 +88,7 @@ export function createFakeKit<S = never>(
         call: 'instruction',
         ids: ids(instruction),
         ...(opts?.speak === undefined ? {} : { speak: opts.speak }),
+        ...(opts?.shown === undefined ? {} : { shown: ids(opts.shown) }),
       }),
     play: (name) => calls.push({ call: 'play', name }),
     startSound: unexpected('startSound'),

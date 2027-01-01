@@ -216,7 +216,8 @@ function RobotScreen({
   const predict = puzzle?.predict;
   const allowFreeEvents = mode.kind === 'free' && mode.free.allowEvents === true;
 
-  // Each puzzle kind has its own goal instruction; puzzles that introduce a new block speak that first.
+  // Each puzzle kind has its own goal instruction; puzzles that introduce a new block
+  // speak that first, on Replay too, and show only the goal.
   const goalInstruction = goalInstructionOf(mode, layout);
   const blockIntro = blockIntroOf(mode);
   useEffect(() => {
@@ -224,8 +225,7 @@ function RobotScreen({
       kit.setInstruction(goalInstruction);
       return;
     }
-    kit.setInstruction([blockIntro, goalInstruction]);
-    kit.setInstruction(goalInstruction, { speak: false });
+    kit.setInstruction([blockIntro, goalInstruction], { shown: goalInstruction });
   }, [blockIntro, goalInstruction, kit]);
 
   useEffect(() => {

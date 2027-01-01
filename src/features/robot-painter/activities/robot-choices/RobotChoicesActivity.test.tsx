@@ -350,7 +350,7 @@ describe('RobotChoicesActivity', () => {
     expect(redEdge.spoken()).not.toContain(strings.hintBumpedRock.id);
   });
 
-  it('speaks the block introduction then the goal, and leaves the goal on screen and on Replay', async () => {
+  it('speaks the block introduction then the goal, and shows only the goal', async () => {
     const cases = [
       ['oneRockAhead', strings.introIfRock, strings.instruction],
       ['redTileTurn', strings.introIfTile, strings.instruction],
@@ -363,8 +363,7 @@ describe('RobotChoicesActivity', () => {
       const { fake } = await mountChoices(index);
       const calls = fake.calls.filter((call) => call.call === 'instruction');
       expect(calls).toEqual([
-        { call: 'instruction', ids: [expectedIntro.id, expectedGoal.id] },
-        { call: 'instruction', ids: [expectedGoal.id], speak: false },
+        { call: 'instruction', ids: [expectedIntro.id, expectedGoal.id], shown: [expectedGoal.id] },
       ]);
       cleanup();
     }
@@ -385,8 +384,11 @@ describe('RobotChoicesActivity', () => {
     await waitFor(() => expect(view.container.querySelector('.rc-screen')).not.toBeNull());
     const calls = fake.calls.filter((call) => call.call === 'instruction');
     expect(calls).toEqual([
-      { call: 'instruction', ids: [strings.introIfRock.id, firstIfStrings.instruction.id] },
-      { call: 'instruction', ids: [firstIfStrings.instruction.id], speak: false },
+      {
+        call: 'instruction',
+        ids: [strings.introIfRock.id, firstIfStrings.instruction.id],
+        shown: [firstIfStrings.instruction.id],
+      },
     ]);
   });
 });

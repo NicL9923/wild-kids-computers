@@ -482,13 +482,13 @@ describe('robot free draw and the session length', () => {
     [fixTriangleTurn, 'band-9-12', strings.introOneStep, strings.doFix],
     [growingLines, 'band-9-12', strings.introSize, strings.doBuild],
   ] as const)(
-    'speaks the block introduction then the goal on %s and leaves the goal for Replay',
+    'speaks the block introduction then the goal on %s, and shows only the goal',
     async (puzzle, band, expectedIntro, expectedGoal) => {
       const { fake } = await renderScreen({ kind: 'puzzle', puzzle }, band);
       const instructionCalls = fake.calls.filter((call) => call.call === 'instruction');
-      expect(instructionCalls).toHaveLength(2);
-      expect(instructionCalls[0]).toEqual({ call: 'instruction', ids: [expectedIntro.id, expectedGoal.id] });
-      expect(instructionCalls[1]).toEqual({ call: 'instruction', ids: [expectedGoal.id], speak: false });
+      expect(instructionCalls).toEqual([
+        { call: 'instruction', ids: [expectedIntro.id, expectedGoal.id], shown: [expectedGoal.id] },
+      ]);
     },
   );
 

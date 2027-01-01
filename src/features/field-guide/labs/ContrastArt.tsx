@@ -6,8 +6,42 @@ function noteBarY(hz: number): number {
   return Math.round(76 - t * 52);
 }
 
-/** Big, clear vector picture for one sound card in Music Lab "Listen and compare". */
-export function SoundCardVisual({ sound, part }: { readonly sound: ContrastSound; readonly part: 'first' | 'second' }) {
+/** A sound with nothing said about it. */
+function SpeakerPicture() {
+  return (
+    <svg className='wk-lab-sound-svg' viewBox='0 0 120 96' aria-hidden='true'>
+      <path
+        d='M26 38H44L66 20V76L44 58H26C22 58 20 55 20 52V44C20 41 22 38 26 38Z'
+        fill='var(--wk-color-primary)'
+        stroke='var(--wk-color-primary-base)'
+        strokeWidth='3'
+        strokeLinejoin='round'
+      />
+      <path
+        d='M76 34C83 41 83 55 76 62M87 24C99 36 99 60 87 72'
+        fill='none'
+        stroke='var(--wk-color-primary-base)'
+        strokeWidth='4.5'
+        strokeLinecap='round'
+      />
+    </svg>
+  );
+}
+
+/**
+ * The picture on one sound card in Music Lab "Listen and compare". It shows what the sound is like,
+ * which answers the question, so until `revealed` every card has the same speaker.
+ */
+export function SoundCardVisual({
+  sound,
+  part,
+  revealed,
+}: {
+  readonly sound: ContrastSound;
+  readonly part: 'first' | 'second';
+  readonly revealed: boolean;
+}) {
+  if (!revealed) return <SpeakerPicture />;
   switch (sound.kind) {
     case 'pitch': {
       const hz = part === 'first' ? sound.firstHz : sound.secondHz;
@@ -149,24 +183,7 @@ export function SoundCardVisual({ sound, part }: { readonly sound: ContrastSound
       );
     }
     case 'instrument':
-      return (
-        <svg className='wk-lab-sound-svg' viewBox='0 0 120 96' aria-hidden='true'>
-          <path
-            d='M26 38H44L66 20V76L44 58H26C22 58 20 55 20 52V44C20 41 22 38 26 38Z'
-            fill='var(--wk-color-primary)'
-            stroke='var(--wk-color-primary-base)'
-            strokeWidth='3'
-            strokeLinejoin='round'
-          />
-          <path
-            d='M76 34C83 41 83 55 76 62M87 24C99 36 99 60 87 72'
-            fill='none'
-            stroke='var(--wk-color-primary-base)'
-            strokeWidth='4.5'
-            strokeLinecap='round'
-          />
-        </svg>
-      );
+      return <SpeakerPicture />;
   }
 }
 

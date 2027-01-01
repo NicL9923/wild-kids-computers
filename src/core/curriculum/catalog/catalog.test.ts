@@ -651,7 +651,11 @@ describe('body safety wording', () => {
         // An order step would mark telling first as a miss.
         if (step.kind === 'order') return ['order step'];
         const lines = 'because' in step && step.because !== undefined ? [t(step.because)] : [];
-        return lines.filter((line) => /\bsay no, |right away/i.test(line));
+        const pushed = lines.filter((line) => /\bsay no, |right away/i.test(line));
+        // Nor may the right choice be one a frightened child could not make.
+        const right = step.kind === 'choose' ? step.choices[step.answer] : undefined;
+        if (right !== undefined && /^(leave|say no|run|get away)\b/i.test(t(right.label))) pushed.push(t(right.label));
+        return pushed;
       });
       expect(demands).toEqual([]);
     },

@@ -262,7 +262,7 @@ export const topic = topicSchema.parse({
             {
               icon: 'digit-6',
               label: 'Six oats, three raisins',
-              whyWrong: 'Three times three oats equals nine handfuls, not six.',
+              whyWrong: 'Three times three scoops of oats is nine, not six.',
             },
           ],
           answer: 0,

@@ -126,6 +126,8 @@ export function Music(props: LabProps) {
   const rhythm = instrument === 'rhythm';
   const pattern = copying ? attempt : patterns[instrument];
   const matched = copying && target.length > 0 && attempt.every((value, index) => value === target[index]);
+  // With the sound off, the pictures are the only way to compare.
+  const soundsRevealed = contrastSolved || props.muted;
   const activeRound = contrastRounds[contrastIndex % contrastRounds.length];
 
   useEffect(() => {
@@ -409,7 +411,7 @@ export function Music(props: LabProps) {
                 {...sayControl(strings.hearSound)}
                 onClick={() => playRoundSound(activeRound.sound)}
               >
-                <SoundCardVisual sound={activeRound.sound} part='first' />
+                <SoundCardVisual sound={activeRound.sound} part='first' revealed={soundsRevealed} />
                 <span className='wk-lab-sound-caption wk-reading-text'>{t(strings.hearSound)}</span>
               </button>
             </div>
@@ -426,7 +428,7 @@ export function Music(props: LabProps) {
                 <span className='wk-lab-sound-num' aria-hidden='true'>
                   {1}
                 </span>
-                <SoundCardVisual sound={activeRound.sound} part='first' />
+                <SoundCardVisual sound={activeRound.sound} part='first' revealed={soundsRevealed} />
                 <span className='wk-lab-sound-caption wk-reading-text'>{t(strings.firstSound)}</span>
               </button>
               <button
@@ -440,7 +442,7 @@ export function Music(props: LabProps) {
                 <span className='wk-lab-sound-num' aria-hidden='true'>
                   {2}
                 </span>
-                <SoundCardVisual sound={activeRound.sound} part='second' />
+                <SoundCardVisual sound={activeRound.sound} part='second' revealed={soundsRevealed} />
                 <span className='wk-lab-sound-caption wk-reading-text'>{t(strings.secondSound)}</span>
               </button>
             </div>

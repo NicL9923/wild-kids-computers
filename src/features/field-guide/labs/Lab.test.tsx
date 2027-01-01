@@ -68,6 +68,8 @@ const clockWrap = (root: HTMLElement) => {
   return found;
 };
 
+const pictures = () => [...document.querySelectorAll('.wk-lab-sound-svg')].map((svg) => svg.innerHTML);
+
 describe('field guide labs', () => {
   it('starts after the host clears the previous lesson speech and cancels on rapid exit', () => {
     const clock = kitScheduler.pin(0);
@@ -706,6 +708,24 @@ describe('field guide labs', () => {
     expect(show).toHaveBeenLastCalledWith(firstRound.because);
     click(strings.nextSound);
     expect(screen.queryByRole('button', { name: strings.nextSound.text })).toBeNull();
+  });
+
+  it('shows what the two sounds are like only once the round is answered, or when there is no sound', () => {
+    const { props, rerender } = open('music', 'band-6-8', undefined, 12);
+    click(strings.listenCompare);
+    const [first, second] = pictures();
+    expect(first).toBe(second);
+
+    const round = buildContrastRounds('band-6-8', 12)[0];
+    const answer = round?.options.find((option) => option.id === round.answer);
+    if (answer === undefined) throw new Error('Missing answer');
+    fireEvent.click(screen.getByRole('button', { name: answer.label.text }));
+    expect(new Set(pictures()).size).toBe(2);
+
+    click(strings.nextSound);
+    expect(new Set(pictures()).size).toBe(1);
+    rerender(<Lab {...props} muted />);
+    expect(new Set(pictures()).size).toBe(2);
   });
 
   it('plays a new sound only after its instruction, and not at all if the child has moved on', async () => {
