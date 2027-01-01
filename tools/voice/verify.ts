@@ -50,9 +50,9 @@ export function readAccepted(file = new URL('accepted.json', import.meta.url)): 
 
 /** The letter of a letter-sound clip, or undefined for any other clip. */
 function letterOf(clip: ClipToCheck): string | undefined {
-  return clip.ids.every((id) => id.startsWith('letter-sounds.') || LETTER_RECIPES[id] !== undefined)
-    ? clip.ids[0]?.split('.')[1]
-    : undefined;
+  // One clip can serve a letter and a word part, such as s and the ending -s. It is still a letter.
+  const letter = clip.ids.find((id) => id.startsWith('letter-sounds.') || LETTER_RECIPES[id] !== undefined);
+  return letter?.split('.')[1];
 }
 
 /** Whether a clip is a consonant drawn out, alone or after a burst, as in x. */

@@ -8,9 +8,9 @@ No person listened to these clips, so this is the objective check. It cannot jud
 ## Summary
 
 - Voice: kokoro-82m-v1.0, voice `ef_dora`, speed 0.9, revision 1
-- Clips: 1803
-- Heard as written: 1802
-- Differences explained in [accepted.json](../tools/voice/accepted.json): 1
+- Clips: 2084
+- Heard as written: 2081
+- Differences explained in [accepted.json](../tools/voice/accepted.json): 3
 - Unexplained differences: 0
 - Strings with no clip: 0
 
@@ -30,6 +30,8 @@ None.
 
 ## Accepted differences
 
-| Strings                           | Expected                                                                  | Heard                                                                    | Why it is accepted                                                    |
-| --------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| copy-and-paste.noteSelectCmdTouch | Copia el número de la nota. Primero toca la nota, luego toca Comando y A. | Copia el número de la nota. Primero toca la nota, luego toca Comando IA. | The same sounds, "i" and then "a". The phoneme recognizer hears both. |
+| Strings                    | Expected                                                     | Heard                                                            | Why it is accepted                                                                             |
+| -------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| emoji.hamster              | hámster                                                      | Amster.                                                          | The h is silent, as in most Spanish words.                                                     |
+| home-row-bridge.capsLock   | Bloq Mayús está activado. Presiona Bloq Mayús para apagarlo. | Block My Use está activado. Presiona Block My Use para apagarlo. | The recognizer writes the Spanish key name "Bloq Mayús" as English words with the same sounds. |
+| home-row-bridge.restWarmup | Siente las marquitas en F y J. Presiona F y J para empezar.  | Siente las marquitas en FIJ. Presiona FIJ para empezar.          | "F y J" sounds the same as the letters F, I, J.                                                |
