@@ -115,6 +115,9 @@ const HOMOPHONES = new Set([
   'won one',
   'then than',
   'have halve',
+  'meyer maya',
+  'devin devon',
+  'nor noor',
 ]);
 
 /** Spellings that differ only on paper. */
@@ -155,6 +158,8 @@ export function normalizeWords(text: string): string[] {
     .replaceAll(/\bdollars\b/g, 'dollar')
     .replaceAll('%', ' percent ')
     .replaceAll(/\b(\d{1,3}),000\b/g, '$1 thousand')
+    .replaceAll(/\b([1-9])000\b/g, '$1 thousand')
+    .replaceAll(/\ba (hundred|thousand)\b/g, 'one $1')
     .replaceAll('-', ' ')
     // "W-2" and "W2".
     .replaceAll(/\b([a-z])(\d)/g, '$1 $2')

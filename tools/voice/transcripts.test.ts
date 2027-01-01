@@ -42,6 +42,9 @@ describe('wordsMatch', () => {
     ['Knock knock', 'Knock, knock!'],
     ['nine one one', '9-1-1'],
     ['one thousand game coins', '1,000 game coins'],
+    ['after two thousand years', 'after 2000 years'],
+    ['over a hundred billion', 'over 100 billion'],
+    ['Maya and Devon', 'Meyer and Devin'],
     ['Click the link to whales', 'Click the link to Wales.'],
   ])('treats %j and %j as the same words', (expected, heard) => {
     expect(wordsMatch(expected, heard)).toBe(true);
