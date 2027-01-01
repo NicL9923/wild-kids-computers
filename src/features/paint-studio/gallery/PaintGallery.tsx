@@ -32,7 +32,9 @@ import { strings as stickerStrings } from '../stickers/strings.ts';
 import { strings } from '../strings.ts';
 import { createScope } from '../../../core/activityKit/scope.ts';
 import { kitScheduler } from '../../../activityShell/kitTime.ts';
+import { strings as lookStrings } from '../look/strings.ts';
 import { EmojiPicture } from '../studio/controls.tsx';
+import { PictureLookDialog } from './PictureLookDialog.tsx';
 import { PictureThumbnail } from './PictureThumbnail.tsx';
 import { TrashUndo, type TrashOffer } from './trashUndo.ts';
 import '../paintStudio.css';
@@ -95,6 +97,7 @@ function GalleryScreen() {
   const mounted = useRef(true);
   const outputBusyRef = useRef(false);
   const [outputBusy, setOutputBusy] = useState(false);
+  const [lookingAt, setLookingAt] = useState<PictureSummary | null>(null);
 
   // Give slow writes feedback without abandoning their eventual answer.
   const waiting = items === null || busy.size > 0 || offer?.restoring === true;
@@ -349,6 +352,12 @@ function GalleryScreen() {
                     </button>
                     <div className='wk-paint-card-actions'>
                       <IconButton
+                        label={t(lookStrings.buttonLabel)}
+                        icon={<EmojiPicture id='eye' />}
+                        disabled={busy.has(item.id)}
+                        onClick={() => setLookingAt(item)}
+                      />
+                      <IconButton
                         label={t(strings.copyPicture)}
                         icon={<EmojiPicture id='clipboard' />}
                         disabled={busy.has(item.id)}
@@ -379,6 +388,19 @@ function GalleryScreen() {
                 );
               })}
             </ul>
+          )}
+          {lookingAt !== null && (
+            <PictureLookDialog
+              band={band}
+              pictures={pictures}
+              summary={lookingAt}
+              onOpenPaint={(id) => {
+                setLookingAt(null);
+                open(id);
+              }}
+              onClose={() => setLookingAt(null)}
+              say={(handle) => void audio.speak(handle)}
+            />
           )}
         </div>
       </Screen>

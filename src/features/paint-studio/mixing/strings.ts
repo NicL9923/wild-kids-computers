@@ -1,0 +1,60 @@
+import { defineStrings } from '../../../core/strings/defineStrings.ts';
+
+/** Spoken labels and explanations for real paint mixing, prediction, and warm/cool sorting. */
+export const strings = defineStrings('paint-mixing', {
+  mixPaints: { text: 'Mix paints' },
+  panelTitle: { text: 'Mix paints' },
+  mixTab: { text: 'Mix two paints' },
+  warmCoolTab: { text: 'Warm and cool' },
+  predictMode: { text: 'Guess the mix' },
+  freeMixMode: { text: 'Mix my own' },
+  predictPrompt: { text: 'What color do these two paints make when they mix?' },
+  freeMixPrompt: { text: 'Pick two paints to mix a new color.' },
+  firstPaint: { text: 'First paint', silent: 'decorative' },
+  secondPaint: { text: 'Second paint', silent: 'decorative' },
+  paintWithColor: { text: 'Paint with this color' },
+  nextMix: { text: 'Next mix' },
+  tryAgainMix: { text: 'Try another color. Picture those two paints blending together.' },
+
+  // Mixed pigment names not already in shared colors
+  skyBlue: { text: 'sky blue' },
+  lightYellow: { text: 'light yellow' },
+  lightGreen: { text: 'light green' },
+  peach: { text: 'peach' },
+  lavender: { text: 'lavender' },
+  redOrange: { text: 'red-orange' },
+  yellowOrange: { text: 'gold' },
+  yellowGreen: { text: 'yellow-green' },
+  teal: { text: 'teal' },
+  indigo: { text: 'indigo' },
+  magenta: { text: 'magenta' },
+  darkRed: { text: 'dark red' },
+  darkBlue: { text: 'dark blue' },
+  darkYellow: { text: 'olive' },
+  darkGreen: { text: 'dark green' },
+  darkOrange: { text: 'burnt orange' },
+  darkPurple: { text: 'dark purple' },
+
+  // Spoken recipe explanations
+  explainRedYellow: { text: 'Red and yellow paint mix to make orange.' },
+  explainBlueYellow: { text: 'Blue and yellow paint mix to make green.' },
+  explainRedBlue: { text: 'Red and blue paint mix to make purple.' },
+  explainRedWhite: { text: 'Red and white paint mix to make pink.' },
+  explainBlueWhite: { text: 'Blue and white paint mix to make sky blue.' },
+  explainBlackWhite: { text: 'Black and white paint mix to make gray.' },
+  explainRedGreen: { text: 'Red and green paint mix to make brown.' },
+  explainOrangeBlue: { text: 'Orange and blue paint mix to make brown.' },
+  explainYellowPurple: { text: 'Yellow and purple paint mix to make brown.' },
+  explainBlueGreen: { text: 'Blue and green paint mix to make teal.' },
+  explainYellowGreen: { text: 'Yellow and green paint mix to make yellow-green.' },
+
+  // Warm and cool sorting
+  warmCoolPrompt: { text: 'Put warm colors by the sun and cool colors by the water.' },
+  warm: { text: 'Warm' },
+  cool: { text: 'Cool' },
+  warmCoolClue: { text: 'Warm colors remind us of sun and fire. Cool colors remind us of water and shade.' },
+  warmExplain: { text: 'Warm colors like red, orange, and yellow feel bright like the sun.' },
+  coolExplain: { text: 'Cool colors like blue, green, and purple feel calm like water and shade.' },
+  allSorted: { text: 'You sorted every warm and cool color.' },
+  sortAgain: { text: 'Sort again' },
+});
