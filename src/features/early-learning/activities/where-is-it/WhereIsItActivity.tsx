@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import { useSortRound } from '../../sorting/useSortRound.ts';
+import { spotPercent } from './geometry.ts';
 import type { Place, Position, WhereIsItLevel } from './level.ts';
 import { strings } from './strings.ts';
 import './whereIsIt.css';
@@ -41,58 +42,68 @@ function PropArt({ place, open }: { place: Place; open: boolean }) {
     case 'box':
       return (
         <svg className='wi-prop-svg' viewBox='0 0 240 180' aria-hidden='true' focusable='false'>
-          {open && (
+          {open ? (
             <>
-              <polygon points='62,68 42,46 106,46 120,68' fill='#b67e47' stroke='#7a4f26' strokeWidth='3' />
-              <polygon points='178,68 198,46 134,46 120,68' fill='#b67e47' stroke='#7a4f26' strokeWidth='3' />
-              <rect x='62' y='68' width='116' height='84' fill='#7a4f26' />
+              <polygon points='60,56 36,40 108,40 120,56' fill='#b67e47' stroke='#7a4f26' strokeWidth='3' />
+              <polygon points='180,56 204,40 132,40 120,56' fill='#b67e47' stroke='#7a4f26' strokeWidth='3' />
+              <rect x='60' y='52' width='120' height='54' rx='4' fill='#5c3a1a' stroke='#7a4f26' strokeWidth='3' />
+              <rect x='60' y='96' width='120' height='62' rx='5' fill='#c9935b' stroke='#7a4f26' strokeWidth='3.5' />
+              <rect x='106' y='96' width='28' height='62' fill='#e3b886' opacity='0.55' />
+            </>
+          ) : (
+            <>
+              <rect x='60' y='52' width='120' height='106' rx='5' fill='#c9935b' stroke='#7a4f26' strokeWidth='3.5' />
+              <line x1='60' y1='78' x2='180' y2='78' stroke='#7a4f26' strokeWidth='3' />
+              <rect x='106' y='52' width='28' height='106' fill='#e3b886' opacity='0.55' />
             </>
           )}
-          <rect x='62' y='68' width='116' height='84' rx='5' fill='#c9935b' stroke='#7a4f26' strokeWidth='3.5' />
-          <line x1='62' y1='88' x2='178' y2='88' stroke='#7a4f26' strokeWidth='3' />
-          <rect x='106' y='68' width='28' height='84' fill='#e3b886' opacity='0.55' />
         </svg>
       );
     case 'table':
       return (
         <svg className='wi-prop-svg' viewBox='0 0 240 180' aria-hidden='true' focusable='false'>
-          <rect x='42' y='62' width='156' height='18' rx='5' fill='#b67c49' stroke={INK} strokeWidth='3.5' />
-          <rect x='54' y='80' width='14' height='74' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
-          <rect x='172' y='80' width='14' height='74' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
+          <ellipse cx='120' cy='158' rx='78' ry='7' fill='#9bb986' opacity='0.65' />
+          <rect x='48' y='76' width='144' height='14' rx='2' fill='#9a6437' stroke={INK} strokeWidth='2.5' />
+          <rect x='50' y='76' width='18' height='84' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
+          <rect x='172' y='76' width='18' height='84' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
+          <rect x='38' y='56' width='164' height='20' rx='5' fill='#b67c49' stroke={INK} strokeWidth='3.5' />
         </svg>
       );
     case 'chair':
       return (
         <svg className='wi-prop-svg' viewBox='0 0 240 180' aria-hidden='true' focusable='false'>
-          <rect x='74' y='28' width='14' height='58' rx='3' fill='#9a6437' stroke={INK} strokeWidth='3' />
-          <rect x='76' y='34' width='88' height='18' rx='4' fill='#b67c49' stroke={INK} strokeWidth='3' />
-          <rect x='68' y='82' width='104' height='16' rx='4' fill='#b67c49' stroke={INK} strokeWidth='3.5' />
-          <rect x='76' y='98' width='13' height='56' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
-          <rect x='151' y='98' width='13' height='56' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
+          <ellipse cx='120' cy='158' rx='54' ry='7' fill='#9bb986' opacity='0.65' />
+          <rect x='72' y='22' width='96' height='54' rx='5' fill='#b67c49' stroke={INK} strokeWidth='3' />
+          <rect x='72' y='22' width='14' height='54' rx='3' fill='#9a6437' stroke={INK} strokeWidth='3' />
+          <rect x='154' y='22' width='14' height='54' rx='3' fill='#9a6437' stroke={INK} strokeWidth='3' />
+          <rect x='66' y='74' width='108' height='18' rx='4' fill='#c58a54' stroke={INK} strokeWidth='3.5' />
+          <rect x='74' y='92' width='14' height='68' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
+          <rect x='152' y='92' width='14' height='68' rx='3' fill='#85532c' stroke={INK} strokeWidth='3' />
         </svg>
       );
     case 'bed':
       return (
         <svg className='wi-prop-svg' viewBox='0 0 240 180' aria-hidden='true' focusable='false'>
-          <rect x='34' y='44' width='16' height='110' rx='4' fill='#8f5b34' stroke={INK} strokeWidth='3' />
-          <rect x='190' y='64' width='16' height='90' rx='4' fill='#8f5b34' stroke={INK} strokeWidth='3' />
-          <rect x='46' y='70' width='148' height='26' rx='5' fill='#f8f4ec' stroke='#b9afa0' strokeWidth='3' />
-          <ellipse cx='74' cy='68' rx='20' ry='10' fill='#ffffff' stroke='#b9afa0' strokeWidth='2.5' />
-          <rect x='98' y='70' width='94' height='24' rx='5' fill='#5b8fd9' stroke='#2c5fae' strokeWidth='2.5' />
-          <rect x='38' y='92' width='164' height='12' rx='3' fill='#8f5b34' stroke={INK} strokeWidth='3' />
+          <ellipse cx='120' cy='158' rx='84' ry='7' fill='#9bb986' opacity='0.65' />
+          <rect x='34' y='42' width='18' height='118' rx='4' fill='#8f5b34' stroke={INK} strokeWidth='3' />
+          <rect x='188' y='64' width='18' height='96' rx='4' fill='#8f5b34' stroke={INK} strokeWidth='3' />
+          <rect x='46' y='68' width='148' height='26' rx='5' fill='#f8f4ec' stroke='#b9afa0' strokeWidth='3' />
+          <ellipse cx='74' cy='66' rx='20' ry='10' fill='#ffffff' stroke='#b9afa0' strokeWidth='2.5' />
+          <rect x='98' y='68' width='94' height='24' rx='5' fill='#5b8fd9' stroke='#2c5fae' strokeWidth='2.5' />
+          <rect x='38' y='92' width='164' height='14' rx='3' fill='#8f5b34' stroke={INK} strokeWidth='3' />
         </svg>
       );
     case 'tent':
       return (
         <svg className='wi-prop-svg' viewBox='0 0 240 180' aria-hidden='true' focusable='false'>
           <polygon
-            points='120,38 40,152 200,152'
+            points='120,32 34,158 206,158'
             fill='#e06d53'
             stroke='#8e3322'
             strokeWidth='3.5'
             strokeLinejoin='round'
           />
-          <polygon points='120,76 86,152 154,152' fill='#3b2722' />
+          <polygon points='120,72 84,158 156,158' fill='#3b2722' />
         </svg>
       );
   }
@@ -158,14 +169,14 @@ export default function WhereIsItActivity({ level, kit }: ActivityProps<WhereIsI
         <section className='wi-scene' aria-label={t(strings.sceneLabel)}>
           <svg
             className='wi-ground'
-            viewBox='0 0 1000 520'
+            viewBox='0 0 1000 560'
             preserveAspectRatio='none'
             aria-hidden='true'
             focusable='false'
           >
-            <rect width='1000' height='520' fill='#e6f2fa' />
-            <rect y='405' width='1000' height='115' fill='#cfe5bf' />
-            <line x1='0' y1='405' x2='1000' y2='405' stroke='#92b67c' strokeWidth='4' />
+            <rect width='1000' height='560' fill='#e6f2fa' />
+            <rect y='392' width='1000' height='168' fill='#cfe5bf' />
+            <line x1='0' y1='392' x2='1000' y2='392' stroke='#92b67c' strokeWidth='4' />
           </svg>
 
           <div className='wi-prop'>
@@ -176,10 +187,13 @@ export default function WhereIsItActivity({ level, kit }: ActivityProps<WhereIsI
             {level.spots.map((position) => {
               const id = spotId(position);
               const filled = placedSpot === id;
+              const { left, top } = spotPercent(level.place, position);
+              const spotStyle = { '--wi-x': left, '--wi-y': top } as CSSProperties;
               return (
                 <li
                   key={id}
                   className='wi-spot'
+                  style={spotStyle}
                   data-position={position}
                   data-filled={filled}
                   data-hint={hint?.target === id}
