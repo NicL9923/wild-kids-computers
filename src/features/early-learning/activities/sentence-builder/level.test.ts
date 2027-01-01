@@ -130,6 +130,22 @@ describe('generateLevel', () => {
     expect([...seenJoiners].toSorted()).toEqual(['because', 'but', 'so']);
   });
 
+  it('keeps joining sentences free of cues that make a second joining word sound right', () => {
+    const soItems = JOIN_SENTENCES.filter((item) => item.joiner === 'so');
+    for (const item of soItems) {
+      expect(item.second.toLowerCase(), item.id).not.toContain('instead');
+    }
+    const stillPond = JOIN_SENTENCES.find((item) => item.id === 'join-pond-but-fish');
+    expect(stillPond?.extraDistractor).not.toBe('until');
+    for (const item of JOIN_SENTENCES) {
+      // Regression checks for the four review C2 items that previously accepted a second joiner.
+      expect(item.text).not.toBe('The puzzle had many pieces, but we finished it together.');
+      expect(item.text).not.toBe('We missed the early bus, so we walked down the path instead.');
+      expect(item.text).not.toBe('He closed the window because a cold wind was blowing in.');
+      expect(item.text).not.toBe('The jar lid was tight, so I asked Grandpa for help.');
+    }
+  });
+
   it.each<[Band, number, number]>([
     ['band-6-8', 1, 3],
     ['band-6-8', 6, 6],
