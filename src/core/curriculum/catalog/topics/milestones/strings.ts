@@ -348,7 +348,7 @@ export const topic = topicSchema.parse({
           kind: 'choose',
           situation: 'apply',
           prompt:
-            'The rule says: if you are at the bridge, chime. Otherwise, keep walking. The player stops before the bridge. What happens?',
+            'The game plays a chime if the player is at the bridge. Otherwise, the player keeps walking. Now the player is not there yet. What happens?',
           choices: [
             { icon: 'walking', label: 'No chime plays' },
             {

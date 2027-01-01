@@ -19,8 +19,8 @@ const COMPARE_NAMES: Readonly<Record<StorySetting, readonly [StringHandle, Strin
   log: [strings.noraName, strings.samName],
   orchard: [strings.noraName, strings.benName],
   kitchen: [strings.leoName, strings.avaName],
-  garden: [strings.avaName, strings.eliName],
-  beach: [strings.eliName, strings.zoeName],
+  garden: [strings.avaName, strings.maxName],
+  beach: [strings.maxName, strings.zoeName],
   picnic: [strings.benName, strings.miaName],
   treehouse: [strings.zoeName, strings.leoName],
 };
@@ -157,7 +157,7 @@ export function storySpeech(level: StoryLevel): SpokenHandle[] {
 
 function whyForWrong(level: StoryLevel, choice: number): SpokenHandle | undefined {
   if ((level.mode === 'separate' || level.mode === 'join-part') && choice >= level.first) {
-    return strings.whyBiggerThanWhole;
+    return strings.whySmallerThanWhole;
   }
   if (level.mode === 'join-result' && choice <= Math.max(level.first, level.second)) {
     return strings.whySmallerThanParts;

@@ -738,5 +738,10 @@
     "speech": "/spˈɛkt/",
     "heard": "SPACT",
     "why": "The word part \"spect\" on its own is no word, so the recognizer guesses."
+  },
+  {
+    "speech": "Put the",
+    "heard": "Put that.",
+    "why": "The \"t\" of \"put\" runs into \"the\", as in natural speech. The thing to put comes next."
   }
 ]
