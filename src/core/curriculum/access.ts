@@ -67,19 +67,18 @@ export function isFieldGuideHidden(hiddenModules?: HiddenGuideModules): boolean 
  * parent notes, and topic completion.
  *
  * `restrictedTo` runs first: moving a child down a band locks the lesson at once,
- * even if a parent had previously opened it.
+ * even if a parent had previously opened it. A lesson a parent opens shows only at the age it
+ * was made for, so one opened for a younger child does not stay open as the child grows.
  */
 export function isLessonAllowed(
-  lesson: Pick<Lesson, 'id' | 'restrictedTo' | 'parentOpens'>,
+  lesson: Pick<Lesson, 'id' | 'band' | 'restrictedTo' | 'parentOpens'>,
   access: Pick<GuideAccess, 'band' | 'openedRestricted'>,
 ): boolean {
   if (lesson.restrictedTo !== undefined && !isBandAtLeast(access.band, lesson.restrictedTo)) {
     return false;
   }
-  if (lesson.parentOpens === true && !(access.openedRestricted ?? []).includes(lesson.id)) {
-    return false;
-  }
-  return true;
+  if (lesson.parentOpens !== true) return true;
+  return servesBand([lesson.band], access.band) && (access.openedRestricted ?? []).includes(lesson.id);
 }
 
 /** Topics visible to the child after hidden-module filtering. */

@@ -1,26 +1,24 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/ui/Button.tsx';
 import { Dialog } from '../../components/ui/Dialog.tsx';
 import { Switch } from '../../components/ui/Switch.tsx';
 import { modules as catalogTopics, type Topic } from '../../core/curriculum/catalog/index.ts';
 import type { Profile, Settings } from '../../core/storage/schemas.ts';
 import { t } from '../../core/strings/defineStrings.ts';
-import { bandName } from '../profiles/profileChoices.tsx';
 import {
-  isEligibleForRestrictedLesson,
+  lessonsToReview,
   parentOpenedLessons,
   toggleRestrictedLesson,
-  youngestOpeningBand,
   type RestrictedLessonItem,
 } from './restrictedLessons.ts';
 import { strings } from './strings.ts';
 
 /**
- * Growing up lessons: Field Guide lessons marked `parentOpens: true` (and `restrictedTo`).
+ * Body and growing up lessons: Field Guide lessons marked `parentOpens: true`.
  * - Off by default, one child at a time.
- * - Below the lesson's opening age band, explains from which age it opens and shows no switch.
- * - At or above the opening age band, turning a lesson on requires opening and reading its full
- *   text first; turning a lesson off works immediately.
+ * - Lists the lessons for the child's own age band, under the topic each one appears in.
+ * - Turning a lesson on requires opening and reading its full text first; turning a lesson off
+ *   works immediately.
  */
 export function GrowingUpLessonsSection({
   profile,
@@ -37,13 +35,11 @@ export function GrowingUpLessonsSection({
   const [reviewing, setReviewing] = useState<RestrictedLessonItem | null>(null);
   const [confirmedRead, setConfirmedRead] = useState(false);
   const confirmId = useId();
-  const allRestricted = useMemo(() => parentOpenedLessons(topics), [topics]);
+  const headingId = useId();
 
-  if (allRestricted.length === 0) return null;
-
-  const eligible = allRestricted.filter((lesson) => isEligibleForRestrictedLesson(lesson, profile.band));
-  const minBand = youngestOpeningBand(allRestricted);
-  const opensFromNote = `${t(strings.growingUpOpensFrom)} ${t(bandName(minBand))}.`;
+  const listed = lessonsToReview(parentOpenedLessons(topics), profile.band);
+  if (listed.length === 0) return null;
+  const topicGroups = Map.groupBy(listed, (lesson) => lesson.topicId);
 
   const openPreview = (lesson: RestrictedLessonItem) => {
     setConfirmedRead(false);
@@ -71,13 +67,12 @@ export function GrowingUpLessonsSection({
       <h3>{t(strings.growingUpTitle)}</h3>
       <p className='wk-parent-about'>{t(strings.growingUpAbout)}</p>
 
-      {eligible.length === 0 ? (
-        <p className='wk-parent-about' data-growing-up-locked='true'>
-          {opensFromNote}
-        </p>
-      ) : (
-        <div className='wk-restricted-list'>
-          {eligible.map((lesson) => {
+      {[...topicGroups].map(([topicId, lessons]) => (
+        <section key={topicId} className='wk-restricted-list' aria-labelledby={`${headingId}-${topicId}`}>
+          <h4 className='wk-restricted-title' id={`${headingId}-${topicId}`}>
+            {lessons[0]?.topicTitle}
+          </h4>
+          {lessons.map((lesson) => {
             const isOpen = settings.openedRestricted.includes(lesson.id);
             const stateText = isOpen ? t(strings.growingUpStateOn) : t(strings.growingUpStateOff);
             const readButtonLabel = `${t(strings.growingUpReadLesson)}: ${lesson.title}`;
@@ -100,8 +95,8 @@ export function GrowingUpLessonsSection({
               </div>
             );
           })}
-        </div>
-      )}
+        </section>
+      ))}
 
       {reviewing !== null && (
         <Dialog

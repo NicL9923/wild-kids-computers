@@ -26,6 +26,8 @@ const FOX: Profile = { id: 'fox-kid', avatarId: 'fox', colorId: 'sky', band: 'ba
 const OWL: Profile = { id: 'owl-kid', avatarId: 'owl', colorId: 'fern', band: 'band-9-12', name: 'Ada' };
 const notes = activityStateDocument({ schema: z.object({ page: z.int() }), defaults: () => ({ page: 0 }) });
 const json = (value: unknown) => JSON.stringify(value);
+const settingsWithOpened = (...openedRestricted: string[]) =>
+  json({ ...settingsDocument.defaults(), openedRestricted });
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
 
 function family(): Partial<Record<DocumentName, string>> {
@@ -296,6 +298,86 @@ describe('band updates and visibility invariants', () => {
     for (const id of youngRobotAndToy) {
       expect(resolvedMid.hiddenActivities).toContain(id);
     }
+  });
+
+  it('turns off lessons a grown-up opened for another age when the age changes, even for a child who is away', async () => {
+    const { store, settled, stored } = await start();
+    store.updateSettings({ openedRestricted: ['male-anatomy-band-13-17', 'private-parts-and-privacy-band-6-8'] });
+    store.updateSettingsFor(OWL.id, { openedRestricted: ['female-anatomy-band-13-17'] });
+    await settled();
+
+    store.updateProfile(FOX.id, { name: 'Ada' });
+    await settled();
+    expect(stored(documentNames.settings(FOX.id))).toMatchObject({
+      openedRestricted: ['male-anatomy-band-13-17', 'private-parts-and-privacy-band-6-8'],
+    });
+
+    store.updateProfile(FOX.id, { band: 'band-9-12' });
+    store.updateProfile(OWL.id, { band: OWL.band === 'band-3-5' ? 'band-6-8' : 'band-3-5' });
+    await settled();
+    expect(stored(documentNames.settings(FOX.id))).toMatchObject({ openedRestricted: [] });
+    expect(stored(documentNames.settings(OWL.id))).toMatchObject({ openedRestricted: [] });
+  });
+
+  it('turns off lessons saved for another age when it opens a child, and saves that', async () => {
+    const documents = family();
+    for (const id of [FOX.id, OWL.id]) {
+      documents[documentNames.settings(id)] = json({
+        ...settingsDocument.defaults(),
+        voiceVolume: 0.3,
+        openedRestricted: ['private-parts-band-3-5', 'private-parts-and-privacy-band-6-8', 'male-anatomy-band-13-17'],
+      });
+    }
+    const { store, settled, stored } = await start({ documents });
+    await settled();
+    const fox = { voiceVolume: 0.3, openedRestricted: ['private-parts-and-privacy-band-6-8'] };
+    expect(store.getSnapshot().settings).toMatchObject(fox);
+    expect(stored(documentNames.settings(FOX.id))).toMatchObject(fox);
+
+    expect(await store.readSettingsFor(OWL.id)).toMatchObject({ openedRestricted: [] });
+    await settled();
+    expect(stored(documentNames.settings(OWL.id))).toMatchObject({ voiceVolume: 0.3, openedRestricted: [] });
+  });
+
+  it('turns off lessons saved for another age in an adopted folder, before the child is ever opened', async () => {
+    const documents = family();
+    documents[documentNames.settings('lost-kid')] = json({
+      ...settingsDocument.defaults(),
+      voiceVolume: 0.3,
+      openedRestricted: ['body-privacy-band-9-12', 'private-parts-band-3-5'],
+    });
+    const { store, settled, stored } = await start({ documents });
+    await store.adoptProfile('lost-kid', { avatarId: 'bee', colorId: 'sun', band: 'band-3-5' });
+    await settled();
+    expect(stored(documentNames.settings('lost-kid'))).toMatchObject({
+      voiceVolume: 0.3,
+      openedRestricted: ['private-parts-band-3-5'],
+    });
+  });
+
+  it('never opens a lesson left over from another age when the age changes before the settings are read', async () => {
+    const documents = family();
+    documents[documentNames.settings(OWL.id)] = settingsWithOpened('male-anatomy-band-13-17', 'body-privacy-band-9-12');
+    documents[documentNames.settings('lost-kid')] = settingsWithOpened('private-parts-and-privacy-band-6-8');
+    const { store, settled, stored } = await start({ documents });
+
+    // A lesson for ages 9 to 12 also serves ages 13 to 17, so only the leftover one turns off.
+    store.updateProfile(OWL.id, { band: 'band-13-17' });
+    await store.adoptProfile('lost-kid', { avatarId: 'bee', colorId: 'sun', band: 'band-3-5' });
+    store.updateProfile('lost-kid', { band: 'band-6-8' });
+    await settled();
+    expect(stored(documentNames.settings(OWL.id))).toMatchObject({ openedRestricted: ['body-privacy-band-9-12'] });
+    expect(stored(documentNames.settings('lost-kid'))).toMatchObject({ openedRestricted: [] });
+  });
+
+  it('turns a lesson off when the age changes and changes back before the settings are read', async () => {
+    const documents = family();
+    documents[documentNames.settings(OWL.id)] = settingsWithOpened('body-privacy-band-9-12');
+    const { store, settled, stored } = await start({ documents });
+    store.updateProfile(OWL.id, { band: 'band-6-8' });
+    store.updateProfile(OWL.id, { band: 'band-9-12' });
+    await settled();
+    expect(stored(documentNames.settings(OWL.id))).toMatchObject({ openedRestricted: [] });
   });
 
   it('preserves mute when switching children while a band update is held (finding 2)', async () => {

@@ -201,11 +201,24 @@ describe('Field Guide restriction gate and topic growth', () => {
     expect(GROWABLE_TOPICS.has('life-skills')).toBe(false);
     expect(GROWABLE_TOPICS.has('money')).toBe(false);
 
-    const ls35 = lifeSkills.lessons.filter((l) => l.band === 'band-3-5').map((l) => l.id);
+    const ls35 = lifeSkills.lessons.filter((l) => l.band === 'band-3-5' && l.parentOpens !== true).map((l) => l.id);
     expect(visibleLessonsForTopic(lifeSkills, { band: 'band-3-5' }, ls35).map((l) => l.id)).toEqual(ls35);
 
     const money35 = money.lessons.filter((l) => l.band === 'band-3-5').map((l) => l.id);
     expect(visibleLessonsForTopic(money, { band: 'band-3-5' }, money35).map((l) => l.id)).toEqual(money35);
+  });
+
+  it('shuts a parent-opened lesson made for a younger age, even if its ID was left in the saved list', () => {
+    const lesson = {
+      id: 'private-parts-band-3-5',
+      band: 'band-3-5',
+      restrictedTo: 'band-3-5',
+      parentOpens: true,
+    } as const;
+    const openedRestricted = [lesson.id];
+    expect(isLessonAllowed(lesson, { band: 'band-3-5', openedRestricted })).toBe(true);
+    expect(isLessonAllowed(lesson, { band: 'band-6-8', openedRestricted })).toBe(false);
+    expect(isLessonAllowed(lesson, { band: 'band-13-17', openedRestricted })).toBe(false);
   });
 
   it('blocks direct address, replay, search, and completed views for restricted or hidden lessons', () => {

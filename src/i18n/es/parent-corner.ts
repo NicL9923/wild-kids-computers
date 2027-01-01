@@ -173,11 +173,10 @@ export const translations = defineTranslations('es', strings, {
     text: 'Activa esto para mostrar todos los juegos abiertos desde el inicio en lugar de empezar con un estante inicial de diez juegos.',
   },
 
-  growingUpTitle: { text: 'Lecciones sobre crecer' },
+  growingUpTitle: { text: 'Lecciones sobre el cuerpo y crecer' },
   growingUpAbout: {
-    text: 'Lecciones claras y reales sobre cómo cambia el cuerpo al crecer. Quedan apagadas hasta que un adulto lea el texto completo y active cada lección para un perfil. Apagarlas funciona de inmediato.',
+    text: 'Lecciones claras y reales que nombran las partes privadas, explican las visitas al médico y, para mayores, tratan la pubertad, el sistema reproductor y cómo empieza un embarazo. Cada una queda apagada hasta que un adulto lea su texto completo y la active para un perfil. Apagarlas funciona de inmediato.',
   },
-  growingUpOpensFrom: { text: 'Estas lecciones se abren a partir de' },
   growingUpStateOff: { text: 'Apagada para este perfil. Lee la lección completa antes de activarla.' },
   growingUpStateOn: { text: 'Visible para este perfil. Puedes apagarla en cualquier momento.' },
   growingUpReadLesson: { text: 'Leer lección completa' },

@@ -204,6 +204,14 @@ function keepPull(text: string, phonemes: string): string {
 }
 
 /**
+ * Before the "d" of "deferens", the model says the "s" of espeak's "vas" as "vast", which two
+ * recognizers heard. The other dictionary way to say it ends in a "z", which runs into the "d".
+ */
+function keepVas(text: string, phonemes: string): string {
+  return /\bvas deferens\b/iu.test(text) ? phonemes.replace(/v([ˈˌ]?)æs(?= d)/u, 'v$1æz') : phonemes;
+}
+
+/**
  * Calls the system `espeak-ng` binary for Latin American Spanish (`es-419`) IPA phonemes.
  * The bundled npm `phonemizer` package ships an English-only build of espeak-ng, so Spanish
  * synthesis requires system `espeak-ng` (just as encoding requires system `ffmpeg`).
@@ -262,7 +270,7 @@ async function phonemesForPiece(piece: string, phonemize: Phonemize, lang: 'en' 
   if (lang === 'es') return toKokoroSpanishPhonemes((await phonemize(piece.replaceAll(LETTER_V, 'uve'))).trim());
   const raw = (await phonemize(piece)).trim();
   const phonemes = toKokoroPhonemes(raw);
-  return keepPull(piece, voiceSpokenZ(piece, keepOpeningI(piece, phonemes)));
+  return keepVas(piece, keepPull(piece, voiceSpokenZ(piece, keepOpeningI(piece, phonemes))));
 }
 
 /**

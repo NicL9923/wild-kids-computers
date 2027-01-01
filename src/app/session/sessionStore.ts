@@ -3,6 +3,7 @@ import { withDeadline } from '../../core/activityKit/deadline.ts';
 import type { MissedQuestion } from '../../core/activityKit/review.ts';
 import { type Cancel, systemScheduler, type Scheduler } from '../../core/activityKit/scheduler.ts';
 import { DEFAULT_BAND, type Band } from '../../core/bands.ts';
+import { openedLessonsFor } from '../../core/curriculum/openedLessons.ts';
 import {
   BridgeError,
   isBridgeError,
@@ -458,6 +459,11 @@ interface EarlyUpdate<T> {
   apply(current: T): T;
 }
 
+/** Corrects a saved value as it loads. Returns the same value when nothing is wrong. A method, as in `EarlyUpdate`. */
+interface Mender<T> {
+  mend(saved: T): T;
+}
+
 /** Lifecycle of one saved document cell: never both loaded and unreadable. */
 type CellPhase = 'loading' | 'unreadable' | 'loaded';
 
@@ -483,11 +489,17 @@ class Cell<T> {
   readonly spec: DocumentSpec<T>;
   /** The app cannot go on without the saved value: defaults would hide or overwrite it. */
   readonly required: boolean;
+  private readonly mender: Mender<T> | undefined;
 
-  constructor(name: DocumentName, spec: DocumentSpec<T>, required = false) {
+  constructor(
+    name: DocumentName,
+    spec: DocumentSpec<T>,
+    { required = false, mender }: { readonly required?: boolean; readonly mender?: Mender<T> | undefined } = {},
+  ) {
     this.name = name;
     this.spec = spec;
     this.required = required;
+    this.mender = mender;
     this.value = spec.defaults();
     this.ready = new Promise((resolve) => {
       this.markReady = resolve;
@@ -515,7 +527,7 @@ class Cell<T> {
   /** Commits a successful read. No-op if the cell is already loaded. */
   finishLoad(value: T): boolean {
     if (this.phase === 'loaded') return false;
-    this.value = value;
+    this.value = this.mender === undefined ? value : this.mender.mend(value);
     this.phase = 'loaded';
     this.markReady();
     return true;
@@ -570,6 +582,13 @@ function isUnreadable({ settings, progress }: OpenProfile): boolean {
   return settings.unreadable || progress.unreadable;
 }
 
+/** Turns off the lessons a grown-up opened that were not made for this age. */
+function closeOutgrownLessons(settings: Settings, band: Band | undefined): Settings {
+  if (band === undefined) return settings;
+  const kept = openedLessonsFor(settings.openedRestricted, band);
+  return kept === settings.openedRestricted ? settings : { ...settings, openedRestricted: [...kept] };
+}
+
 function activityEntries(profile: OpenProfile | null): Record<string, ActivityStateEntry> {
   const entries: Record<string, ActivityStateEntry> = {};
   for (const [activityId, cell] of profile?.activityStates ?? []) {
@@ -620,8 +639,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const listeners = new Set<() => void>();
   // Defaults in place of either would hide the children's profiles, and the next write would
   // replace them, so the app waits for both.
-  const app = new Cell(documentNames.app, appDocument, true);
-  const profiles = new Cell(documentNames.profiles, profilesDocument, true);
+  const app = new Cell(documentNames.app, appDocument, { required: true });
+  const profiles = new Cell(documentNames.profiles, profilesDocument, { required: true });
   /** Profiles removed from the list this session. Their pictures take no more changes. */
   const removed = new Set<string>();
   /**
@@ -807,7 +826,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (result.status === 'reset' || result.status === 'restored') {
       loadProblems = [...loadProblems, { document: cell.name, status: result.status, problem: result.problem ?? '' }];
     }
-    if (result.status === 'migrated' || result.status === 'restored') queueWrite(cell);
+    const mended = cell.value !== result.value;
+    if (mended || result.status === 'migrated' || result.status === 'restored') queueWrite(cell);
     emit();
   }
 
@@ -841,12 +861,26 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
    * queued and has not failed to read, that cell is the truth, so it is used again; otherwise a
    * new cell reads the file.
    */
-  function openCell<T>(name: DocumentName, spec: DocumentSpec<T>): Cell<T> {
+  function openCell<T>(name: DocumentName, spec: DocumentSpec<T>, mender?: Mender<T>): Cell<T> {
     const kept = unsaved.get(name) ?? busyCells.get(name);
     if (kept !== undefined && !kept.unreadable && isCellOf(kept, spec)) return kept;
-    const cell = new Cell(name, spec);
+    const cell = new Cell(name, spec, { mender });
     load(cell);
     return cell;
+  }
+
+  function bandOf(profileId: string): Band | undefined {
+    return profiles.value.profiles.find((p) => p.id === profileId)?.band;
+  }
+
+  /**
+   * A child's settings. A change of age can reach the disk without the settings that go with it,
+   * such as when that write fails and the app closes, so opened lessons are checked on every load.
+   */
+  function openSettings(profileId: string): Cell<Settings> {
+    return openCell(documentNames.settings(profileId), settingsDocument, {
+      mend: (saved) => closeOutgrownLessons(saved, bandOf(profileId)),
+    });
   }
 
   /** The value changed: save it, and keep trying until it is on disk. */
@@ -963,7 +997,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (!cell.required && cell.unreadable) return;
     if (cell.loaded && cell.early.length === 0) {
       // Parsing first throws on a bad value before anything changes, and applies the schema's trims.
-      cell.value = cell.spec.schema.parse(applyUpdate(cell.value, update));
+      const next = applyUpdate(cell.value, update);
+      // An update that hands back the same value changed nothing, so there is nothing to write.
+      if (next === cell.value) return;
+      cell.value = cell.spec.schema.parse(next);
       queueWrite(cell);
       emit();
       return;
@@ -985,7 +1022,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       let changed = false;
       for (const early of cell.early.splice(0)) {
         try {
-          cell.value = cell.spec.schema.parse(early.apply(cell.value));
+          const next = early.apply(cell.value);
+          if (next === cell.value) continue;
+          cell.value = cell.spec.schema.parse(next);
           changed = true;
         } catch (error) {
           // A bad value can no longer throw to the caller, so it is logged as the bug it is.
@@ -1017,10 +1056,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   // ---- profiles ---------------------------------------------------------------------------
 
   function openProfile(profileId: string): OpenProfile {
-    const band = profiles.value.profiles.find((p) => p.id === profileId)?.band;
+    const band = bandOf(profileId);
     return {
       profileId,
-      settings: openCell(documentNames.settings(profileId), settingsDocument),
+      settings: openSettings(profileId),
       progress: openCell(documentNames.progress(profileId), progressDocumentForBand(band)),
       activityStates: new Map(),
       play: openCell(documentNames.play(profileId), playDocument),
@@ -1086,6 +1125,16 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       profile.play.value = { ...profile.play.value, day: today(), playedMs: 0, grantedMs: 0 };
       savePlay(profile, true);
     }
+  }
+
+  function updateSettingsFor(profileId: string, update: Update<Settings>): void {
+    if (!isListed(profileId)) return;
+    const held = heldProfile(profileId);
+    if (held !== null) {
+      updateSettingsOf(held, update);
+      return;
+    }
+    change(openSettings(profileId), update);
   }
 
   // ---- play time --------------------------------------------------------------------------
@@ -1185,6 +1234,14 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       removed.delete(id);
       emit();
       return { ok: true, value: created };
+    });
+  }
+
+  /** The folder may hold settings from when the child was another age. Opening them puts them right. */
+  function adoptProfile(id: string, profile: NewProfile): Promise<BridgeResult<Profile>> {
+    return addProfile(id, profile).then((added) => {
+      if (added.ok) openSettings(id);
+      return added;
     });
   }
 
@@ -1590,9 +1647,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     setKioskLock,
 
     createProfile,
-    adoptProfile: addProfile,
+    adoptProfile,
 
     updateProfile(profileId, update) {
+      const before = bandOf(profileId);
       change(profiles, (current) => {
         const index = current.profiles.findIndex((p) => p.id === profileId);
         const profile = current.profiles[index];
@@ -1601,6 +1659,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         const list = current.profiles.with(index, { ...next, id: profileId });
         return { ...current, profiles: list };
       });
+      const after = bandOf(profileId);
+      if (after === before) return;
+      // The saved list may not have been read since an earlier age, so a lesson must fit the age
+      // the child leaves too. Otherwise one left over from before would open at the new age. Both
+      // ages are fixed here, because another change may come before the settings load.
+      updateSettingsFor(profileId, (settings) => closeOutgrownLessons(closeOutgrownLessons(settings, before), after));
     },
 
     deleteProfile,
@@ -1615,19 +1679,11 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         await readInto(held.settings);
         return held.settings.loaded ? held.settings.value : null;
       }
-      const cell = openCell(documentNames.settings(profileId), settingsDocument);
+      const cell = openSettings(profileId);
       await readInto(cell);
       return cell.loaded ? cell.value : null;
     },
-    updateSettingsFor(profileId, update) {
-      if (!isListed(profileId)) return;
-      const held = heldProfile(profileId);
-      if (held !== null) {
-        updateSettingsOf(held, update);
-        return;
-      }
-      change(openCell(documentNames.settings(profileId), settingsDocument), update);
-    },
+    updateSettingsFor,
 
     progressOf: (activityId) => snapshot.progress.activities[activityId],
 

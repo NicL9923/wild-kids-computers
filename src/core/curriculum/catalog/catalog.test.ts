@@ -624,6 +624,20 @@ describe('field guide catalog', () => {
     }
   });
 
+  it('keeps every lesson that names genitals or explains reproduction off until a parent opens it', () => {
+    const sensitive =
+      /\b(penis|testicles?|scrotum|foreskin|vulva|vagina|vaginal|labia|clitoris|anus|uterus|cervix|endometrium|fallopian|ovar(y|ies)|ovulation|sperm|semen|seminal|prostate|epididymis|vas deferens|erections?|placenta|umbilical|amniotic|pregnan(t|cy))\b/i;
+    const gated = modules.flatMap((topic) => topic.lessons).filter((lesson) => lesson.parentOpens === true);
+    const open = modules.flatMap((topic) => topic.lessons).filter((lesson) => lesson.parentOpens !== true);
+    const wordsOf = (lesson: (typeof open)[number]) => JSON.stringify(lesson);
+
+    expect(open.filter((lesson) => sensitive.test(wordsOf(lesson))).map((lesson) => lesson.id)).toEqual([]);
+    // The pattern does find the lessons it is meant to guard.
+    expect(gated.filter((lesson) => sensitive.test(wordsOf(lesson))).length).toBeGreaterThanOrEqual(12);
+    // Growing ahead never lowers the age: each opens no earlier than the band it was written for.
+    expect(gated.filter((lesson) => lesson.restrictedTo !== lesson.band).map((lesson) => lesson.id)).toEqual([]);
+  });
+
   it('provides 2 to 4 teen (band-13-17) stepped lessons in money, careers, home-economics, practical-life, and health', () => {
     const teenTopics = ['money', 'careers', 'home-economics', 'practical-life', 'health'] as const;
     for (const topicId of teenTopics) {
@@ -641,25 +655,33 @@ describe('field guide catalog', () => {
 describe('body safety wording', () => {
   const lifeSkills = modules.find((topic) => topic.id === 'life-skills');
 
-  it.each(['body-safety-band-3-5', 'say-no-leave-tell-band-6-8', 'boundaries-and-help-band-9-12'])(
-    '%s says it is never the child’s fault, and never makes saying no or leaving the right answer',
-    (id) => {
-      const lesson = lifeSkills?.lessons.find((item) => item.id === id);
-      if (lesson === undefined) throw new Error(`No lesson ${id}.`);
-      expect(t(lesson.because)).toMatch(/you can (always )?tell.*never your fault/i);
-      const demands = (lesson.steps ?? []).flatMap((step) => {
-        // An order step would mark telling first as a miss.
-        if (step.kind === 'order') return ['order step'];
-        const lines = 'because' in step && step.because !== undefined ? [t(step.because)] : [];
-        const pushed = lines.filter((line) => /\bsay no, |right away/i.test(line));
-        // Nor may the right choice be one a frightened child could not make.
-        const right = step.kind === 'choose' ? step.choices[step.answer] : undefined;
-        if (right !== undefined && /^(leave|say no|run|get away)\b/i.test(t(right.label))) pushed.push(t(right.label));
-        return pushed;
-      });
-      expect(demands).toEqual([]);
-    },
-  );
+  it.each([
+    'body-safety-band-3-5',
+    'private-parts-band-3-5',
+    'doctor-checkup-band-3-5',
+    'say-no-leave-tell-band-6-8',
+    'private-parts-and-privacy-band-6-8',
+    'doctor-checkup-band-6-8',
+    'boundaries-and-help-band-9-12',
+    'body-privacy-band-9-12',
+    'checkups-and-exams-band-9-12',
+    'checkups-and-consent-band-13-17',
+  ])('%s says it is never the child’s fault, and never makes saying no or leaving the right answer', (id) => {
+    const lesson = lifeSkills?.lessons.find((item) => item.id === id);
+    if (lesson === undefined) throw new Error(`No lesson ${id}.`);
+    expect(t(lesson.because)).toMatch(/you can (always )?tell.*never your fault/i);
+    const demands = (lesson.steps ?? []).flatMap((step) => {
+      // An order step would mark telling first as a miss.
+      if (step.kind === 'order') return ['order step'];
+      const lines = 'because' in step && step.because !== undefined ? [t(step.because)] : [];
+      const pushed = lines.filter((line) => /\bsay no, |right away/i.test(line));
+      // Nor may the right choice be one a frightened child could not make.
+      const right = step.kind === 'choose' ? step.choices[step.answer] : undefined;
+      if (right !== undefined && /^(leave|say no|run|get away)\b/i.test(t(right.label))) pushed.push(t(right.label));
+      return pushed;
+    });
+    expect(demands).toEqual([]);
+  });
 });
 
 describe('authoring errors', () => {

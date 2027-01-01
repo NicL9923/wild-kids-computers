@@ -17,7 +17,7 @@ It is a current take on the idea behind GCompris and Tux Paint.
 
 ## Status
 
-The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 167 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. See [credits](CREDITS.md).
+The source tree includes the [Field guide](docs/curriculum.md) and an [iPhone and iPad app](docs/ios.md) that runs the same app as the desktop. The Field guide has 182 lessons and projects, 18 coloring pages, four interactive labs and a parent view. Progress stays on the device. See [credits](CREDITS.md).
 
 Installers for Linux, macOS, and Windows are on the [releases page](https://github.com/NicL9923/wild-kids-computers/releases).
 

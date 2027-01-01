@@ -778,5 +778,15 @@
     "speech": "You drew new pictures with the robot.",
     "heard": "You drew new pictures with a robot.",
     "why": "A reduced \"the\". Heard alone on a processor, the same recognizer hears \"the\"."
+  },
+  {
+    "speech": "city",
+    "heard": "Siri.",
+    "why": "A flapped \"t\", as Americans say it. The phoneme recognizer hears \"s e r iː\"."
+  },
+  {
+    "speech": "said",
+    "heard": "Sad.",
+    "why": "The phoneme recognizer hears \"s ɛ d\", which is \"said\"."
   }
 ]

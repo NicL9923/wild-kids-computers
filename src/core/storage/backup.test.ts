@@ -533,7 +533,6 @@ describe('backup compatibility with v1 and saved works in v2', () => {
         },
         { id: 'ok-game', area: 'early-learning', bands: ['band-6-8'] },
       ],
-      restrictedLessons: { 'anatomy-changes-band-9-12': 'band-9-12' },
     });
     const result = await target.restore(file);
     expect(result.added).toHaveLength(2);
