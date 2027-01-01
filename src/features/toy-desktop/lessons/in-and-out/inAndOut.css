@@ -238,3 +238,46 @@
     width: min(100%, 11rem);
   }
 }
+
+.io-every-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-container);
+  width: min(100%, 62rem);
+}
+
+.io-every-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--wk-space-item);
+}
+
+.io-every-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-unit);
+  min-width: calc(var(--wk-target-min) * 2.4);
+  min-height: calc(var(--wk-target-min) * 2.1);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  color: var(--wk-color-text);
+  font: inherit;
+  font-weight: var(--wk-font-weight-bold);
+  box-shadow: var(--wk-shadow-raised);
+  cursor: pointer;
+}
+
+.io-every-card[data-found='true'] {
+  border-color: var(--wk-color-success);
+  background: var(--wk-color-selected);
+  outline: var(--wk-border-width) solid var(--wk-color-success);
+  outline-offset: var(--wk-space-unit);
+}

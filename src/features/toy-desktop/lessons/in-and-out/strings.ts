@@ -45,4 +45,8 @@ export const strings = defineStrings('in-and-out', {
   warmupNudgeScreen: { text: 'Pressing a key shows a letter on the screen.' },
   warmupNudgeSpeaker: { text: 'Playing a song sends sound out of the speaker.' },
   warmupNudgePrinter: { text: 'Printing a picture sends paper out of the printer.' },
+  // Find every way (past levels).
+  findEveryIn: { text: 'Pick every part that sends things into the computer, then press I found them all.' },
+  findEveryOut: { text: 'Pick every part that brings things out of the computer, then press I found them all.' },
+  partsListLabel: { text: 'Computer parts', silent: 'decorative' },
 });

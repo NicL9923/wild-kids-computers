@@ -68,4 +68,19 @@ describe('meadow-food-chain generateLevel', () => {
     expect(MAX_DIFFICULTY).toBe(6);
     expect(MAX_PAST_DIFFICULTY).toBe(7);
   });
+
+  it('generates a valid Find the slip food chain on past level 7 with unambiguous distractors', () => {
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const level = generateLevel(seed, MAX_PAST_DIFFICULTY, 'band-9-12');
+      expect(level.slip).not.toBeNull();
+      const slip = level.slip;
+      if (slip === null) continue;
+      expect(slip.steps.length).toBe(level.links.length);
+      expect(slip.fixes.length).toBe(3);
+      expect(new Set(slip.fixes.map((f) => f.id)).size).toBe(3);
+      expect(slip.fixes.some((f) => f.id === slip.correctFixId)).toBe(true);
+      const slipStep = slip.steps.find((s) => s.id === slip.slipStepId);
+      expect(slipStep?.meta?.shown).not.toBe(slipStep?.meta?.fixed);
+    }
+  });
 });

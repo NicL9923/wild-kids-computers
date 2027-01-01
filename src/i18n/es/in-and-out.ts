@@ -42,4 +42,7 @@ export const translations = defineTranslations('es', strings, {
   warmupNudgeScreen: { text: 'Al presionar una tecla aparece una letra en la pantalla.' },
   warmupNudgeSpeaker: { text: 'Al reproducir una canción sale sonido de la bocina.' },
   warmupNudgePrinter: { text: 'Al imprimir una imagen sale papel de la impresora.' },
+  findEveryIn: { text: 'Elige cada parte que envía cosas a la computadora y luego presiona Ya encontré todos.' },
+  findEveryOut: { text: 'Elige cada parte que saca cosas de la computadora y luego presiona Ya encontré todos.' },
+  partsListLabel: { text: 'Partes de la computadora' },
 });

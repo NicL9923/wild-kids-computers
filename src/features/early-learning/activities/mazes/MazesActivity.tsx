@@ -1,7 +1,10 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useActivityKeys } from '../../../../activityShell/activityKeys.ts';
+import { CustomMazeMaker, ModeSwitchBar } from '../../../../activityShell/deeper/index.ts';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
+import type { SavedGridMazesState } from '../../../../core/activityKit/deeper/gridMaze.ts';
+import { isBandAtLeast } from '../../../../core/bands.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { keyOf, neighbor, OPEN, straightRun, waysFrom, type Cell, type Direction, type MazeLevel } from './level.ts';
@@ -30,7 +33,9 @@ const UNIT = 100;
  * Moves can come faster than the screen draws, so every handler reads and writes the place, the
  * bumps, and the arrival in one live record, never the values of the last render.
  */
-export default function MazesActivity({ level, kit }: ActivityProps<MazeLevel>) {
+export default function MazesActivity({ level, band, kit }: ActivityProps<MazeLevel, SavedGridMazesState>) {
+  const canMake = isBandAtLeast(band, 'band-6-8');
+  const [mode, setMode] = useState<'play' | 'make'>('play');
   const [at, setAt] = useState<Cell>(level.start);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([keyOf(level.start)]));
   const [bumps, setBumps] = useState(0);
@@ -40,6 +45,11 @@ export default function MazesActivity({ level, kit }: ActivityProps<MazeLevel>) 
   const critter = useRef<HTMLDivElement>(null);
   const helpedAt = useRef<string | null>(null);
   const live = useRef({ at, bumps, arrived });
+
+  const switchMode = (next: 'play' | 'make'): void => {
+    setMode(next);
+    if (next === 'play') kit.setInstruction(strings.instruction);
+  };
 
   const nextStep = waysFrom(level.cells, at).get(keyOf(level.goal))?.[0] ?? null;
   const nextCell = nextStep === null ? null : neighbor(at, nextStep, level.columns, level.rows);
@@ -76,6 +86,7 @@ export default function MazesActivity({ level, kit }: ActivityProps<MazeLevel>) 
   }
 
   useActivityKeys(kit, (event) => {
+    if (mode !== 'play') return;
     const direction = KEY_DIRECTIONS[event.key];
     const { at: from, arrived: done } = live.current;
     if (direction === undefined || done || event.repeat) return;
@@ -85,6 +96,21 @@ export default function MazesActivity({ level, kit }: ActivityProps<MazeLevel>) 
     if (run === null) bump(undefined);
     else walk(run);
   });
+
+  if (canMake && mode === 'make') {
+    return (
+      <div className='mz-stage mz-stage-make'>
+        <CustomMazeMaker
+          columns={isBandAtLeast(band, 'band-9-12') ? 6 : 5}
+          rows={4}
+          critter='rabbit'
+          snack='carrot'
+          kit={kit}
+          header={<ModeSwitchBar mode={mode} onChange={switchMode} />}
+        />
+      </div>
+    );
+  }
 
   /** The cell under a point in window coordinates, or null off the board. */
   function cellAt(clientX: number, clientY: number): Cell | null {
@@ -119,7 +145,12 @@ export default function MazesActivity({ level, kit }: ActivityProps<MazeLevel>) 
   });
 
   return (
-    <div className='mz-stage'>
+    <div className='mz-stage' data-with-mode={canMake}>
+      {canMake && (
+        <div className='mz-mode-row'>
+          <ModeSwitchBar mode={mode} onChange={switchMode} />
+        </div>
+      )}
       <div className='mz-board-area'>
         <div
           ref={board}

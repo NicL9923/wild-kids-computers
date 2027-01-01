@@ -1,0 +1,73 @@
+.fss-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  padding: var(--wk-space-item) var(--wk-space-container) var(--wk-space-container);
+  box-sizing: border-box;
+}
+
+.fss-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-item);
+  max-width: 820px;
+}
+
+.fss-card {
+  display: grid;
+  place-items: center;
+  width: calc(var(--wk-target-min) * 2.1);
+  height: calc(var(--wk-target-min) * 2.1);
+  padding: var(--wk-space-item);
+  border: var(--wk-border-width) solid var(--wk-color-border);
+  border-radius: var(--wk-radius-card);
+  background: var(--wk-color-surface);
+  box-shadow: 0 var(--wk-press-depth) 0 var(--wk-color-secondary-base);
+  cursor: pointer;
+}
+
+.fss-card:hover:not(:disabled) {
+  background: var(--wk-color-selected);
+}
+
+.fss-card[data-found='true'] {
+  border-color: var(--wk-color-success);
+  background: var(--wk-color-selected);
+  outline: var(--wk-border-width) solid var(--wk-color-success);
+  outline-offset: var(--wk-space-unit);
+}
+
+.fss-card[data-lit='true'] {
+  border-color: var(--wk-color-primary);
+  background: var(--wk-color-selected);
+  outline: var(--wk-focus-width) dashed var(--wk-color-primary);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fss-card:focus-visible {
+  outline: var(--wk-focus-width) solid var(--wk-color-focus);
+  outline-offset: var(--wk-focus-offset);
+}
+
+.fss-svg {
+  width: 84%;
+  height: 84%;
+}
+
+.fss-shape {
+  fill: var(--wk-color-selected);
+  stroke: var(--wk-color-primary-base);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.fss-card[data-found='true'] .fss-shape {
+  fill: var(--wk-color-surface);
+  stroke: var(--wk-color-success);
+}

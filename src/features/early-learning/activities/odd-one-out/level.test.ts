@@ -7,6 +7,7 @@ import {
   groupsFor,
   ITEM_COLORS,
   MAX_DIFFICULTY,
+  MAX_PAST_DIFFICULTY,
   TIERS,
   type GroupId,
   type MainColor,
@@ -192,7 +193,27 @@ describe('generateLevel', () => {
     expect(groupsFor({ items: 6, distance: 'far' })).toContain('bugs');
   });
 
-  it.each([0, MAX_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
-    expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 6, not/);
+  it.each([0, MAX_PAST_DIFFICULTY + 1, 1.5])('rejects difficulty %s', (difficulty) => {
+    expect(() => generateLevel(1, difficulty, 'band-3-5')).toThrow(/difficulty 1 to 8, not/);
+  });
+
+  it('generates fair Find every way rounds on past levels 7 and 8', () => {
+    for (const difficulty of [7, 8]) {
+      const expectedMatches = difficulty === 7 ? 3 : 4;
+      for (const seed of SEEDS.slice(0, 30)) {
+        const level = generateLevel(seed, difficulty, 'band-6-8');
+        expect(level.mode).toBe('find-every');
+        expect(level.matching).toHaveLength(expectedMatches);
+        expect(level.items).toHaveLength(expectedMatches * 2);
+        expect(new Set(level.items).size).toBe(level.items.length);
+        for (const match of level.matching) {
+          expect(GROUPS[level.group].members).toContain(match);
+        }
+        const nonMatches = level.items.filter((item) => !level.matching.includes(item));
+        for (const other of nonMatches) {
+          expect(GROUPS[level.group].members).not.toContain(other);
+        }
+      }
+    }
   });
 });

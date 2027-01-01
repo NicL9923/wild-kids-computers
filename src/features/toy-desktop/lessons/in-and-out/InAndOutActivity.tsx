@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCarry } from '../../../../activityShell/carry/useCarry.ts';
-import type { ActivityProps } from '../../../../activityShell/kit.ts';
+import { FindEveryWayControls, useFindEveryWay } from '../../../../activityShell/deeper/index.ts';
+import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import { afterSpeech } from '../harness/afterSpeech.ts';
@@ -68,9 +69,65 @@ const BIN_LABELS: Readonly<Record<Direction, SpokenHandle>> = {
 
 /**
  * First follows an action from input to output on a small diagram, then sorts computer parts into
- * Goes in, Comes out, and (on the top level) Does both using useCarry.
+ * Goes in, Comes out, and (on level 5) Does both using useCarry. Past levels 6 and 7 use Find
+ * every way to pick every input part or every output part.
  */
 export default function InAndOutActivity({ level, kit }: ActivityProps<InOutLevel>) {
+  if (level.mode === 'find-every') {
+    return <FindEveryIoView level={level} kit={kit} />;
+  }
+  return <SortIoView level={level} kit={kit} />;
+}
+
+function FindEveryIoView({ level, kit }: { level: InOutLevel; kit: ActivityKit }) {
+  const prompt = level.targetDirection === 'in' ? strings.findEveryIn : strings.findEveryOut;
+  useEffect(() => {
+    kit.setInstruction(prompt);
+  }, [kit, prompt]);
+
+  const expectedIds = level.cards.filter((card) => card.answer === level.targetDirection).map((card) => card.id);
+  const ctrl = useFindEveryWay<IoPartId>(kit, {
+    expectedIds,
+    onFoundSay: (id) => WHY_WRONG[id],
+    onInvalidSay: (id) => WHY_WRONG[id],
+  });
+
+  return (
+    <div className='io-stage'>
+      <div className='io-every-layout'>
+        <section className='io-every-grid' aria-label={t(strings.partsListLabel)}>
+          {level.cards.map((card) => {
+            const found = ctrl.state.foundIds.includes(card.id);
+            const lit = ctrl.state.revealedId === card.id;
+            return (
+              <button
+                key={card.id}
+                type='button'
+                className='io-every-card'
+                data-io-choice={card.id}
+                data-found={found}
+                data-highlight={lit}
+                aria-pressed={found}
+                aria-label={t(PART_NAMES[card.id])}
+                onPointerEnter={() => void kit.speakLabel(PART_NAMES[card.id])}
+                onFocus={() => void kit.speakLabel(PART_NAMES[card.id])}
+                onClick={(event) => ctrl.submitWay(card.id, event.currentTarget)}
+              >
+                <span className='io-part-art'>
+                  <IoPartArt part={card.id} />
+                </span>
+                <span className='io-label'>{t(PART_NAMES[card.id])}</span>
+              </button>
+            );
+          })}
+        </section>
+        <FindEveryWayControls controller={ctrl} />
+      </div>
+    </div>
+  );
+}
+
+function SortIoView({ level, kit }: { level: InOutLevel; kit: ActivityKit }) {
   const [phase, setPhase] = useState<'warmup' | 'sort' | 'done'>('warmup');
   const [warmupSolved, setWarmupSolved] = useState(false);
   const [sortedCount, setSortedCount] = useState(0);

@@ -24,7 +24,7 @@ jobs:
       matrix:
         # Keep on one line so tools/workflows.test.ts can parse the matrix list.
         # oxfmt-ignore
-        scope: [core-engine, core-platform, core-storage, features-computer-skills, features-early-learning-a-m, features-early-learning-n-z, features-robot-painter, features-toy-desktop-lessons, features-toy-desktop-model-core, features-toy-desktop-model-apps, storage]
+        scope: [core-engine, core-platform, core-storage, features-computer-skills, features-early-learning-a-m, features-early-learning-n-z, features-life-prep, features-robot-painter, features-toy-desktop-lessons, features-toy-desktop-model-core, features-toy-desktop-model-apps, storage]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

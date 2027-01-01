@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FindTheSlipStage, useFindTheSlip } from '../../../../activityShell/deeper/index.ts';
 import type { ActivityKit, ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
@@ -31,11 +32,56 @@ function predictOption(id: ChainId, key: PredictKey): SpokenHandle {
 export default function MeadowFoodChainActivity({ level, kit }: ActivityProps<FoodChainLevel>) {
   const [phase, setPhase] = useState<'build' | 'predict'>('build');
 
+  if (level.slip !== null) {
+    return <FoodChainSlipView slip={level.slip} kit={kit} />;
+  }
+
   if (phase === 'predict') {
     return <PredictStep level={level} kit={kit} />;
   }
 
   return <BuildStep level={level} kit={kit} onBuilt={() => setPhase('predict')} />;
+}
+
+function FoodChainSlipView({ slip, kit }: { slip: NonNullable<FoodChainLevel['slip']>; kit: ActivityKit }) {
+  useEffect(() => {
+    kit.setInstruction(strings.slipInstruction);
+  }, [kit]);
+
+  const ctrl = useFindTheSlip(kit, {
+    puzzle: slip,
+    onFixedSay: strings.slipFixedWhy,
+  });
+
+  return (
+    <FindTheSlipStage
+      puzzle={slip}
+      controller={ctrl}
+      kit={kit}
+      prompt={strings.slipPrompt}
+      layout='row'
+      stepSpokenLabel={(step) => emojiNames[step.meta?.shown ?? 'clover']}
+      fixSpokenLabel={(fix) => emojiNames[fix.meta?.organism ?? 'clover']}
+      renderStep={(step, fixed) => {
+        const id = fixed ? (step.meta?.fixed ?? 'clover') : (step.meta?.shown ?? 'clover');
+        return (
+          <span className='fc-placed'>
+            <Emoji id={id} className='fc-summary-emoji' decorative />
+            <span className='fc-card-name'>{t(emojiNames[id])}</span>
+          </span>
+        );
+      }}
+      renderFix={(fix) => {
+        const id = fix.meta?.organism ?? 'clover';
+        return (
+          <span className='fc-placed'>
+            <Emoji id={id} className='fc-summary-emoji' decorative />
+            <span className='fc-card-name'>{t(emojiNames[id])}</span>
+          </span>
+        );
+      }}
+    />
+  );
 }
 
 const slotId = (index: number) => `slot-${String(index)}`;

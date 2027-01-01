@@ -6,6 +6,7 @@ import { canonicalDrawing } from './engine/drawing.ts';
 import type { RobotState } from './engine/interpreter.ts';
 import { PEN_COLORS, toDraft, type BlockDraft, type PenColor, type Program } from './engine/program.ts';
 import { arrows, checkFit, colors, type ToolboxItem } from './engine/toolbox.ts';
+import { savedRobotPuzzlesSchema } from './engine/customRobotPuzzle.ts';
 import { validateProgram } from './engine/validate.ts';
 
 /**
@@ -50,11 +51,18 @@ function keepGood<T>(entry: z.ZodType<T>) {
   );
 }
 
-export const robotWorkSchema = z.object({ programs: keepGood(program), walks: keepGood(walk) });
+export const robotWorkSchema = z.object({
+  programs: keepGood(program),
+  walks: keepGood(walk),
+  customPuzzles: savedRobotPuzzlesSchema.optional(),
+});
 
 export type RobotWork = z.output<typeof robotWorkSchema>;
 
-export const emptyRobotWork = (): RobotWork => ({ programs: {}, walks: {} });
+export const emptyRobotWork = (): RobotWork => ({
+  programs: {},
+  walks: {},
+});
 
 /** Free play keeps a program for each band, since each band has its own blocks and paper. */
 export const freeKey = (band: Band): string => `free:${band}`;

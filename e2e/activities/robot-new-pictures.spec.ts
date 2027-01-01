@@ -49,3 +49,12 @@ forEachBand(activity.bands, (band) => {
     await saveBandScreenshot(page, band, activity.id, 'solved');
   });
 });
+
+test('Find the slip mode in coding spots and fixes a robot step slip', async () => {
+  launched = await openRobot({ activity: activity.id, band: 'band-6-8', seed: 1001 });
+  const { page } = launched;
+  await page.locator('[data-deeper-mode="make"]').click();
+  await expect(page.locator('[data-deeper="find-the-slip"]')).toBeVisible();
+  await saveBandScreenshot(page, 'band-6-8', `${activity.id}-slip`);
+  await expectAccessible(page);
+});
