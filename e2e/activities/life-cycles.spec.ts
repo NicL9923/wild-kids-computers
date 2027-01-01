@@ -69,7 +69,8 @@ forEachBand(activity.bands, (band) => {
     } else {
       await page.locator(`[data-choice="${COMPARE_ANSWER}"]`).click();
       await expect(page.locator(`[data-choice="${COMPARE_ANSWER}"]`)).toHaveAttribute('data-answer', 'true');
-      await expect.poll(() => spokenIds(page)).toContain(feedback.thatsIt.id);
+      // The reason is said first, and its clip can be longer than the usual wait.
+      await expect.poll(() => spokenIds(page), { timeout: 15_000 }).toContain(feedback.thatsIt.id);
     }
     await expectRoundShows(page, secondLevel(activity, SEED, min, band));
   });

@@ -32,7 +32,12 @@ describe('seed pods with a finger', () => {
 
   it('says tap', () => {
     const { fake } = show();
-    expect(fake.calls).toContainEqual({ call: 'instruction', ids: [strings.tapInstruction.id], speak: true });
+    expect(fake.calls).toContainEqual({
+      call: 'instruction',
+      ids: [strings.tapInstruction.id],
+      shown: [strings.tapInstruction.id],
+      speak: true,
+    });
   });
 
   it('pops every pod with taps that wobble, which a browser does not turn into clicks', () => {
@@ -71,6 +76,7 @@ describe('seed pods with a mouse', () => {
     expect(first.fake.calls).toContainEqual({
       call: 'instruction',
       ids: [strings.instruction.id, strings.clickHow.id],
+      shown: [strings.instruction.id],
       speak: true,
     });
     cleanup();

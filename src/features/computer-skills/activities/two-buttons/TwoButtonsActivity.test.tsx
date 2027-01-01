@@ -69,6 +69,7 @@ describe('two buttons with a finger', () => {
     expect(shown.fake.calls).toContainEqual({
       call: 'instruction',
       ids: [strings.tapInstruction.id, strings.holdTip.id],
+      shown: [strings.tapInstruction.id],
       speak: true,
     });
     expect(shown.view.container.textContent).not.toMatch(/click the/i);
