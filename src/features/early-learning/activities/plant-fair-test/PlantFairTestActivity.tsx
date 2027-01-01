@@ -5,6 +5,7 @@ import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { afterSpeech } from '../../../toy-desktop/lessons/harness/afterSpeech.ts';
 import { evaluateSetup, type PlantFairTestLevel } from './level.ts';
 import { PlantPotArt } from './PlantPotArt.tsx';
 import './plantFairTest.css';
@@ -67,10 +68,13 @@ function evalOption(id: EvalScenarioId, key: ChoiceKey): SpokenHandle {
   return strings[`${id}-${key}`];
 }
 
+export const PHASE_PAUSE_MS = 1200;
+
 function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
   const scenario = runScenarioById(level.scenarioId);
   const question = strings[`${level.scenarioId}-q`];
   const [phase, setPhase] = useState<'setup' | 'predict' | 'conclude'>('setup');
+  const [advancing, setAdvancing] = useState(false);
   const [plantB, setPlantB] = useState<PlantSettings>(level.initialB);
   const [misses, setMisses] = useState(0);
   const [tip, setTip] = useState<SpokenHandle | null>(null);
@@ -92,6 +96,7 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
       : null;
 
   function toggleVar(variable: VariableId): void {
+    if (phase !== 'setup' || advancing) return;
     const next = { ...plantB, [variable]: !plantB[variable] };
     setPlantB(next);
     setTip(null);
@@ -100,11 +105,16 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
   }
 
   function checkSetup(element: HTMLElement): void {
+    if (phase !== 'setup' || advancing) return;
     const verdict = evaluateSetup(level.plantA, plantB, level.variables, scenario.testVar);
     if (verdict === 'fair') {
+      setAdvancing(true);
       kit.feedback.correct({ at: element });
-      void kit.speak(strings.fairSetupOk);
-      setPhase('predict');
+      kit.setInstruction([strings.fairSetupOk], { speak: false });
+      afterSpeech(kit, strings.fairSetupOk, PHASE_PAUSE_MS, () => {
+        setAdvancing(false);
+        setPhase('predict');
+      });
       return;
     }
     const nextMisses = misses + 1;
@@ -121,10 +131,15 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
   }
 
   function choosePrediction(key: PredictionKey): void {
+    if (phase !== 'predict' || advancing) return;
+    setAdvancing(true);
     setPrediction(key);
     kit.play('tap');
-    void kit.speak(strings.predictionHeard);
-    setPhase('conclude');
+    kit.setInstruction([strings.predictionHeard], { speak: false });
+    afterSpeech(kit, strings.predictionHeard, PHASE_PAUSE_MS, () => {
+      setAdvancing(false);
+      setPhase('conclude');
+    });
   }
 
   if (phase === 'conclude') {
@@ -132,7 +147,7 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
   }
 
   return (
-    <div className='pft-stage' data-phase={phase}>
+    <div className='pft-stage' data-phase={phase} data-resting={advancing}>
       <div className='pft-layout'>
         <p className='pft-question'>{t(question)}</p>
 
@@ -165,8 +180,8 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
                   className='pft-toggle'
                   data-toggle={variable}
                   data-value={String(plantB[variable])}
-                  data-hint={phase === 'setup' && hintVar === variable}
-                  disabled={phase !== 'setup'}
+                  data-hint={phase === 'setup' && !advancing && hintVar === variable}
+                  disabled={phase !== 'setup' || advancing}
                   onClick={() => toggleVar(variable)}
                 >
                   <span>{t(VAR_LABELS[variable])}</span>
@@ -184,6 +199,7 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
               type='button'
               className='pft-run-btn'
               data-action='run-test'
+              disabled={advancing}
               onClick={(event) => checkSetup(event.currentTarget)}
             >
               {t(strings.runTest)}
@@ -197,6 +213,7 @@ function RunView({ level, kit }: { level: RunLevel; kit: ActivityKit }) {
                 type='button'
                 className='pft-pred-btn'
                 data-predict={item.key}
+                disabled={advancing}
                 onPointerEnter={() => void kit.speakLabel(item.handle)}
                 onFocus={() => void kit.speakLabel(item.handle)}
                 onClick={() => choosePrediction(item.key)}

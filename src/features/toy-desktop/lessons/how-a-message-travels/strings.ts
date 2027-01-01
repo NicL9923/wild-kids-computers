@@ -14,6 +14,9 @@ export const strings = defineStrings('how-a-message-travels', {
   rebuildInstruction: {
     text: 'The packets arrived out of order. Put each numbered packet into its matching slot to rebuild the picture.',
   },
+  rebuildInstructionInOrder: {
+    text: 'All the packets arrived. Put each numbered packet into its matching slot to rebuild the picture.',
+  },
   windowTitle: { text: 'Packet simulator', silent: 'decorative' },
   senderLabel: { text: 'Sender', silent: 'decorative' },
   receiverLabel: { text: 'Receiver', silent: 'decorative' },
@@ -40,6 +43,9 @@ export const strings = defineStrings('how-a-message-travels', {
   slotMismatchNudge: { text: 'Match the packet number to the same slot number.' },
   rebuiltSuccess: {
     text: 'The packets took different routes and arrived out of order, yet their numbers rebuilt your picture.',
+  },
+  rebuiltSuccessInOrder: {
+    text: 'The packets took different routes and their numbers rebuilt your picture.',
   },
   finishLine: { text: 'You split a picture into packets, routed them around trouble, and rebuilt it.' },
   togetherLine: {

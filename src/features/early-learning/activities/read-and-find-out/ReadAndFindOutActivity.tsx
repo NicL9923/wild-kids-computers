@@ -4,6 +4,7 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { useSpeakHighlight } from '../../useSpeakHighlight.ts';
 import { ANSWER, type AnswerKey, type ReadLevel } from './level.ts';
 import { PASSAGE_PICTURES, type PassageId } from './passages.ts';
 import './readAndFindOut.css';
@@ -148,11 +149,13 @@ export default function ReadAndFindOutActivity({ level, kit }: ActivityProps<Rea
   const questions = questionsOf(level);
   const picture = PASSAGE_PICTURES[level.passage];
   const [part, setPart] = useState(0);
-  const [reading, setReading] = useState<number | null>(null);
+  const reader = useSpeakHighlight(kit);
+  const reading = reader.active;
   const current = questions[part];
   if (current === undefined) throw new Error(`Read and find out has no question ${String(part)}.`);
 
   function handleNext(): void {
+    reader.clear();
     if (part + 1 < questions.length) {
       setPart(part + 1);
       return;
@@ -209,7 +212,7 @@ export default function ReadAndFindOutActivity({ level, kit }: ActivityProps<Rea
         total={questions.length}
         readLabel={level.kind === 'debate' ? strings.readBothAloud : strings.readAloud}
         kit={kit}
-        onRead={() => void kit.speakSequence(parts.single, setReading)}
+        onRead={() => void reader.speak(parts.single, (index) => index)}
         onNext={handleNext}
       />
     </div>

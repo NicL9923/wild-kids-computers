@@ -11,7 +11,9 @@ import { strings } from './strings.ts';
 
 function questionFor(level: InsuranceLevel): SpokenHandle {
   if (level.mode === 'match-type') return strings[`risk-${level.policyType}`];
-  if (level.mode === 'annual-compare') return strings.qAnnualCompare;
+  if (level.mode === 'annual-compare') {
+    return level.annualCompare?.hasClaim === false ? strings.qAnnualCompareNoClaim : strings.qAnnualCompare;
+  }
   return strings.qInsurerPays;
 }
 
@@ -89,10 +91,12 @@ export default function WhatInsuranceDoesActivity({ level, kit }: ActivityProps<
         <div className='lp-doc-head'>
           <div className='lp-doc-title-row'>
             {shieldEmblem}
-            <h2 className='lp-doc-title'>{t(strings.docTitle)}</h2>
+            <h2 className='lp-doc-title'>{t(strings[`type-${level.policyType}`])}</h2>
           </div>
           <p className='lp-doc-sub'>
-            {withParen(t(strings['claim-auto-crash']), formatDollars(level.annualCompare.claimLossCents))}
+            {level.annualCompare.hasClaim && level.scenarioId !== null
+              ? withParen(t(strings[level.scenarioId]), formatDollars(level.annualCompare.claimLossCents))
+              : t(strings.annualNoClaim)}
           </p>
         </div>
         <div className='lp-compare-grid'>

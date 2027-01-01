@@ -4,8 +4,9 @@ import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts'
 import { feedback } from '../../../../core/strings/shared/index.ts';
 import '../../choice/choice.css';
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
-import { TRIES_BEFORE_HINT } from '../../choice/rules.ts';
+import { ANSWER_PAUSE_MS, TRIES_BEFORE_HINT } from '../../choice/rules.ts';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
+import { afterSpeech } from '../../../toy-desktop/lessons/harness/afterSpeech.ts';
 import { Blank } from '../../math/Blank.tsx';
 import '../../math/math.css';
 import { formatInteger, integerItems, sayInteger } from '../../math/sayNumber.ts';
@@ -17,6 +18,7 @@ import { strings } from './strings.ts';
 function WholeRound({ level, kit }: { level: WholeRectLevel; kit: ActivityProps<SplitRectLevel>['kit'] }) {
   const needsPart = level.missingCellIndex !== null;
   const [partSolved, setPartSolved] = useState(!needsPart);
+  const [partAdvancing, setPartAdvancing] = useState(false);
   const [partTried, setPartTried] = useState<ReadonlySet<number>>(() => new Set());
   const missingCell = level.missingCellIndex === null ? null : (level.cells[level.missingCellIndex] ?? null);
 
@@ -49,17 +51,22 @@ function WholeRound({ level, kit }: { level: WholeRectLevel; kit: ActivityProps<
   }, [kit, partSolved]);
 
   function pickPart(value: number, element: HTMLElement): void {
-    if (missingCell === null || partSolved || partTried.has(value)) return;
+    if (missingCell === null || partSolved || partAdvancing || partTried.has(value)) return;
     if (value === missingCell.product) {
-      setPartSolved(true);
+      setPartAdvancing(true);
       kit.feedback.correct({ at: element });
-      void kit.speakSequence([
+      const equation = [
         ...sayInteger(missingCell.rowPart),
         math.times,
         ...sayInteger(missingCell.colPart),
         math.equals,
         ...sayInteger(missingCell.product),
-      ]);
+      ];
+      kit.setInstruction(equation, { speak: false });
+      afterSpeech(kit, equation, ANSWER_PAUSE_MS, () => {
+        setPartAdvancing(false);
+        setPartSolved(true);
+      });
       return;
     }
     const next = new Set(partTried).add(value);
@@ -122,7 +129,7 @@ function WholeRound({ level, kit }: { level: WholeRectLevel; kit: ActivityProps<
               {level.colParts.map((colPart, cIdx) => {
                 const idx = rIdx * level.colParts.length + cIdx;
                 const cell = level.cells[idx];
-                const isMissing = idx === level.missingCellIndex && !partSolved;
+                const isMissing = idx === level.missingCellIndex && !partSolved && !partAdvancing;
                 return (
                   <div key={cIdx} className='sr-box' data-missing={isMissing} data-tone={idx % 4}>
                     <span className='sr-box-expr'>
@@ -156,7 +163,7 @@ function WholeRound({ level, kit }: { level: WholeRectLevel; kit: ActivityProps<
                 data-part-choice={value}
                 data-part-tried={tried}
                 data-hint={partHinted && value === missingCell.product}
-                disabled={tried}
+                disabled={tried || partAdvancing}
                 onPointerEnter={() => void kit.speakLabel(sayInteger(value))}
                 onFocus={() => void kit.speakLabel(sayInteger(value))}
                 onClick={(event) => pickPart(value, event.currentTarget)}

@@ -59,6 +59,8 @@ export const translations = defineTranslations('es', strings, {
   downloadPenguins: { text: 'Guarda la nota de Pingüinos en Descargas.' },
   downloadWhales: { text: 'Guarda la nota de Ballenas en Descargas.' },
 
+  openVideos: { text: 'Haz clic en el enlace a Videos.' },
+  openVideosTouch: { text: 'Toca el enlace a Videos.' },
   feedTapAnimals: { text: 'Toca dos videos de Animales y mira cómo se reduce la lista de sugerencias.' },
   feedTapSpace: { text: 'Toca dos videos de Espacio y mira cómo se reduce la lista de sugerencias.' },
   feedTapCrafts: { text: 'Toca dos videos de Manualidades y mira cómo se reduce la lista de sugerencias.' },

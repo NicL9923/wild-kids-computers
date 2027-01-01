@@ -14,6 +14,9 @@ export const translations = defineTranslations('es', strings, {
   rebuildInstruction: {
     text: 'Los paquetes llegaron en desorden. Pon cada paquete numerado en su espacio para armar la imagen.',
   },
+  rebuildInstructionInOrder: {
+    text: 'Llegaron todos los paquetes. Pon cada paquete numerado en su espacio para armar la imagen.',
+  },
   windowTitle: { text: 'Simulador de paquetes' },
   senderLabel: { text: 'Quien envía' },
   receiverLabel: { text: 'Quien recibe' },
@@ -40,6 +43,9 @@ export const translations = defineTranslations('es', strings, {
   slotMismatchNudge: { text: 'Haz coincidir el número del paquete con el mismo número de espacio.' },
   rebuiltSuccess: {
     text: 'Los paquetes tomaron distintas rutas y llegaron en desorden, pero sus números permitieron armar la imagen.',
+  },
+  rebuiltSuccessInOrder: {
+    text: 'Los paquetes tomaron distintas rutas y sus números permitieron armar la imagen.',
   },
   finishLine: { text: 'Dividiste una imagen en paquetes, los enviaste por rutas distintas y la volviste a armar.' },
   togetherLine: {

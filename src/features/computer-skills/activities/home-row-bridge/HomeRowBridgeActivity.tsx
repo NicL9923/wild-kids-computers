@@ -3,6 +3,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import { usePlatformOs } from '../../../toy-desktop/desktop/usePlatformOs.ts';
+import { afterSpeech } from '../../../toy-desktop/lessons/harness/afterSpeech.ts';
 import { ActivityKeyboard, useKeyboardFace } from '../../shared/ActivityKeyboard.tsx';
 import { readBoardLayout } from '../../shared/boardLayout.ts';
 import { useInstruction } from '../../shared/instruction.ts';
@@ -17,7 +18,7 @@ import './homeRowBridge.css';
 
 const WRONG_BEFORE_HELP = 2;
 const PRESSED_MS = 300;
-const REST_READY_PAUSE_MS = 700;
+export const REST_READY_PAUSE_MS = 700;
 
 const FINGER_LABELS: Readonly<Record<Finger, SpokenHandle>> = {
   'left-little': strings.leftLittle,
@@ -117,10 +118,10 @@ export default function HomeRowBridgeActivity({ level, kit }: ActivityProps<Home
       kit.play('pop');
       if (nextF && nextJ) {
         move({ ...now, restedF: true, restedJ: true, wrong: 0, between: true });
-        kit.feedback.correct({ at: area.current ?? undefined, say: strings.restReady });
-        kit.scope.setTimeout(() => {
+        kit.feedback.correct({ at: area.current ?? undefined });
+        afterSpeech(kit, strings.restReady, REST_READY_PAUSE_MS, () => {
           move({ ...live.current, phase: 'type', between: false, wrong: 0 });
-        }, REST_READY_PAUSE_MS);
+        });
       } else {
         move({ ...now, restedF: nextF, restedJ: nextJ, wrong: 0 });
       }
@@ -160,11 +161,8 @@ export default function HomeRowBridgeActivity({ level, kit }: ActivityProps<Home
 
     const lastWord = now.wordIndex + 1 >= level.words.length;
     move({ ...now, typed: nextTyped, wrong: 0, between: true });
-    kit.feedback.correct({
-      at: area.current ?? undefined,
-      say: lastWord ? feedback.youDidIt : strings.wordDone,
-    });
-    kit.scope.setTimeout(() => {
+    kit.feedback.correct({ at: area.current ?? undefined });
+    afterSpeech(kit, lastWord ? feedback.youDidIt : strings.wordDone, WORD_DONE_PAUSE_MS, () => {
       if (lastWord) {
         kit.roundComplete();
         return;
@@ -176,7 +174,7 @@ export default function HomeRowBridgeActivity({ level, kit }: ActivityProps<Home
         wrong: 0,
         between: false,
       });
-    }, WORD_DONE_PAUSE_MS);
+    });
   }
 
   useTyping(kit, onStroke);

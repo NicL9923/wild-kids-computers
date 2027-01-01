@@ -15,7 +15,17 @@ import {
 import { buildDesktop, pathId } from '../../model/build.ts';
 import { LESSON_DESKTOP_SIZE, type LessonLevel } from '../harness/lesson.ts';
 
-type ToyWebMode = 'link' | 'link-back' | 'address' | 'new-tab' | 'search' | 'search-type' | 'download' | 'feed';
+type ToyWebMode =
+  | 'link'
+  | 'link-back'
+  | 'address'
+  | 'new-tab'
+  | 'search'
+  | 'search-type'
+  | 'download'
+  | 'feed'
+  | 'search-download'
+  | 'feed-and-tab';
 
 interface LinkPair {
   readonly from: ToyWebPageId;
@@ -55,16 +65,21 @@ const MODES_BY_DIFFICULTY: Readonly<Record<number, readonly ToyWebMode[]>> = {
   5: ['search-type', 'search'],
   6: ['download'],
   7: ['feed'],
-  8: ['feed'],
+  8: ['search-download', 'feed-and-tab'],
 };
+
+const SEARCH_DOWNLOAD_TOPICS = TOY_WEB_SEARCH_TOPICS.filter((topic) =>
+  (DOWNLOADABLE_PAGES as readonly string[]).includes(topic.helpful),
+);
 
 function clampDifficulty(difficulty: number): number {
   return Math.min(Math.max(Math.round(difficulty), 1), 8);
 }
 
 function partsFor(mode: ToyWebMode): DesktopParts {
+  const needsFiles = mode === 'download' || mode === 'search-download';
   return {
-    icons: mode === 'download' ? [{ app: 'browser' }, { app: 'file-explorer' }] : [{ app: 'browser' }],
+    icons: needsFiles ? [{ app: 'browser' }, { app: 'file-explorer' }] : [{ app: 'browser' }],
     launcher: [],
     windowControls: ['close'],
     resize: false,
@@ -137,14 +152,29 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
       feedTopic = random.pick(VIDEO_TOPICS);
       break;
     }
+    case 'search-download': {
+      const topic = random.pick(SEARCH_DOWNLOAD_TOPICS);
+      topicId = topic.id;
+      startPage = START_PAGE_ID;
+      targetPage = topic.helpful;
+      downloadName = downloadForPage(topic.helpful)?.name ?? null;
+      break;
+    }
+    case 'feed-and-tab': {
+      startPage = START_PAGE_ID;
+      targetPage = random.pick(ADDRESS_TARGETS);
+      feedTopic = random.pick(VIDEO_TOPICS);
+      break;
+    }
     default:
       mode satisfies never;
   }
 
-  const preferSearch = mode === 'search-type' || mode === 'search';
+  const preferSearch = mode === 'search-type' || mode === 'search' || mode === 'search-download';
+  const needsDownloads = mode === 'download' || mode === 'search-download';
   const desktop = buildDesktop({
     size: LESSON_DESKTOP_SIZE,
-    ...(mode === 'download' ? { files: { [DOWNLOADS_FOLDER]: {} } } : {}),
+    ...(needsDownloads ? { files: { [DOWNLOADS_FOLDER]: {} } } : {}),
     browserDefaults: { searchSeed, ...(preferSearch ? { preferSearch: true } : {}) },
     windows: [
       {
@@ -157,7 +187,7 @@ export function generateLevel(seed: number, difficulty: number, band: Band): Toy
       },
     ],
   });
-  const downloadsFolderId = mode === 'download' ? pathId(desktop, DOWNLOADS_FOLDER) : null;
+  const downloadsFolderId = needsDownloads ? pathId(desktop, DOWNLOADS_FOLDER) : null;
 
   return {
     mode,

@@ -6,6 +6,7 @@ import { screenKit } from '../harness/screenKit.ts';
 import HowAMessageTravelsActivity from './HowAMessageTravelsActivity.tsx';
 import { generateLevel } from './level.ts';
 import { pointAlongPath, routeWaypoints, travelDurationMs } from './networkMap.ts';
+import { strings } from './strings.ts';
 
 function clickEl(selector: string): void {
   const el = document.querySelector<HTMLElement>(selector);
@@ -101,5 +102,30 @@ describe('HowAMessageTravelsActivity', () => {
     const mid = pointAlongPath(waypoints, 0.5);
     expect(mid.x).toBeGreaterThan(20);
     expect(mid.x).toBeLessThan(80);
+  });
+
+  it('keeps inbox order honest and avoids saying out of order when packets genuinely arrive 1..N', () => {
+    const level = generateLevel(12, 1, 'band-9-12');
+    const fastRoute = level.routes.find((r) => r.hops === 1);
+    const slowRoute = level.routes.find((r) => r.hops === 3);
+    if (fastRoute === undefined || slowRoute === undefined) throw new Error('Expected fast and slow routes');
+
+    const { kit, heard } = makeTestKit(true);
+    render(<HowAMessageTravelsActivity level={level} band={asLookBand('band-9-12')} kit={kit} />);
+
+    clickEl('[data-action="split-packets"]');
+    // Send packets 1, 2, 3 on the fast route and packet 4 on the slow route -> genuine 1, 2, 3, 4 arrival.
+    clickEl(`[data-route="${fastRoute.id}"]`);
+    clickEl(`[data-route="${fastRoute.id}"]`);
+    clickEl(`[data-route="${fastRoute.id}"]`);
+    clickEl(`[data-route="${slowRoute.id}"]`);
+
+    expect(document.querySelector('.hmt-stage')?.getAttribute('data-phase')).toBe('rebuild');
+    const inboxNums = Array.from(document.querySelectorAll<HTMLElement>('[data-packet]')).map((el) =>
+      Number(el.getAttribute('data-packet')),
+    );
+    expect(inboxNums).toEqual([1, 2, 3, 4]);
+    expect(heard.instruction).toEqual([strings.rebuildInstructionInOrder.id]);
+    expect(heard.instruction).not.toContain(strings.rebuildInstruction.id);
   });
 });

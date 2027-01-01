@@ -65,6 +65,8 @@ export const strings = defineStrings('the-toy-web', {
   downloadWhales: { text: 'Save the Whale facts note to Downloads.' },
 
   // Recommendation feed ("Why am I seeing this?").
+  openVideos: { text: 'Click the link to Videos.' },
+  openVideosTouch: { text: 'Tap the link to Videos.' },
   feedTapAnimals: { text: 'Tap two Animals videos and watch how the Up next list narrows.' },
   feedTapSpace: { text: 'Tap two Space videos and watch how the Up next list narrows.' },
   feedTapCrafts: { text: 'Tap two Crafts videos and watch how the Up next list narrows.' },

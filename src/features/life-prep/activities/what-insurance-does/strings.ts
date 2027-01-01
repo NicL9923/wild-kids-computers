@@ -56,11 +56,12 @@ export const strings = defineStrings('what-insurance-does', {
     text: 'Check exclusions first. For a covered loss above the deductible, subtract the deductible from the loss.',
   },
   whyAnnualWrongPlan: {
-    text: 'Multiply each monthly premium by 12 and add its deductible. The other plan totals less for the year.',
+    text: 'Multiply each monthly premium by 12 and add its deductible if a claim happens. The other plan totals less for the year.',
   },
   whyAnnualNotSame: {
-    text: 'Add 12 monthly premiums plus the deductible for each plan. One plan costs less overall.',
+    text: 'Add 12 monthly premiums plus any deductible for each plan. One plan costs less overall for this year.',
   },
+  annualNoClaim: { text: 'No covered claims happen during the year.', silent: 'decorative' },
 
   'risk-renters': {
     text: 'A laptop and bike are stolen from a rented apartment. Tap the policy card that covers personal belongings.',
@@ -88,6 +89,9 @@ export const strings = defineStrings('what-insurance-does', {
   qInsurerPays: { text: 'Fill in the claim box: how much does the insurance company pay on this claim?' },
   qAnnualCompare: {
     text: 'Over 12 months with one covered claim, tap the plan card that costs less in total (12 premiums plus deductible).',
+  },
+  qAnnualCompareNoClaim: {
+    text: 'Over 12 months with no claims, tap the plan card that costs less in total (12 monthly premiums).',
   },
   choiceSameYear: { text: 'Both plans cost the exact same' },
 

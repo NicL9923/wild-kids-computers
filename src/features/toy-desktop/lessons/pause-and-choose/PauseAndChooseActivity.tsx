@@ -3,6 +3,7 @@ import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle, type StringHandle } from '../../../../core/strings/defineStrings.ts';
 import { feedback } from '../../../../core/strings/shared/index.ts';
+import { afterSpeech } from '../harness/afterSpeech.ts';
 import { isTalkative } from '../harness/talkative.ts';
 import {
   DESIGN_PULLS,
@@ -17,7 +18,7 @@ import { ToyClipScene } from './ToyClipScene.tsx';
 import '../harness/screenLesson.css';
 import './pauseAndChoose.css';
 
-const FINISH_PAUSE_MS = 1600;
+export const FINISH_PAUSE_MS = 1600;
 const TRIES_BEFORE_HINT = 2;
 
 const CLIP_TITLES: Readonly<Record<ToyClip['id'], StringHandle>> = {
@@ -95,6 +96,7 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
     'giant-next': level.activePulls.includes('giant-next'),
   }));
   const [lit, setLit] = useState<string | null>(null);
+  const [advancing, setAdvancing] = useState(false);
   const [done, setDone] = useState(false);
   const tries = useRef(0);
 
@@ -120,12 +122,13 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
   function finishNow(button?: HTMLElement): void {
     setDone(true);
     setLit(null);
-    kit.feedback.correct({ at: button, say: strings.calmBanner });
-    kit.scope.setTimeout(() => kit.roundComplete(), FINISH_PAUSE_MS);
+    kit.feedback.correct({ at: button });
+    kit.setInstruction(strings.calmBanner, { speak: false });
+    afterSpeech(kit, strings.calmBanner, FINISH_PAUSE_MS, () => kit.roundComplete());
   }
 
   function tapHelpfulControl(button: HTMLElement): void {
-    if (phase !== 'spot' || done) return;
+    if (phase !== 'spot' || done || advancing) return;
     tries.current += 1;
     kit.feedback.wrong({ at: button, say: strings.helpfulControlNudge });
     if (tries.current >= TRIES_BEFORE_HINT) {
@@ -138,18 +141,25 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
   }
 
   function tapPull(pull: DesignPullId, button: HTMLElement): void {
-    if (phase !== 'spot' || done || spotted.includes(pull)) return;
+    if (phase !== 'spot' || done || advancing || spotted.includes(pull)) return;
     const nextSpotted = [...spotted, pull];
     setSpotted(nextSpotted);
     resetTries();
-    kit.feedback.correct({ at: button, say: PULL_META[pull].why });
     if (nextSpotted.length === level.activePulls.length) {
-      setPhase('switch');
+      setAdvancing(true);
+      kit.feedback.correct({ at: button });
+      kit.setInstruction(PULL_META[pull].why, { speak: false });
+      afterSpeech(kit, PULL_META[pull].why, FINISH_PAUSE_MS, () => {
+        setAdvancing(false);
+        setPhase('switch');
+      });
+      return;
     }
+    kit.feedback.correct({ at: button, say: PULL_META[pull].why });
   }
 
   function toggleSetting(pull: DesignPullId, button: HTMLElement): void {
-    if (phase !== 'switch' || done) return;
+    if (phase !== 'switch' || done || advancing) return;
     if (!enabled[pull]) {
       tries.current += 1;
       kit.feedback.wrong({ at: button, say: strings.wrongSettingNudge });
@@ -170,8 +180,13 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
     if (allOff) {
       setSettingsOpen(false);
       if (level.askReflect) {
-        kit.feedback.correct({ at: button, say: strings.calmBanner });
-        setPhase('reflect');
+        setAdvancing(true);
+        kit.feedback.correct({});
+        kit.setInstruction(strings.calmBanner, { speak: false });
+        afterSpeech(kit, strings.calmBanner, FINISH_PAUSE_MS, () => {
+          setAdvancing(false);
+          setPhase('reflect');
+        });
       } else {
         // Closing settings returns to the calm video view, so center the completion check cleanly.
         finishNow();
@@ -182,7 +197,7 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
   }
 
   function pickReflect(choice: ReflectChoiceId, button: HTMLElement): void {
-    if (phase !== 'reflect' || done) return;
+    if (phase !== 'reflect' || done || advancing) return;
     if (choice !== 'right') {
       tries.current += 1;
       kit.feedback.wrong({ at: button, say: strings.reflectTryAgain });
@@ -236,6 +251,7 @@ export default function PauseAndChooseActivity({ level, band, kit }: ActivityPro
               aria-expanded={settingsOpen}
               {...sayName(strings.settingsButton)}
               onClick={() => {
+                if (done || advancing) return;
                 if (phase === 'spot') {
                   void kit.speak(strings.helpfulControlNudge);
                   return;

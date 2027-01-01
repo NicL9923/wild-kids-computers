@@ -54,7 +54,12 @@ function whyWrongFor(level: OffersLevel, pickedKey: string): SpokenHandle {
   if (level.ask === 'effective-rate') {
     return pickedKey === 'equal-rate' ? strings.whyRateNotEqual : strings.whyRateWrongOffer;
   }
-  return pickedKey === 'neither-fits' ? strings.whyScheduleOneFits : strings.whyScheduleWrongOffer;
+  if (level.keyAnswer === 'neither-fits') return strings.whyScheduleBothConflict;
+  if (pickedKey === 'neither-fits') return strings.whyScheduleOneFits;
+  if (level.offerA.schedule === 'fixed' && level.offerB.schedule === 'fixed') {
+    return strings.whyScheduleBothFitLowerValue;
+  }
+  return strings.whyScheduleWrongOffer;
 }
 
 function formatDeltaChoice(item: OfferDeltaChoice): string {

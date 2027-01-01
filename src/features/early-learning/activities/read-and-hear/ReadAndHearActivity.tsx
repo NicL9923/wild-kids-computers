@@ -5,6 +5,7 @@ import { t } from '../../../../core/strings/defineStrings.ts';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { CheckMark } from '../../reading/CheckMark.tsx';
 import { graphemesOf, soundStepsOfWord } from '../../reading/phonics.ts';
+import { useSpeakHighlight } from '../../useSpeakHighlight.ts';
 import type { ReadAndHearLevel } from './level.ts';
 import { strings, wordHandle } from './strings.ts';
 import '../../choice/choice.css';
@@ -24,7 +25,7 @@ export default function ReadAndHearActivity({ level, kit }: ActivityProps<ReadAn
   const graphemes = graphemesOf(level.answer);
   const soundSteps = soundStepsOfWord(level.answer);
   const [heard, setHeard] = useState<ReadonlySet<string>>(() => new Set());
-  const [playing, setPlaying] = useState<string | null>(null);
+  const speaker = useSpeakHighlight<string>(kit);
 
   const round = useChoiceRound(kit, {
     choices: level.speakers.length,
@@ -38,10 +39,7 @@ export default function ReadAndHearActivity({ level, kit }: ActivityProps<ReadAn
 
   function hearSpeaker(word: string): void {
     setHeard((prev) => new Set(prev).add(word));
-    setPlaying(word);
-    void kit.speakSequence([wordHandle(word)], (index) => {
-      if (index === -1) setPlaying((current) => (current === word ? null : current));
-    });
+    void speaker.speak([wordHandle(word)], () => word);
   }
 
   return (
@@ -69,7 +67,7 @@ export default function ReadAndHearActivity({ level, kit }: ActivityProps<ReadAn
               key={word}
               className='rh-speaker-card'
               data-heard={heard.has(word)}
-              data-playing={playing === word}
+              data-playing={speaker.active === word}
               data-card-tried={isTried}
               data-card-answer={isAnswer}
               data-card-hint={isHint}

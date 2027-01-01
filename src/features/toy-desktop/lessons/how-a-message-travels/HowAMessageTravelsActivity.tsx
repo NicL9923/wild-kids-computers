@@ -5,7 +5,14 @@ import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t, type SpokenHandle } from '../../../../core/strings/defineStrings.ts';
 import { emojiNames, feedback } from '../../../../core/strings/shared/index.ts';
 import { isTalkative } from '../harness/talkative.ts';
-import { arrivalOrder, type MessageTravelLevel, type PacketPiece, type RouteId, type RouteSpec } from './level.ts';
+import {
+  arrivalOrder,
+  isInSequenceOrder,
+  type MessageTravelLevel,
+  type PacketPiece,
+  type RouteId,
+  type RouteSpec,
+} from './level.ts';
 import { DROP_PROGRESS, pointAlongPath, routeWaypoints, svgPoints, travelDurationMs } from './networkMap.ts';
 import { strings } from './strings.ts';
 import '../harness/screenLesson.css';
@@ -105,6 +112,7 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
   const tries = useRef(0);
   const nextFlightId = useRef(1);
   const flightsRef = useRef<readonly FlightPacket[]>([]);
+  const arrivedLiveRef = useRef<readonly PacketPiece[]>([]);
   const frameCancelRef = useRef<(() => void) | null>(null);
   const pendingSendEndRef = useRef<readonly SentRecord[] | null>(null);
   const routeButtonsRef = useRef<Partial<Record<RouteId, HTMLButtonElement | null>>>({});
@@ -113,6 +121,8 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
   const talkative = isTalkative(band);
   const sayName = (handle: SpokenHandle) =>
     talkative ? { onPointerEnter: () => void kit.speakLabel(handle), onFocus: () => void kit.speakLabel(handle) } : {};
+
+  const arrivedInOrder = isInSequenceOrder(inboxOrder);
 
   useEffect(() => {
     switch (phase) {
@@ -126,10 +136,10 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
         kit.setInstruction(strings.resendInstruction);
         break;
       case 'rebuild':
-        kit.setInstruction(strings.rebuildInstruction);
+        kit.setInstruction(arrivedInOrder ? strings.rebuildInstructionInOrder : strings.rebuildInstruction);
         break;
     }
-  }, [phase, kit]);
+  }, [phase, arrivedInOrder, kit]);
 
   useEffect(
     () => () => {
@@ -144,10 +154,13 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
   const openRoutes = level.routes.filter((r) => !r.blocked);
   const routeUsage = (id: RouteId) => sent.filter((s) => s.routeId === id).length;
 
-  function finishSendPhase(allSent: readonly SentRecord[]): void {
+  function finishSendPhase(allSent: readonly SentRecord[], liveArrived?: readonly PacketPiece[]): void {
     const dropped = level.dropPacketNum;
     const delivered = dropped === null ? allSent : allSent.filter((s) => s.num !== dropped);
-    const order = arrivalOrder(delivered);
+    const order =
+      liveArrived !== undefined && liveArrived.length === delivered.length
+        ? liveArrived.map((piece) => piece.num)
+        : arrivalOrder(delivered);
     setInboxOrder(order);
     setPhase(dropped !== null ? 'resend' : 'rebuild');
   }
@@ -178,7 +191,9 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
       flightsRef.current = stillFlying;
       setFlights(stillFlying);
       if (newlyArrived.length > 0) {
-        setArrivedLive((prev) => [...prev, ...newlyArrived]);
+        const nextArrived = [...arrivedLiveRef.current, ...newlyArrived];
+        arrivedLiveRef.current = nextArrived;
+        setArrivedLive(nextArrived);
       }
       if (newlyDropped !== null) {
         setDroppedOnWire(newlyDropped);
@@ -189,7 +204,7 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
       } else if (pendingSendEndRef.current !== null) {
         const completed = pendingSendEndRef.current;
         pendingSendEndRef.current = null;
-        finishSendPhase(completed);
+        finishSendPhase(completed, arrivedLiveRef.current);
       }
     };
     frameCancelRef.current = kit.scope.requestFrame(tick);
@@ -253,7 +268,9 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
       if (isDropped) {
         setDroppedOnWire({ piece: nextPacket, routeId: route.id, routeIndex });
       } else {
-        setArrivedLive((prev) => [...prev, nextPacket]);
+        const nextArrived = [...arrivedLiveRef.current, nextPacket];
+        arrivedLiveRef.current = nextArrived;
+        setArrivedLive(nextArrived);
       }
       if (nextSent.length === totalPackets) {
         finishSendPhase(nextSent);
@@ -325,7 +342,7 @@ export default function HowAMessageTravelsActivity({ level, band, kit }: Activit
       const finished = Object.keys(nextPlaced).length === totalPackets;
       if (finished) {
         setDone(true);
-        kit.feedback.correct({ say: strings.rebuiltSuccess });
+        kit.feedback.correct({ say: arrivedInOrder ? strings.rebuiltSuccessInOrder : strings.rebuiltSuccess });
         kit.scope.setTimeout(() => kit.roundComplete(), FINISH_PAUSE_MS);
       } else {
         kit.play('snap');

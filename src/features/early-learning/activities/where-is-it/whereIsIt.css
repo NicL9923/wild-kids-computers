@@ -55,8 +55,8 @@
 
 .wi-scene {
   position: relative;
-  width: min(100cqw, calc(100cqh * 1000 / 520));
-  aspect-ratio: 1000 / 520;
+  width: min(100cqw, calc(100cqh * 1000 / 560));
+  aspect-ratio: 1000 / 560;
   overflow: hidden;
   border: var(--wk-border-width) solid var(--wk-color-border);
   border-radius: var(--wk-radius-card);
@@ -74,10 +74,10 @@
 .wi-prop {
   position: absolute;
   left: 50%;
-  top: 56%;
+  top: 55%;
   z-index: 2;
-  width: 44%;
-  height: 62%;
+  width: 46%;
+  aspect-ratio: 240 / 180;
   translate: -50% -50%;
   pointer-events: none;
 }
@@ -100,8 +100,10 @@
 .wi-spot {
   pointer-events: auto;
   position: absolute;
+  left: var(--wi-x);
+  top: var(--wi-y);
   z-index: 4;
-  width: max(var(--wk-target-min), 14%);
+  width: max(var(--wk-target-min), 11.6%);
   aspect-ratio: 1;
   box-sizing: border-box;
   display: grid;
@@ -119,41 +121,12 @@
   background: rgb(255 255 255 / 0.92);
 }
 
-/* Once placed behind the prop, tuck partly behind the prop layer so "behind" reads unmistakably. */
-.wi-spot[data-position='behind'][data-filled='true'] {
-  z-index: 1;
-  left: 34%;
-  top: 44%;
-}
-
-.wi-spot[data-position='on'] {
-  left: 50%;
-  top: 20%;
-}
-
-.wi-spot[data-position='in'] {
-  left: 50%;
-  top: 58%;
-}
-
+/* Tuck "behind" partly behind the prop layer (z-index 2) whether empty or filled. */
 .wi-spot[data-position='behind'] {
-  left: 30%;
-  top: 36%;
-}
-
-.wi-spot[data-position='under'] {
-  left: 50%;
-  top: 78%;
-}
-
-.wi-spot[data-position='next-to'] {
-  left: 80%;
-  top: 66%;
+  z-index: 1;
 }
 
 .wi-spot[data-position='in-front-of'] {
-  left: 28%;
-  top: 80%;
   z-index: 5;
 }
 

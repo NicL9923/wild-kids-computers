@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { ActivityProps } from '../../../../activityShell/kit.ts';
 import { Emoji } from '../../../../components/ui/Emoji.tsx';
 import { t } from '../../../../core/strings/defineStrings.ts';
@@ -6,6 +6,7 @@ import { feedback, numberHandle } from '../../../../core/strings/shared/index.ts
 import { ChoiceRow } from '../../choice/ChoiceRow.tsx';
 import { useChoiceRound } from '../../choice/useChoiceRound.ts';
 import { numberItems } from '../../math/numberItems.ts';
+import { useSpeakHighlight } from '../../useSpeakHighlight.ts';
 import './countToTwenty.css';
 import type { CountToTwentyLevel } from './level.ts';
 import { strings } from './strings.ts';
@@ -15,7 +16,7 @@ import { strings } from './strings.ts';
  * stone. Tapping "Count along" reads the track aloud and highlights each stone in turn.
  */
 export default function CountToTwentyActivity({ level, kit }: ActivityProps<CountToTwentyLevel>) {
-  const [chanting, setChanting] = useState<number | null>(null);
+  const chant = useSpeakHighlight(kit);
   const explainSteps = level.track.slice(0, level.missingIndex + 1).map((value) => [numberHandle(value)]);
   const round = useChoiceRound<number>(kit, {
     choices: level.choices.length,
@@ -33,10 +34,10 @@ export default function CountToTwentyActivity({ level, kit }: ActivityProps<Coun
     const sequence = level.track.map((value, index) =>
       index === level.missingIndex ? strings.whatGoesHere : numberHandle(value),
     );
-    void kit.speakSequence(sequence, setChanting);
+    void chant.speak(sequence, (index) => index);
   }
 
-  const litIndex = round.explaining ?? chanting;
+  const litIndex = round.explaining ?? chant.active;
 
   return (
     <div
